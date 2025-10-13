@@ -3,7 +3,6 @@ package typolice
 import (
 	_ "embed"
 	"encoding/json"
-	"maps"
 	"sort"
 	"strings"
 
@@ -27,11 +26,15 @@ func init() {
 }
 
 func Run(text string) []CheckResult {
-	formatVariants := make(map[string][]string)
-	maps.Copy(formatVariants, baseAWSVariants)
-	maps.Copy(formatVariants, baseFormatVariants)
+	return RunWithOverlays(text)
+}
 
-	return reportPreferredCorrections(formatVariants, text)
+func RunWithOverlays(text string, overlays ...map[string][]string) []CheckResult {
+	dictionaries := make([]map[string][]string, 0, 2+len(overlays))
+	dictionaries = append(dictionaries, baseAWSVariants, baseFormatVariants)
+	dictionaries = append(dictionaries, overlays...)
+
+	return reportPreferredCorrections(dictionaries, text)
 }
 
 type CheckResult struct {
@@ -39,14 +42,18 @@ type CheckResult struct {
 	Preferred string
 }
 
-func reportPreferredCorrections(formatVariants map[string][]string, text string) []CheckResult {
+func reportPreferredCorrections(dictionaries []map[string][]string, text string) []CheckResult {
 	typosToPreferred := make(map[string]string)
 	var invalidPatterns []string
 
-	for preferred, typos := range formatVariants {
-		for _, t := range typos {
-			typosToPreferred[t] = preferred
-			invalidPatterns = append(invalidPatterns, t)
+	for _, dict := range dictionaries {
+		for preferred, typos := range dict {
+			for _, t := range typos {
+				if _, seen := typosToPreferred[t]; !seen {
+					invalidPatterns = append(invalidPatterns, t)
+				}
+				typosToPreferred[t] = preferred
+			}
 		}
 	}
 

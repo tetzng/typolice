@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -36,13 +37,32 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	var textValues multiValue
 	var fileValues multiValue
+	var dictionaryPaths multiValue
 	readStdin := flagSet.Bool("stdin", false, "Read input from standard input")
 
 	flagSet.Var(&textValues, "text", "Inline text to inspect (repeatable)")
 	flagSet.Var(&fileValues, "file", "File path to inspect (repeatable)")
+	flagSet.Var(&dictionaryPaths, "dictionary", "Path to JSON file with typo overrides (repeatable)")
+	flagSet.Var(&dictionaryPaths, "dict", "Alias for --dictionary")
 
 	if err := flagSet.Parse(args); err != nil {
 		return 1
+	}
+
+	var overlays []map[string][]string
+	for _, path := range dictionaryPaths {
+		path = strings.TrimSpace(path)
+		if path == "" {
+			continue
+		}
+
+		overlay, err := loadDictionaryOverlay(path)
+		if err != nil {
+			fmt.Fprintf(stderr, "error loading dictionary %s: %v\n", path, err)
+			return 1
+		}
+
+		overlays = append(overlays, overlay)
 	}
 
 	var inputs []input
@@ -98,7 +118,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	if len(inputs) == 0 {
-		fmt.Fprintln(stdout, "Usage: typolice [TEXT] [--text VALUE] [--file PATH] [--stdin]")
+		fmt.Fprintln(stdout, "Usage: typolice [TEXT] [--text VALUE] [--file PATH] [--stdin] [--dictionary PATH]")
 		return 1
 	}
 
@@ -109,7 +129,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "== %s ==\n", in.label)
 		}
 
-		results := typolice.Run(in.text)
+		results := typolice.RunWithOverlays(in.text, overlays...)
 
 		for _, result := range results {
 			fmt.Fprintf(stdout, "Typo: %s, Preferred: %s\n", result.Typo, result.Preferred)
@@ -127,4 +147,18 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	return 0
+}
+
+func loadDictionaryOverlay(path string) (map[string][]string, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+
+	var overlay map[string][]string
+	if err := json.Unmarshal(data, &overlay); err != nil {
+		return nil, err
+	}
+
+	return overlay, nil
 }

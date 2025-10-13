@@ -92,3 +92,22 @@ func TestRunMultipleInputsDisplayHeaders(t *testing.T) {
 		t.Fatalf("expected totals for each input, got %q", output)
 	}
 }
+
+func TestRunAppliesDictionaryOverlay(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "overlay.json")
+	content := `{"My Service": ["MyService"]}`
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatalf("failed to write overlay file: %v", err)
+	}
+
+	output, exitCode := executeCLI(t, []string{"--dictionary", path, "--text", "MyService launches today."}, "")
+
+	if exitCode != 0 {
+		t.Fatalf("expected exit code 0, got %d", exitCode)
+	}
+
+	if !strings.Contains(output, "Typo: MyService, Preferred: My Service") {
+		t.Fatalf("expected overlay correction, got %q", output)
+	}
+}

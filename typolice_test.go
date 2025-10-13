@@ -63,3 +63,35 @@ func TestRunCoversPrimaryMappings(t *testing.T) {
 		})
 	}
 }
+
+func TestRunWithOverlaysAddsCustomDictionary(t *testing.T) {
+	overlay := map[string][]string{
+		"My Service": {"MyService"},
+	}
+
+	results := RunWithOverlays("MyService ships tomorrow.", overlay)
+
+	if len(results) != 1 {
+		t.Fatalf("expected 1 result, got %d", len(results))
+	}
+
+	if results[0] != (CheckResult{Typo: "MyService", Preferred: "My Service"}) {
+		t.Fatalf("unexpected result: %+v", results[0])
+	}
+}
+
+func TestRunWithOverlaysOverridesExistingMapping(t *testing.T) {
+	overlay := map[string][]string{
+		"Awesome Storage": {"AWS S3"},
+	}
+
+	results := RunWithOverlays("AWS S3 is now rebranded.", overlay)
+
+	if len(results) != 1 {
+		t.Fatalf("expected 1 result, got %d", len(results))
+	}
+
+	if results[0].Preferred != "Awesome Storage" {
+		t.Fatalf("expected override to map to Awesome Storage, got %q", results[0].Preferred)
+	}
+}
