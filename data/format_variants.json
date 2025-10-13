@@ -1,0 +1,86 @@
+{
+  "Bluesky": [
+    "BlueSky"
+  ],
+  "ChatGPT": [
+    "chatGPT",
+    "Chat GPT"
+  ],
+  "Cloudflare": [
+    "CloudFlare",
+    "Cloud Flare"
+  ],
+  "Elasticsearch": [
+    "ElasticSearch",
+    "Elastic search",
+    "Elastic Search"
+  ],
+  "Firestore": [
+    "FireStore",
+    "Fire Store"
+  ],
+  "GitHub": [
+    "Github",
+    "Git Hub"
+  ],
+  "GitLab": [
+    "Gitlab",
+    "Git Lab"
+  ],
+  "Google Cloud": [
+    "GoogleCloud",
+    "Google Cloud Platform",
+    "GCP"
+  ],
+  "JavaScript": [
+    "Javascript",
+    "Java Script"
+  ],
+  "Mac OS X": [
+    "MacOSX",
+    "MacOS X",
+    "macOS X",
+    "macOSX"
+  ],
+  "Neovim": [
+    "NeoVim"
+  ],
+  "NestJS": [
+    "Nest.js",
+    "Nest JS"
+  ],
+  "Next.js": [
+    "NextJS",
+    "Next JS"
+  ],
+  "Node.js": [
+    "NodeJS",
+    "Node JS"
+  ],
+  "Nuxt": [
+    "Nuxt.js",
+    "Nuxt JS",
+    "NuxtJS"
+  ],
+  "OpenAI": [
+    "Open AI"
+  ],
+  "React Native": [
+    "ReactNative"
+  ],
+  "TypeScript": [
+    "Typescript",
+    "Type Script"
+  ],
+  "VS Code": [
+    "VSCODE",
+    "VSCode"
+  ],
+  "Vue.js": [
+    "VueJS",
+    "Vue JS"
+  ],
+  "jQuery": [
+    "JQuery"
+  ]
+}
