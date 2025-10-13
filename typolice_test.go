@@ -2,44 +2,64 @@ package typolice
 
 import "testing"
 
-func TestRunReportsDuplicateTypos(t *testing.T) {
-	text := "AWS S3 is an object storage service. AWS S3 appears twice."
-
-	results := Run(text)
-
-	if len(results) != 2 {
-		t.Fatalf("expected 2 results, got %d", len(results))
+func TestRunCoversPrimaryMappings(t *testing.T) {
+	cases := []struct {
+		name string
+		text string
+		want []CheckResult
+	}{
+		{
+			name: "no typos",
+			text: "This string is perfectly formatted.",
+			want: nil,
+		},
+		{
+			name: "common casing typo",
+			text: "Chat GPT models assist users.",
+			want: []CheckResult{
+				{Typo: "Chat GPT", Preferred: "ChatGPT"},
+			},
+		},
+		{
+			name: "aws service alias",
+			text: "AWS S3 buckets store data at scale.",
+			want: []CheckResult{
+				{Typo: "AWS S3", Preferred: "Amazon S3"},
+			},
+		},
+		{
+			name: "multiple typos preserve order",
+			text: "Chat GPT follows AWS S3 and Gitlab in this text.",
+			want: []CheckResult{
+				{Typo: "Chat GPT", Preferred: "ChatGPT"},
+				{Typo: "AWS S3", Preferred: "Amazon S3"},
+				{Typo: "Gitlab", Preferred: "GitLab"},
+			},
+		},
+		{
+			name: "duplicate typos are reported",
+			text: "AWS S3 appears twice: AWS S3 again.",
+			want: []CheckResult{
+				{Typo: "AWS S3", Preferred: "Amazon S3"},
+				{Typo: "AWS S3", Preferred: "Amazon S3"},
+			},
+		},
 	}
 
-	for _, result := range results {
-		if result.Typo != "AWS S3" {
-			t.Fatalf("expected typo 'AWS S3', got %q", result.Typo)
-		}
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			got := Run(tc.text)
 
-		if result.Preferred != "Amazon S3" {
-			t.Fatalf("expected preferred 'Amazon S3', got %q", result.Preferred)
-		}
-	}
-}
+			if len(got) != len(tc.want) {
+				t.Fatalf("expected %d results, got %d (results: %+v)", len(tc.want), len(got), got)
+			}
 
-func TestRunMaintainsOccurrenceOrder(t *testing.T) {
-	text := "Chat GPT precedes AWS S3 which precedes another Chat GPT."
-
-	results := Run(text)
-
-	expected := []CheckResult{
-		{Typo: "Chat GPT", Preferred: "ChatGPT"},
-		{Typo: "AWS S3", Preferred: "Amazon S3"},
-		{Typo: "Chat GPT", Preferred: "ChatGPT"},
-	}
-
-	if len(results) != len(expected) {
-		t.Fatalf("expected %d results, got %d", len(expected), len(results))
-	}
-
-	for i := range expected {
-		if results[i] != expected[i] {
-			t.Fatalf("result %d: expected %+v, got %+v", i, expected[i], results[i])
-		}
+			for i := range tc.want {
+				if got[i] != tc.want[i] {
+					t.Fatalf("result %d: expected %+v, got %+v", i, tc.want[i], got[i])
+				}
+			}
+		})
 	}
 }
