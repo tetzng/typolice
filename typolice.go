@@ -2,6 +2,8 @@ package typolice
 
 import (
 	"maps"
+	"sort"
+	"strings"
 
 	"github.com/cloudflare/ahocorasick"
 )
@@ -32,21 +34,38 @@ func reportPreferredCorrections(formatVariants map[string][]string, text string)
 
 	matcher := ahocorasick.NewStringMatcher(invalidPatterns)
 	matches := matcher.Match([]byte(text))
-	reported := make(map[int]bool)
 
-	var formats []CheckResult
-	for _, i := range matches {
-		if reported[i] {
-			continue
-		}
-
-		typo := invalidPatterns[i]
-		preferred := typosToPreferred[typo]
-		formats = append(formats, CheckResult{Typo: typo, Preferred: preferred})
-		reported[i] = true
+	type occurrence struct {
+		position int
+		result   CheckResult
 	}
 
-	return formats
+	var occurrences []occurrence
+	for _, matchIdx := range matches {
+		typo := invalidPatterns[matchIdx]
+		preferred := typosToPreferred[typo]
+		for _, pos := range findAllOccurrences(text, typo) {
+			occurrences = append(occurrences, occurrence{
+				position: pos,
+				result:   CheckResult{Typo: typo, Preferred: preferred},
+			})
+		}
+	}
+
+	sort.SliceStable(occurrences, func(i, j int) bool {
+		if occurrences[i].position == occurrences[j].position {
+			return occurrences[i].result.Typo < occurrences[j].result.Typo
+		}
+
+		return occurrences[i].position < occurrences[j].position
+	})
+
+	results := make([]CheckResult, 0, len(occurrences))
+	for _, occ := range occurrences {
+		results = append(results, occ.result)
+	}
+
+	return results
 }
 
 func getFormatMap() map[string][]string {
@@ -329,4 +348,25 @@ func getAWSFormatsMap() map[string][]string {
 	}
 
 	return awsServiceNames
+}
+
+func findAllOccurrences(text, substr string) []int {
+	if substr == "" {
+		return nil
+	}
+
+	var positions []int
+	searchStart := 0
+	for {
+		idx := strings.Index(text[searchStart:], substr)
+		if idx == -1 {
+			break
+		}
+
+		actualIdx := searchStart + idx
+		positions = append(positions, actualIdx)
+		searchStart = actualIdx + 1
+	}
+
+	return positions
 }
