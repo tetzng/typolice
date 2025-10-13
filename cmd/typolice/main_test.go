@@ -4,40 +4,26 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
-func captureOutput(run func()) string {
-	r, w, err := os.Pipe()
-	if err != nil {
-		panic(err)
-	}
-	defer r.Close()
+func executeCLI(t *testing.T, args []string, stdin string) (string, int) {
+	t.Helper()
 
-	originalStdout := os.Stdout
-	os.Stdout = w
-	run()
-	w.Close()
-	os.Stdout = originalStdout
+	var out bytes.Buffer
+	exitCode := run(args, strings.NewReader(stdin), &out, io.Discard)
 
-	var buf bytes.Buffer
-	if _, err := io.Copy(&buf, r); err != nil {
-		panic(err)
-	}
-
-	return buf.String()
+	return out.String(), exitCode
 }
 
-func TestMainReportsTypo(t *testing.T) {
-	originalArgs := os.Args
-	defer func() { os.Args = originalArgs }()
+func TestRunTextFlagReportsTypo(t *testing.T) {
+	output, exitCode := executeCLI(t, []string{"--text", "AWS S3 buckets are common."}, "")
 
-	os.Args = []string{"typolice", "AWS S3 buckets are common."}
-
-	output := captureOutput(func() {
-		main()
-	})
+	if exitCode != 0 {
+		t.Fatalf("expected exit code 0, got %d", exitCode)
+	}
 
 	if !strings.Contains(output, "Typo: AWS S3, Preferred: Amazon S3") {
 		t.Fatalf("expected CLI to report typo, got output %q", output)
@@ -48,17 +34,61 @@ func TestMainReportsTypo(t *testing.T) {
 	}
 }
 
-func TestMainNoTypos(t *testing.T) {
-	originalArgs := os.Args
-	defer func() { os.Args = originalArgs }()
+func TestRunFileFlagProcessesContent(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "sample.txt")
+	content := "Gitlab pairs with Chat GPT in this doc."
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatalf("failed to write temp file: %v", err)
+	}
 
-	os.Args = []string{"typolice", "All terms are correct here."}
+	output, exitCode := executeCLI(t, []string{"--file", path}, "")
 
-	output := captureOutput(func() {
-		main()
-	})
+	if exitCode != 0 {
+		t.Fatalf("expected exit code 0, got %d", exitCode)
+	}
 
-	if strings.TrimSpace(output) != "No typos found." {
-		t.Fatalf("expected no-typo message, got %q", output)
+	if !strings.Contains(output, "Typo: Gitlab, Preferred: GitLab") {
+		t.Fatalf("expected GitLab correction, got %q", output)
+	}
+
+	if !strings.Contains(output, "Typo: Chat GPT, Preferred: ChatGPT") {
+		t.Fatalf("expected ChatGPT correction, got %q", output)
+	}
+
+	if !strings.Contains(output, "Total typos found:  2") {
+		t.Fatalf("expected total of 2 typos, got %q", output)
+	}
+}
+
+func TestRunReadsFromStdin(t *testing.T) {
+	output, exitCode := executeCLI(t, []string{"--stdin"}, "Chat GPT via stdin.")
+
+	if exitCode != 0 {
+		t.Fatalf("expected exit code 0, got %d", exitCode)
+	}
+
+	if !strings.Contains(output, "Typo: Chat GPT, Preferred: ChatGPT") {
+		t.Fatalf("expected ChatGPT correction from stdin, got %q", output)
+	}
+}
+
+func TestRunMultipleInputsDisplayHeaders(t *testing.T) {
+	output, exitCode := executeCLI(t, []string{"--text", "AWS S3 showcase", "Chat GPT snippet"}, "")
+
+	if exitCode != 0 {
+		t.Fatalf("expected exit code 0, got %d", exitCode)
+	}
+
+	if !strings.Contains(output, "== text[1] ==") {
+		t.Fatalf("expected header for text input, got %q", output)
+	}
+
+	if !strings.Contains(output, "== arg[1] ==") {
+		t.Fatalf("expected header for positional input, got %q", output)
+	}
+
+	if strings.Count(output, "Total typos found:  1") < 2 {
+		t.Fatalf("expected totals for each input, got %q", output)
 	}
 }
