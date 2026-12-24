@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: '23 3 * * 1'
 
 permissions:
   contents: read
@@ -36,5 +38,7 @@ jobs:
           bin=$(mktemp -d)
           tar -xzf arbitre.tar.gz -C "$bin" arbitre
           echo "$bin" >> "$GITHUB_PATH"
+      - run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+        shell: bash
       - run: make check
         shell: bash

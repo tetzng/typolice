@@ -30,12 +30,24 @@ Use `--file <path>` to scan documents, and combine flags or positional arguments
 
 ## Development
 
-Install [arbitre 3.1.0](https://github.com/jdx/arbitre/releases/tag/v3.1.0) and run `make check` before opening a pull request.
+Use the [Go version in CI](.github/workflows/ci.yml) and install [arbitre 3.1.0](https://github.com/jdx/arbitre/releases/tag/v3.1.0).
+Install govulncheck and put your Go binary directory on `PATH`.
+
+```bash
+go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+```
+
+Run `make check` before opening a pull request.
+Use `make security` to check for known vulnerabilities against the [Go vulnerability database](https://go.dev/doc/security/vuln/).
 Use `make lint-actions` to check only GitHub Actions and Dependabot configuration.
 
 ## License
 
-MIT
+typolice uses the [MIT license](LICENSE). Include [third-party notices](THIRD_PARTY_NOTICES.txt) with binary distributions.
+
+When you update dependencies, run `go mod download` and `make licenses`.
+Review the license terms and any additional notices before updating `THIRD_PARTY_NOTICES.txt`.
+The check compares the Go license and each module's root `LICENSE` file with the bundled text.
 
 ## Author
 

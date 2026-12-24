@@ -1,6 +1,6 @@
-.PHONY: check fmt check-fmt lint-actions verify vet build test test-race smoke
+.PHONY: check fmt check-fmt lint-actions verify vet build test test-race smoke security licenses
 
-check: check-fmt lint-actions verify vet build test test-race smoke
+check: check-fmt lint-actions verify vet build test test-race smoke security licenses
 
 fmt:
 	gofmt -w .
@@ -34,3 +34,10 @@ test-race:
 smoke:
 	@output=$$(go run ./cmd/typolice --text 'AWS S3') && \
 	printf '%s\n' "$$output" | grep -Fx 'Typo: AWS S3, Preferred: Amazon S3'
+
+security:
+	govulncheck ./...
+
+licenses:
+	@notices=$$(sh scripts/license-notices.sh) && \
+	printf '%s\n' "$$notices" | diff -u THIRD_PARTY_NOTICES.txt -
