@@ -1,3 +1,4 @@
+// Command typolice checks text, files, and standard input for spelling variants.
 package main
 
 import (
@@ -49,6 +50,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 
+	fail := func(format string, args ...any) int {
+		_, _ = fmt.Fprintf(stderr, format, args...)
+		return 1
+	}
+
 	var overlays []map[string][]string
 	for _, path := range dictionaryPaths {
 		path = strings.TrimSpace(path)
@@ -58,8 +64,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 		overlay, err := loadDictionaryOverlay(path)
 		if err != nil {
-			fmt.Fprintf(stderr, "error loading dictionary %s: %v\n", path, err)
-			return 1
+			return fail("error loading dictionary %s: %v\n", path, err)
 		}
 
 		overlays = append(overlays, overlay)
@@ -89,10 +94,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	for i, path := range fileValues {
-		content, err := os.ReadFile(path)
+		content, err := os.ReadFile(path) // #nosec G304 -- The caller selects the input file with --file.
 		if err != nil {
-			fmt.Fprintf(stderr, "error reading file %s: %v\n", path, err)
-			return 1
+			return fail("error reading file %s: %v\n", path, err)
 		}
 
 		inputs = append(inputs, input{
@@ -104,8 +108,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if *readStdin {
 		data, err := io.ReadAll(stdin)
 		if err != nil {
-			fmt.Fprintf(stderr, "error reading stdin: %v\n", err)
-			return 1
+			return fail("error reading stdin: %v\n", err)
 		}
 
 		text := string(data)
@@ -118,7 +121,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	if len(inputs) == 0 {
-		fmt.Fprintln(stdout, "Usage: typolice [TEXT] [--text VALUE] [--file PATH] [--stdin] [--dictionary PATH]")
+		_, _ = fmt.Fprintln(stdout, "Usage: typolice [TEXT] [--text VALUE] [--file PATH] [--stdin] [--dictionary PATH]")
 		return 1
 	}
 
@@ -126,23 +129,31 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	for idx, in := range inputs {
 		if multiple {
-			fmt.Fprintf(stdout, "== %s ==\n", in.label)
+			if _, err := fmt.Fprintf(stdout, "== %s ==\n", in.label); err != nil {
+				return fail("error writing output: %v\n", err)
+			}
 		}
 
 		results := typolice.RunWithOverlays(in.text, overlays...)
 
 		for _, result := range results {
-			fmt.Fprintf(stdout, "Typo: %s, Preferred: %s\n", result.Typo, result.Preferred)
+			if _, err := fmt.Fprintf(stdout, "Typo: %s, Preferred: %s\n", result.Typo, result.Preferred); err != nil {
+				return fail("error writing output: %v\n", err)
+			}
 		}
 
 		if len(results) == 0 {
-			fmt.Fprintln(stdout, "No typos found.")
-		} else {
-			fmt.Fprintf(stdout, "Total typos found:  %d\n", len(results))
+			if _, err := fmt.Fprintln(stdout, "No typos found."); err != nil {
+				return fail("error writing output: %v\n", err)
+			}
+		} else if _, err := fmt.Fprintf(stdout, "Total typos found:  %d\n", len(results)); err != nil {
+			return fail("error writing output: %v\n", err)
 		}
 
 		if multiple && idx < len(inputs)-1 {
-			fmt.Fprintln(stdout)
+			if _, err := fmt.Fprintln(stdout); err != nil {
+				return fail("error writing output: %v\n", err)
+			}
 		}
 	}
 
@@ -150,7 +161,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 }
 
 func loadDictionaryOverlay(path string) (map[string][]string, error) {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- The caller selects the dictionary with --dictionary or --dict.
 	if err != nil {
 		return nil, err
 	}

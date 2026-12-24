@@ -18,6 +18,22 @@ func executeCLI(t *testing.T, args []string, stdin string) (string, int) {
 	return out.String(), exitCode
 }
 
+func TestRunFailsWhenStdoutIsClosed(t *testing.T) {
+	reader, writer := io.Pipe()
+	if err := reader.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	var stderr bytes.Buffer
+	exitCode := run([]string{"AWS S3"}, strings.NewReader(""), writer, &stderr)
+	if exitCode != 1 {
+		t.Fatalf("expected exit code 1, got %d", exitCode)
+	}
+	if !strings.Contains(stderr.String(), "error writing output") {
+		t.Fatalf("expected a write error, got %q", stderr.String())
+	}
+}
+
 func TestRunTextFlagReportsTypo(t *testing.T) {
 	output, exitCode := executeCLI(t, []string{"--text", "AWS S3 buckets are common."}, "")
 
@@ -38,7 +54,7 @@ func TestRunFileFlagProcessesContent(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "sample.txt")
 	content := "Gitlab pairs with Chat GPT in this doc."
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatalf("failed to write temp file: %v", err)
 	}
 
@@ -97,7 +113,7 @@ func TestRunAppliesDictionaryOverlay(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "overlay.json")
 	content := `{"My Service": ["MyService"]}`
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatalf("failed to write overlay file: %v", err)
 	}
 

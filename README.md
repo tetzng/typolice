@@ -30,7 +30,8 @@ Use `--file <path>` to scan documents, and combine flags or positional arguments
 
 ## Development
 
-Use the [Go version in CI](.github/workflows/ci.yml) and install [arbitre 3.1.0](https://github.com/jdx/arbitre/releases/tag/v3.1.0).
+Use the [Go version in CI](.github/workflows/ci.yml) and install [arbitre 3.1.0](https://github.com/jdx/arbitre/releases/tag/v3.1.0)
+and [golangci-lint 2.16.0](https://github.com/golangci/golangci-lint/releases/tag/v2.16.0).
 Install govulncheck and put your Go binary directory on `PATH`.
 
 ```bash
@@ -38,6 +39,7 @@ go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
 ```
 
 Run `make check` before opening a pull request.
+Use `make fmt` to format Go code and `make lint` to run the Go and workflow linters.
 Use `make security` to check for known vulnerabilities against the [Go vulnerability database](https://go.dev/doc/security/vuln/).
 Use `make lint-actions` to check only GitHub Actions and Dependabot configuration.
 

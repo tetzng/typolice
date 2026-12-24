@@ -1,6 +1,6 @@
-.PHONY: check fmt check-fmt lint-actions verify vet build test test-race smoke security licenses fuzz bench bench-smoke
+.PHONY: check fmt check-fmt lint lint-actions verify vet build test test-race smoke security licenses fuzz bench bench-smoke
 
-check: check-fmt lint-actions verify vet build test test-race smoke security licenses fuzz bench-smoke
+check: check-fmt verify vet lint build test test-race smoke security licenses fuzz bench-smoke
 
 fmt:
 	gofmt -w .
@@ -11,6 +11,10 @@ check-fmt:
 		printf 'Run make fmt to format:\n%s\n' "$$files" >&2; \
 		exit 1; \
 	fi
+
+lint: lint-actions
+	golangci-lint config verify
+	golangci-lint run ./...
 
 lint-actions:
 	arbitre --strict-exit
