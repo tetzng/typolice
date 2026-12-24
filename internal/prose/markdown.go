@@ -74,8 +74,7 @@ func escaped(text string, i int) bool {
 
 const markup = 1
 
-// Each nonzero entry marks Markdown syntax or gives the second byte of a command prefix.
-var markers = [256]byte{
+var commandSecondByteOrMarkup = [256]byte{
 	'/': markup, '\\': markup, '@': markup, '.': markup, '[': markup, ']': markup, '\r': markup, '\n': markup, '`': markup,
 	'$': ' ', '%': ' ', 'a': 'w', 'n': 'p', 'i': 'm', 'f': 'r', 'r': 'e', 'c': 'a', 'e': 'c', 'p': 'r',
 }
@@ -84,13 +83,13 @@ func (m *Matcher) scanInline(text string, start int, hits []Match) []Match {
 	last := make(map[int]int)
 	var labels int
 	for i := start; i < len(text); {
-		for i < len(text) && markers[text[i]] == 0 {
+		for i < len(text) && commandSecondByteOrMarkup[text[i]] == 0 {
 			i++
 		}
 		if i == len(text) {
 			break
 		}
-		next := markers[text[i]]
+		next := commandSecondByteOrMarkup[text[i]]
 		if next != markup && (i+1 == len(text) || text[i+1] != next) {
 			i++
 			continue

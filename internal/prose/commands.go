@@ -101,7 +101,8 @@ func commandEnd(s string, end int, prompt bool) (int, bool) {
 		if j == i {
 			break
 		}
-		if !prompt {
+		piped = piped || pipe
+		if !prompt && !piped {
 			if install && 'A' <= s[i] && s[i] <= 'Z' {
 				break
 			}
@@ -110,7 +111,6 @@ func commandEnd(s string, end int, prompt bool) (int, bool) {
 				return end, piped
 			}
 		}
-		piped = piped || pipe
 		end = j
 		if s[end-1] == '.' && s[i:j] != "." && s[i:j] != ".." {
 			break
