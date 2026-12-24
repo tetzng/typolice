@@ -65,9 +65,10 @@ func ticks(s string) iter.Seq2[int, int] {
 }
 
 func (m *Matcher) scanInline(text string, start int, hits []Match) []Match {
+	var labels int
 	paragraph := text[start:]
 	if !strings.Contains(paragraph, "`") {
-		return m.scanLinks(text, start, hits)
+		return m.scanLinks(text, start, hits, &labels)
 	}
 	remaining := make(map[int]int)
 	for _, width := range ticks(paragraph) {
@@ -89,9 +90,9 @@ func (m *Matcher) scanInline(text string, start int, hits []Match) []Match {
 			before--
 		}
 		if (pos-before)%2 == 0 && remaining[width] > 0 {
-			hits = m.scanLinks(text[:base+pos], start, hits)
+			hits = m.scanLinks(text[:base+pos], start, hits, &labels)
 			open = width
 		}
 	}
-	return m.scanLinks(text, start, hits)
+	return m.scanLinks(text, start, hits, &labels)
 }

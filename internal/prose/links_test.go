@@ -19,8 +19,23 @@ func TestAddresses(t *testing.T) {
 		`".github/workflows/ci.yml" /opt/github/bin 'github.md' C:\github\doc Github`,
 		"[Github](github) [home](docs/(github)/github) ![alt](github.png)",
 		"[Github](<docs/Chat GPT>)",
+		"前[Github](<docs/[Github]>)後",
+		`[Github](<docs/a)b[github]> "Docs")`,
+		"[Github `]`](github)",
+		"Standalone ](Github) text",
+		`A literal \[GitHub](Github)`,
+		"`[`text](Github)",
 		"[broken](Github",
+		"[broken](<Github)",
+		"[broken](foo Github)",
+		"[broken](<x> Github)",
+		"[Github]( <docs/[github]> )",
+		"Github!@team",
+		"[broken](<docs/[Github]>",
 		"Github,github@example.test",
+		"doc.md,Github",
+		"@team;Github",
+		"docs/guide,Github",
 		"Github:https://example.org/(github) @github",
 		"Github:@github",
 		"Github /opt/github/bin",
@@ -31,6 +46,20 @@ func TestAddresses(t *testing.T) {
 		want := []prose.Match{{Start: i, End: i + 6, Preferred: "GitHub"}}
 		if got := m.Scan(text); !slices.Equal(got, want) {
 			t.Errorf("%q got %v want %v", text, got, want)
+		}
+	}
+}
+
+func TestAddressPunctuation(t *testing.T) {
+	m := matcher(t)
+	for _, text := range []string{
+		"Example https://example.org/search?q=foo,Github end",
+		"Example https://example.org/notes;Github end",
+		"Contact GitHub support at Github!team@example.org",
+		"Contact Github'team@example.org",
+	} {
+		if got := m.Scan(text); len(got) != 0 {
+			t.Errorf("%q got %v", text, got)
 		}
 	}
 }
