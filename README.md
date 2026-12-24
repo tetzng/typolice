@@ -161,6 +161,29 @@ The CLI benchmark includes process startup. Its allocation counts cover the test
 `make check` runs each benchmark once with `make bench-smoke` to verify the results.
 Use repeated local runs for timing comparisons.
 
+### Review built-in names
+
+Edit [data/preferred.json](data/preferred.json) to change prose mode.
+Add each spelling once. Use `services` for names that accept both AWS and Amazon prefixes.
+Use `general` for other names. The matcher derives case and spacing variants.
+Keep `data/format_variants.json` and `data/aws_service_names.json` frozen for the default literal mode.
+
+Compare two repository directories with the current prose matcher.
+For example, extract the base revision and compare it with your working tree.
+
+```bash
+base=$(mktemp -d)
+git archive HEAD data | tar -x -C "$base"
+go run ./internal/dictcheck "$base" .
+```
+
+The report lists removed and added names, then inputs whose corrections changed.
+Each correction shows its start and exclusive end byte offsets and the suggested spelling.
+The tool checks the base's literal aliases, both sets of preferred names, and sample case, spacing, and prefix variants.
+If the base predates `preferred.json`, the tool reads names from the literal dictionary keys.
+Reordering names produces no output. Conflicts stop the comparison and return a nonzero status.
+Both sides use the same code, so run `go test ./...` separately to check changes to the matching rules.
+
 ## License
 
 typolice uses the [MIT license](LICENSE). Include [third-party notices](THIRD_PARTY_NOTICES.txt) with binary distributions.
