@@ -20,19 +20,20 @@ func (m *Matcher) Scan(text string) []Match {
 func (m *Matcher) scanText(text string, i int, hits []Match) []Match {
 	for i < len(text) {
 		var best Match
-		if text[i] < utf8.RuneSelf && (i == 0 || !wordBefore(text[:i])) {
-			best = m.longest(text, i)
+		var correct bool
+		if text[i] < utf8.RuneSelf && nameStart(text, i) {
+			best, correct = m.longest(text, i)
 		}
 		if len(m.literal.edges) > 0 {
-			if hit := m.longestLiteral(text, i); hit.End >= best.End {
-				best = hit
+			if hit := m.longestLiteral(text, i); hit.End > 0 && hit.End >= best.End {
+				best, correct = hit, text[i:hit.End] == hit.Preferred
 			}
 		}
 		if best.End == 0 {
 			i++
 			continue
 		}
-		if text[i:best.End] != best.Preferred {
+		if !correct {
 			hits = append(hits, best)
 		}
 		i = best.End
@@ -59,20 +60,33 @@ func (m *Matcher) longestLiteral(text string, start int) Match {
 	return best
 }
 
-func (m *Matcher) longest(text string, start int) Match {
-	var best Match
+func (m *Matcher) longest(text string, start int) (best Match, correct bool) {
+	var closeAt, width int
 	n := &m.root
 	var local [8]int
 	gaps := local[:0]
 	for pos, depth := start, 0; pos < len(text); depth++ {
+		if text[pos] == '*' && width == 0 {
+			closeAt, width = emphasis(text, start, pos)
+			pos += width
+		}
 		n = n.next(fold(text[pos]))
 		if n == nil {
 			break
 		}
 		pos++
-		if n.term != nil && (pos == len(text) || !wordAfter(text[pos:])) &&
-			n.term.accepts(text[start:pos], gaps) && m.active(text[start:pos], n.term.preferred, false) {
-			best = Match{start, pos, n.term.preferred}
+		if pos == closeAt {
+			pos += width
+		}
+		if n.term != nil && pos >= closeAt && nameEnd(text, pos) && n.term.accepts(text[start:pos], gaps) {
+			raw := text[start:pos]
+			if width > 0 && len(raw) == len(n.term.preferred)+2*width {
+				raw = strings.ReplaceAll(raw, "*", "")
+			}
+			if raw == n.term.preferred || m.active(text[start:pos], n.term.preferred, false) {
+				best = Match{start, pos, n.term.preferred}
+				correct = raw == n.term.preferred
+			}
 		}
 		if len(n.edges) == 0 {
 			break
@@ -82,7 +96,7 @@ func (m *Matcher) longest(text string, start int) Match {
 			pos = end
 		}
 	}
-	return best
+	return best, correct
 }
 
 func (t *term) accepts(raw string, gaps []int) bool {

@@ -72,7 +72,13 @@ Prose mode skips Markdown code in all inputs. An open backtick or tilde fence
 protects the rest of the document until a matching fence of at least the same length.
 A tab or four leading spaces mark a code line. Inline code can span lines within a paragraph.
 An unmatched inline backtick run leaves the following text visible.
-These rules do not parse nested lists or block quotes.
+The code scanner does not parse nested lists or block quotes.
+
+With `--prose --explain`, `# GITHUB` and `> Gitlab` get `review`. In body text, `GITHUB` gets `high`.
+This applies to lines marked with `>` and all-caps headings that start with one to six hashes and a space or tab.
+Prose mode recognizes a single word fragment in `*` or `**`.
+It reports `Git**hub**` for review and accepts `Git**Hub**`.
+These suggestions keep the original byte ranges and never qualify for automatic fixes.
 
 Prose mode skips commands such as `aws s3 cp local s3://bucket/` and
 `npm install typescript`. It still checks `aws s3` on its own.

@@ -42,3 +42,21 @@ func TestMarkdownWithOverlays(t *testing.T) {
 		t.Errorf("got %v want %v", got, want)
 	}
 }
+
+func TestSplitEmphasis(t *testing.T) {
+	m := matcher(t)
+	for _, word := range []string{"Git**hub**", "Git*h*ub", "**Git**hub"} {
+		checkFull(t, m, word, "GitHub")
+	}
+	for _, text := range []string{
+		"Git**Hub** **Git**Hub Git*H*ub", "Git**hub Git*hub** Git***hub***",
+		"myGit**hub** Git**hub**Client", "Github**Client** my**Github** **Github**Client",
+		"G**CP**", "Git** hub** Git**hu b**",
+		"`Git**hub**` [link](Git**hub**) https://example.com/Git**hub**",
+		"npm install git**hub**\n$ echo Git**hub**",
+	} {
+		if got := m.Scan(text); len(got) != 0 {
+			t.Errorf("%q: got %v", text, got)
+		}
+	}
+}

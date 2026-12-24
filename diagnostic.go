@@ -99,8 +99,24 @@ func customAliases(overlays []map[string][]string) map[string]bool {
 func (c *Checker) Diagnostics(text string) []Diagnostic {
 	findings := c.Findings(text)
 	out := make([]Diagnostic, len(findings))
+	var lineEnd int
+	var review string
 	for i, f := range findings {
 		id, confidence, reason := c.explain(f)
+		if c.prose != nil {
+			if f.Start >= lineEnd {
+				start := lineEnd + strings.LastIndexByte(text[lineEnd:f.Start], '\n') + 1
+				line, _, _ := strings.Cut(text[start:], "\n")
+				lineEnd = start + len(line) + 1
+				review = prose.ReviewReason(line)
+			}
+			switch {
+			case id != RuleCustom && strings.Contains(f.Typo, "*"):
+				confidence, reason = NeedsReview, "preserve Markdown emphasis"
+			case review != "":
+				confidence, reason = NeedsReview, review
+			}
+		}
 		safe := c.prose != nil && confidence == HighConfidence
 		if c.rules != nil && !c.rules.explicit[f.Typo] {
 			if level := c.rules.levels[id]; level != "" {

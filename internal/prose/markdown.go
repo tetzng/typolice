@@ -3,6 +3,7 @@ package prose
 import (
 	"iter"
 	"strings"
+	"unicode"
 )
 
 func (m *Matcher) scanMarkdown(text string) []Match {
@@ -130,4 +131,58 @@ func (m *Matcher) scanInline(text string, start int, hits []Match) []Match {
 		start, i = right, right
 	}
 	return m.scanText(text, start, hits)
+}
+
+// ReviewReason explains when a Markdown line may preserve the author's spelling.
+func ReviewReason(line string) string {
+	body := strings.TrimLeft(line, " ")
+	if strings.HasPrefix(body, ">") {
+		return "preserve quoted text"
+	}
+	if strings.HasPrefix(body, "#") {
+		n := runLength(body)
+		if n <= 6 && n < len(body) && (body[n] == ' ' || body[n] == '\t') &&
+			strings.IndexFunc(body, unicode.IsLower) < 0 && strings.IndexFunc(body, unicode.IsUpper) >= 0 {
+			return "all-caps heading"
+		}
+	}
+	return ""
+}
+
+// Recognize a single emphasized word fragment, such as the "hub" in Git**hub**.
+func emphasis(text string, start, i int) (closeAt, width int) {
+	if i > 0 && text[i-1] == '*' {
+		return 0, 0
+	}
+	width = runLength(text[i:])
+	if width > 2 {
+		return 0, 0
+	}
+	closeAt = i + width
+	for closeAt < len(text) && word(text[closeAt]) {
+		closeAt++
+	}
+	if closeAt == i+width || !strings.HasPrefix(text[closeAt:], text[i:i+width]) {
+		return 0, 0
+	}
+	end := closeAt + width
+	if end < len(text) && text[end] == '*' || i == start && (end == len(text) || !word(text[end])) {
+		return 0, 0
+	}
+	return closeAt, width
+}
+
+// Emphasis inside an identifier cannot create a word boundary.
+func nameStart(text string, i int) bool {
+	for n := 0; n < 2 && i > 0 && text[i-1] == '*'; n++ {
+		i--
+	}
+	return i == 0 || !wordBefore(text[:i])
+}
+
+func nameEnd(text string, i int) bool {
+	for n := 0; n < 2 && i < len(text) && text[i] == '*'; n++ {
+		i++
+	}
+	return i == len(text) || !wordAfter(text[i:])
 }

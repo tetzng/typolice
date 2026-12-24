@@ -74,3 +74,60 @@ func TestWithoutAbbreviationsKeepsWholeProseMatch(t *testing.T) {
 		t.Errorf("expected the explicit GCP alias, got %v", got)
 	}
 }
+
+func TestMarkdownDiagnostics(t *testing.T) {
+	text := "# GITHUB AND GITLAB\r\nGITHUB\n   > Gitlab\n## Use GITHUB\n日本語Git**hub**。"
+	want := []struct {
+		typo string
+		high bool
+	}{
+		{"GITHUB", false}, {"GITLAB", false}, {"GITHUB", true},
+		{"Gitlab", false}, {"GITHUB", true}, {"Git**hub**", false},
+	}
+	checker := typolice.NewProseChecker()
+	got := checker.Diagnostics(text)
+	if len(got) != len(want) {
+		t.Fatalf("got %+v", got)
+	}
+	for i, d := range got {
+		w := want[i]
+		level := typolice.NeedsReview
+		if w.high {
+			level = typolice.HighConfidence
+		}
+		if d.Typo != w.typo || text[d.Start:d.End] != w.typo || d.SafeToFix != w.high ||
+			d.Confidence != level || d.RuleID != typolice.RuleSpelling {
+			t.Errorf("diagnostic %d: got %+v, want %+v", i, d, w)
+		}
+	}
+}
+
+func TestMarkdownFixSafety(t *testing.T) {
+	p := typolice.Project{Rules: map[typolice.RuleID]string{typolice.RuleSpelling: "high"}}
+	checker, err := p.NewChecker(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := checker.Diagnostics("# GITHUB\n>Gitlab\nGit*hub*")
+	if len(got) != 3 {
+		t.Fatalf("got %+v", got)
+	}
+	for _, d := range got {
+		if d.Confidence != typolice.HighConfidence || d.SafeToFix {
+			t.Errorf("overriding confidence should never enable a fix: %+v", d)
+		}
+	}
+}
+
+func TestProjectEmphasisOverlaps(t *testing.T) {
+	p := typolice.Project{Rules: map[typolice.RuleID]string{typolice.RuleSpelling: "off"}}
+	checker, err := p.NewChecker(true, map[string][]string{"Repo": {"Git"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := checker.Findings("Git**Hub** Git**hub**")
+	want := typolice.Finding{Start: 11, End: 14, Typo: "Git", Preferred: "Repo"}
+	if len(got) != 1 || got[0] != want {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
