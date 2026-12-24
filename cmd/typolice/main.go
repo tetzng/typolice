@@ -40,6 +40,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var textValues multiValue
 	var fileValues multiValue
 	var dictionaryPaths multiValue
+	prose := flagSet.Bool("prose", false, "Match built-in names at word boundaries with flexible case and spacing")
 	readStdin := flagSet.Bool("stdin", false, "Read input from standard input")
 
 	flagSet.Var(&textValues, "text", "Inline text to inspect (repeatable)")
@@ -129,11 +130,15 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	if len(inputs) == 0 {
-		_, _ = fmt.Fprintln(stdout, "Usage: typolice [TEXT] [--text VALUE] [--file PATH] [--stdin] [--dictionary PATH]")
+		_, _ = fmt.Fprintln(stdout, "Usage: typolice [--prose] [TEXT] [--text VALUE] [--file PATH] [--stdin] [--dictionary PATH]")
 		return 1
 	}
 
-	checker := typolice.NewChecker(overlays...)
+	newChecker := typolice.NewChecker
+	if *prose {
+		newChecker = typolice.NewProseChecker
+	}
+	checker := newChecker(overlays...)
 	multiple := len(inputs) > 1
 
 	for idx, in := range inputs {
