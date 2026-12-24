@@ -28,6 +28,22 @@ Total typos found:  1
 
 Use `--file <path>` to scan documents, and combine flags or positional arguments to analyze multiple sources in a single run.
 
+## Check several documents in Go
+
+Create one checker and reuse it across documents. The CLI does this for every invocation.
+The checker takes a snapshot of its dictionaries and supports concurrent calls.
+
+```go
+checker := typolice.NewChecker(map[string][]string{"My Service": {"MyService"}})
+for _, document := range documents {
+    results := checker.Check(document)
+    fmt.Println(results)
+}
+```
+
+The zero value and `typolice.Run` share a built-in matcher after the first check.
+A checker with custom dictionaries holds its own matcher.
+
 ## Development
 
 Use the [Go version in CI](.github/workflows/ci.yml) and install [arbitre 3.1.0](https://github.com/jdx/arbitre/releases/tag/v3.1.0)
