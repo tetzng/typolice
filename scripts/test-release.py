@@ -116,6 +116,24 @@ class ReleaseTest(unittest.TestCase):
                 self.cask.write_text(original.replace(old, new, 1))
                 self.check(error=f"Wrong cask for dist/{archive.name}")
 
+    def test_cask_targets(self):
+        original = self.cask.read_text()
+        start = original.index("    on_intel do")
+        intel = original[start:original.index("    on_arm do")]
+        for first, second in (("on_macos", "on_linux"), ("on_intel", "on_arm")):
+            with self.subTest(swapped=first):
+                swapped = original.replace(first, "placeholder").replace(second, first)
+                self.cask.write_text(swapped.replace("placeholder", second))
+                self.check(error="Wrong cask")
+        for case, replacement in (
+            ("missing", ""),
+            ("duplicate", intel + intel),
+            ("extra", intel + intel.replace("on_intel", "on_other")),
+        ):
+            with self.subTest(target=case):
+                self.cask.write_text(original.replace(intel, replacement, 1))
+                self.check(error="Wrong cask")
+
     def update_digest(self, path, old):
         new = sha256(path)
         self.manifest.write_text(self.manifest.read_text().replace(old, new))

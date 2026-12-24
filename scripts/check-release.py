@@ -27,6 +27,26 @@ def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def check_cask(path, version, targets, hashes):
+    text = path.read_text().replace("#{version}", version)
+    lines = [line.strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    require('binary "typolice"' in lines, "Wrong cask binary")
+    start = lines.index('binary "typolice"')
+    require(f'version "{version}"' in lines[:start], "Wrong cask version")
+    require(not any(line.startswith(("on_", "url ", "sha256 ")) for line in lines[:start]),
+            "Wrong cask targets before binary")
+    entries = iter(lines[start + 1:])
+    for system, os_selector in (("darwin", "on_macos"), ("linux", "on_linux")):
+        require(next(entries, None) == f"{os_selector} do", f"Wrong cask selector for {system}")
+        for arch, cpu_selector in (("amd64", "on_intel"), ("arm64", "on_arm")):
+            archive = targets[system, arch]
+            url = f"https://github.com/tetzng/typolice/releases/download/v{version}/{archive.name}"
+            for line in (f"{cpu_selector} do", f'url "{url}"', f'sha256 "{hashes[archive.name]}"', "end"):
+                require(next(entries, None) == line, f"Wrong cask for {archive}")
+        require(next(entries, None) == "end", f"Wrong cask targets for {system}")
+    require(list(entries) == ["end"], "Wrong cask targets")
+
+
 def check_sbom(archive, digest, info, dependencies):
     sbom = archive.with_name(archive.name + ".sbom.json")
     doc = json.loads(sbom.read_bytes())
@@ -100,10 +120,6 @@ def check_release(args, tmp):
     mod = json.loads(subprocess.check_output(["go", "mod", "edit", "-json"]))
     require(mod["Module"]["Path"] == MODULE and not mod.get("Replace"), "Unexpected module or replacement")
     dependencies = sorted((dep["Path"], dep["Version"]) for dep in mod.get("Require") or [])
-    cask = (dist / CASK).read_text()
-    require('binary "typolice"' in cask, "Wrong cask binary")
-    require(f'version "{version}"' in cask, "Wrong cask version")
-    cask = " ".join(cask.replace("#{version}", version).split())
     manifest = (dist / "checksums.txt").read_text().splitlines()
     targets = {
         (system, arch): dist / f"typolice_{version}_{system}_{arch}.{suffix}"
@@ -117,16 +133,12 @@ def check_release(args, tmp):
     require(sorted(manifest) == sorted(f"{digest}  {name}" for name, digest in hashes.items()),
             "SHA-256 manifest differs from snapshot")
     require(tuple(host) in targets, f"No host archive for {host}")
+    check_cask(dist / CASK, version, targets, hashes)
 
     toolchains = set()
     modified = set()
     for (system, arch), archive in targets.items():
         digest = hashes[archive.name]
-        if system != "windows":
-            url = f"https://github.com/tetzng/typolice/releases/download/v{version}/{archive.name}"
-            entry = f'url "{url}" sha256 "{digest}"'
-            require(entry in cask, f"Wrong cask for {archive}")
-
         directory = tmp / f"{system}_{arch}"
         directory.mkdir()
         binary = install(archive, directory)
