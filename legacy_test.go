@@ -40,7 +40,8 @@ func TestRunLegacyDictionaries(t *testing.T) {
 	}
 
 	variants := slices.Sorted(maps.Keys(byVariant))
-	got := typolice.Run(strings.Join(variants, "\n"))
+	text := strings.Join(variants, "\n")
+	got := typolice.Run(text)
 	if len(got) != 1190 {
 		t.Fatalf("got %d findings, want 1123 full matches and 67 additional prefix matches", len(got))
 	}
@@ -57,6 +58,7 @@ func TestRunLegacyDictionaries(t *testing.T) {
 	if len(got) != len(want) {
 		t.Fatalf("got %d findings, dictionary accounts for %d", len(got), len(want))
 	}
+	checkFindings(t, &typolice.Checker{}, text, want)
 	for i := range want {
 		if got[i] != want[i] {
 			t.Fatalf("finding %d: got %+v, want %+v", i, got[i], want[i])
