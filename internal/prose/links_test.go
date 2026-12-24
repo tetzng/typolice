@@ -27,6 +27,8 @@ func TestAddresses(t *testing.T) {
 		"`[`text](Github)",
 		"[broken](Github",
 		"[broken](<Github)",
+		`[broken](Github "no end\")`,
+		"Github [label](github \"use `github` here\")",
 		"[broken](foo Github)",
 		"[broken](<x> Github)",
 		"[Github]( <docs/[github]> )",
@@ -53,6 +55,12 @@ func TestAddresses(t *testing.T) {
 func TestAddressPunctuation(t *testing.T) {
 	m := matcher(t)
 	for _, text := range []string{
+		`[Link](Github "Use \"Github\" now")`,
+		`[Link](docs/[Github])`,
+		`[Link](<docs/\>[Github]>)`,
+		`[Link](Github (Use \(Github\) now))`,
+		"[Link](Github \"Run `Github` now\")",
+		"[Link](Github \"Run ` now\") `Github`",
 		"Example https://example.org/search?q=foo,Github end",
 		"Example https://example.org/notes;Github end",
 		"Contact GitHub support at Github!team@example.org",

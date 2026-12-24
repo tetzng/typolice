@@ -64,35 +64,51 @@ func ticks(s string) iter.Seq2[int, int] {
 	}
 }
 
-func (m *Matcher) scanInline(text string, start int, hits []Match) []Match {
-	var labels int
-	paragraph := text[start:]
-	if !strings.Contains(paragraph, "`") {
-		return m.scanLinks(text, start, hits, &labels)
+func escaped(text string, i int) bool {
+	start := i
+	for start > 0 && text[start-1] == '\\' {
+		start--
 	}
-	remaining := make(map[int]int)
-	for _, width := range ticks(paragraph) {
-		remaining[width]++
+	return (i-start)%2 != 0
+}
+
+func (m *Matcher) scanInline(text string, start int, hits []Match) []Match {
+	last := make(map[int]int)
+	for pos, width := range ticks(text[start:]) {
+		last[width] = start + pos
 	}
 
-	base, open := start, 0
-	for pos, width := range ticks(paragraph) {
-		remaining[width]--
-		if open != 0 {
-			if width == open {
-				start = base + pos + width
-				open = 0
+	var labels int
+	for i := start; i < len(text); {
+		n := strings.IndexAny(text[i:], "/\\@.[]\r\n`")
+		if n < 0 {
+			break
+		}
+		i += n
+		if text[i] == '`' {
+			width := runLength(text[i:])
+			if last[width] <= i || escaped(text, i) {
+				i += width
+				continue
 			}
+			hits = m.scanText(text[:i], start, hits)
+			i += width
+			for pos, size := range ticks(text[i:]) {
+				if size == width {
+					i += pos + size
+					break
+				}
+			}
+			start = i
 			continue
 		}
-		before := pos
-		for before > 0 && paragraph[before-1] == '\\' {
-			before--
+		left, right := address(text, start, i, &labels)
+		if left == right {
+			i++
+			continue
 		}
-		if (pos-before)%2 == 0 && remaining[width] > 0 {
-			hits = m.scanLinks(text[:base+pos], start, hits, &labels)
-			open = width
-		}
+		hits = m.scanText(text[:left], start, hits)
+		start, i = right, right
 	}
-	return m.scanLinks(text, start, hits, &labels)
+	return m.scanText(text, start, hits)
 }

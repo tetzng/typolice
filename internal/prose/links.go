@@ -2,24 +2,6 @@ package prose
 
 import "strings"
 
-func (m *Matcher) scanLinks(text string, start int, hits []Match, labels *int) []Match {
-	for i := start; i < len(text); {
-		n := strings.IndexAny(text[i:], "/\\@.[]\r\n")
-		if n < 0 {
-			break
-		}
-		i += n
-		left, right := address(text, start, i, labels)
-		if left == right {
-			i++
-			continue
-		}
-		hits = m.scanText(text[:left], start, hits)
-		start, i = right, right
-	}
-	return m.scanText(text, start, hits)
-}
-
 func address(text string, start, i int, labels *int) (int, int) {
 	left := i
 	url, email := false, false
@@ -28,10 +10,7 @@ func address(text string, start, i int, labels *int) (int, int) {
 		*labels = 0
 		return i, i
 	case '[', ']':
-		for left > 0 && text[left-1] == '\\' {
-			left--
-		}
-		if (i-left)%2 != 0 {
+		if escaped(text, i) {
 			return i, i
 		}
 		if text[i] == '[' {
@@ -112,17 +91,21 @@ func addressEnd(text string, i int, url bool) int {
 func destination(s string) int {
 	start := len(s) - len(strings.TrimLeft(s, " \t"))
 	if strings.HasPrefix(s[start:], "<") {
-		end := start + 1 + strings.IndexAny(s[start+1:], "<>\r\n")
-		if s[end] != '>' {
+		n := delimited(s[start:])
+		if n == 0 {
 			return 0
 		}
-		return linkEnd(s, end+1)
+		return linkEnd(s, start+n)
 	}
 	depth := 0
 	for i := start; i < len(s); i++ {
 		switch s[i] {
-		case '\r', '\n', '[', ']':
+		case '\r', '\n':
 			return 0
+		case ']':
+			if strings.HasPrefix(s[i:], "](") {
+				return 0
+			}
 		case ' ', '\t':
 			if depth != 0 {
 				return 0
@@ -147,18 +130,39 @@ func destination(s string) int {
 func linkEnd(s string, i int) int {
 	tail := strings.TrimLeft(s[i:], " \t")
 	if len(tail) > 0 && len(tail) < len(s)-i && strings.ContainsAny(tail[:1], "\"'(") {
-		stop := tail[:1]
-		if stop == "(" {
-			stop = "()"
-		}
-		end := 1 + strings.IndexAny(tail[1:], "\r\n"+stop)
-		if end == 0 || tail[end] != stop[len(stop)-1] {
+		n := delimited(tail)
+		if n == 0 {
 			return 0
 		}
-		tail = strings.TrimLeft(tail[end+1:], " \t")
+		tail = strings.TrimLeft(tail[n:], " \t")
 	}
 	if strings.HasPrefix(tail, ")") {
 		return len(s) - len(tail)
+	}
+	return 0
+}
+
+func delimited(s string) int {
+	closer := s[0]
+	switch closer {
+	case '(':
+		closer = ')'
+	case '<':
+		closer = '>'
+	}
+	for i := 1; i < len(s); i++ {
+		switch s[i] {
+		case '\r', '\n':
+			return 0
+		case closer, s[0]:
+			if escaped(s, i) {
+				continue
+			}
+			if s[i] == closer {
+				return i + 1
+			}
+			return 0
+		}
 	}
 	return 0
 }
