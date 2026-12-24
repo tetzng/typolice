@@ -1,0 +1,126 @@
+package prose
+
+import (
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+// Match identifies the original byte range [Start, End) to replace.
+type Match struct {
+	Start, End int
+	Preferred  string
+}
+
+// Scan returns non-overlapping corrections in reading order.
+func (m *Matcher) Scan(text string) []Match {
+	var hits []Match
+	for i := 0; i < len(text); {
+		var best Match
+		if text[i] < utf8.RuneSelf && (i == 0 || !wordBefore(text[:i])) {
+			best = m.longest(text, i)
+		}
+		if len(m.literal.edges) > 0 {
+			if hit := m.longestLiteral(text, i); hit.End >= best.End {
+				best = hit
+			}
+		}
+		if best.End == 0 {
+			i++
+			continue
+		}
+		if text[i:best.End] != best.Preferred {
+			hits = append(hits, best)
+		}
+		i = best.End
+	}
+	return hits
+}
+
+func (m *Matcher) longestLiteral(text string, start int) Match {
+	var best Match
+	n := &m.literal
+	for pos := start; pos < len(text); pos++ {
+		n = n.next(text[pos])
+		if n == nil {
+			break
+		}
+		if n.term != nil {
+			best = Match{start, pos + 1, n.term.preferred}
+		}
+	}
+	return best
+}
+
+func (m *Matcher) longest(text string, start int) Match {
+	var best Match
+	n := &m.root
+	var local [8]int
+	gaps := local[:0]
+	for pos, depth := start, 0; pos < len(text); depth++ {
+		n = n.next(fold(text[pos]))
+		if n == nil {
+			break
+		}
+		pos++
+		if n.term != nil && (pos == len(text) || !wordAfter(text[pos:])) && n.term.accepts(text[start:pos], gaps) {
+			best = Match{start, pos, n.term.preferred}
+		}
+		if len(n.edges) == 0 {
+			break
+		}
+		if end := skipSpaces(text, pos); end != pos {
+			gaps = append(gaps, depth+1)
+			pos = end
+		}
+	}
+	return best
+}
+
+func (t *term) accepts(raw string, gaps []int) bool {
+	if t.exact != "" {
+		return raw == t.exact
+	}
+	for _, gap := range gaps {
+		if !t.breaks[gap] {
+			return false
+		}
+	}
+	return true
+}
+
+func skipSpaces(text string, i int) int {
+	for i < len(text) {
+		switch {
+		case text[i] == ' ':
+			i++
+		case strings.HasPrefix(text[i:], "\u00a0"):
+			i += len("\u00a0")
+		case strings.HasPrefix(text[i:], "\u3000"):
+			i += len("\u3000")
+		default:
+			return i
+		}
+	}
+	return i
+}
+
+func wordBefore(prefix string) bool {
+	if c := prefix[len(prefix)-1]; c < utf8.RuneSelf {
+		return word(c)
+	}
+	r, _ := utf8.DecodeLastRuneInString(prefix)
+	return extendedWord(r)
+}
+
+func wordAfter(suffix string) bool {
+	if suffix[0] < utf8.RuneSelf {
+		return word(suffix[0])
+	}
+	r, _ := utf8.DecodeRuneInString(suffix)
+	return extendedWord(r)
+}
+
+func extendedWord(r rune) bool {
+	return unicode.Is(unicode.Latin, r) || unicode.IsDigit(r) || unicode.IsMark(r) || r == '＿'
+}
