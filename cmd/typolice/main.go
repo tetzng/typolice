@@ -73,8 +73,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		overlays = append(overlays, overlay)
 	}
 
+	validate := typolice.ValidateOverlays
+	newChecker := typolice.NewChecker
+	if *prose {
+		validate = typolice.ValidateProseOverlays
+		newChecker = typolice.NewProseChecker
+	}
 	if len(overlays) > 0 {
-		if err := typolice.ValidateOverlays(overlays...); err != nil {
+		if err := validate(overlays...); err != nil {
 			return fail("%v\n", err)
 		}
 	}
@@ -134,10 +140,6 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	newChecker := typolice.NewChecker
-	if *prose {
-		newChecker = typolice.NewProseChecker
-	}
 	checker := newChecker(overlays...)
 	multiple := len(inputs) > 1
 

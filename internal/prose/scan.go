@@ -109,8 +109,15 @@ func wordBefore(prefix string) bool {
 	if c := prefix[len(prefix)-1]; c < utf8.RuneSelf {
 		return word(c)
 	}
-	r, _ := utf8.DecodeLastRuneInString(prefix)
-	return extendedWord(r)
+	r, size := utf8.DecodeLastRuneInString(prefix)
+	if !unicode.IsMark(r) {
+		return extendedWord(r)
+	}
+	for unicode.IsMark(r) {
+		prefix = prefix[:len(prefix)-size]
+		r, size = utf8.DecodeLastRuneInString(prefix)
+	}
+	return !unicode.In(r, unicode.Hiragana, unicode.Katakana, unicode.Han)
 }
 
 func wordAfter(suffix string) bool {

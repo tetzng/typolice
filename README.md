@@ -103,6 +103,7 @@ To find `sorted key 2, alias 1`, sort the decoded keys by UTF-8 byte order and c
 All numbers start at one. These errors omit the dictionary text.
 
 In Go, call `typolice.ValidateOverlays(overlays...)` to check for alias conflicts, chains, and cycles.
+For prose, use `typolice.ValidateProseOverlays(overlays...)` to include generated matches that span the whole preferred form.
 `RunWithOverlays` still reports single-step suggestions without running this check.
 
 ### Custom dictionary limits
