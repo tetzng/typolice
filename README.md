@@ -54,7 +54,17 @@ For the same range, the last matching dictionary overrides the built-in suggesti
 
 In Go, use `typolice.NewProseChecker(overlays...)` with `Check` or `Findings`.
 Offsets refer to the original bytes. Malformed UTF-8 interrupts a built-in name.
-Prose mode treats code, URLs, and Markdown as plain text.
+Prose mode skips ASCII URLs, email addresses, mentions, and paths with slashes or backslashes.
+It also skips common host and file suffixes such as `github.com` and `github.md`.
+Spaces and Japanese characters end these spans, even in quoted paths.
+For single-line Markdown links, it checks the label and skips the parenthesized destination.
+These exclusions apply to custom aliases too.
+
+Prose mode skips Markdown code in all inputs. An open backtick or tilde fence
+protects the rest of the document until a matching fence of at least the same length.
+A tab or four leading spaces mark a code line. Inline code can span lines within a paragraph.
+An unmatched inline backtick run leaves the following text visible.
+These rules do not parse nested lists or block quotes.
 
 ## Check several documents in Go
 
