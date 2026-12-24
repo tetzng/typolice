@@ -9,6 +9,7 @@ import (
 
 	"github.com/cloudflare/ahocorasick"
 	"github.com/tetzng/typolice/internal/dictionary"
+	"github.com/tetzng/typolice/internal/prose"
 )
 
 //go:embed data/format_variants.json
@@ -58,6 +59,7 @@ type Finding struct {
 type Checker struct {
 	matcher     *ahocorasick.Matcher
 	corrections []CheckResult
+	prose       *prose.Matcher
 }
 
 var builtInChecker = sync.OnceValue(func() *Checker { return compileChecker(nil) })
@@ -69,6 +71,25 @@ func NewChecker(overlays ...map[string][]string) *Checker {
 		return &Checker{}
 	}
 	return compileChecker(overlays)
+}
+
+var builtInProse = sync.OnceValue(func() *prose.Matcher {
+	m, err := prose.New(baseFormatVariants, baseAWSVariants)
+	if err != nil {
+		panic(err)
+	}
+	return m
+})
+
+// NewProseChecker matches built-in names at word boundaries with flexible ASCII
+// case and spacing. It keeps the longest match at the first available position.
+// Overlays match literal substrings. Later overlays win ties on the same range.
+func NewProseChecker(overlays ...map[string][]string) *Checker {
+	m := builtInProse()
+	if len(overlays) > 0 {
+		m = m.WithOverlays(overlays...)
+	}
+	return &Checker{prose: m}
 }
 
 func compileChecker(overlays []map[string][]string) *Checker {
@@ -94,6 +115,14 @@ func compileChecker(overlays []map[string][]string) *Checker {
 
 // Check reports spelling variants in the order they appear in text.
 func (c *Checker) Check(text string) []CheckResult {
+	if c.prose != nil {
+		hits := c.prose.Scan(text)
+		results := make([]CheckResult, len(hits))
+		for i, h := range hits {
+			results[i] = CheckResult{strings.Clone(text[h.Start:h.End]), h.Preferred}
+		}
+		return results
+	}
 	occurrences := c.occurrences(text)
 	results := make([]CheckResult, len(occurrences))
 	for i, occ := range occurrences {
@@ -102,9 +131,18 @@ func (c *Checker) Check(text string) []CheckResult {
 	return results
 }
 
-// Findings reports the same matches as Check, including overlaps, with their
-// byte ranges in text. Matches sort by start offset, then by typo.
+// Findings reports the same matches as Check with their byte ranges in text.
+// The default mode includes overlaps and sorts by start offset, then by typo.
+// Prose mode returns non-overlapping matches in reading order.
 func (c *Checker) Findings(text string) []Finding {
+	if c.prose != nil {
+		hits := c.prose.Scan(text)
+		findings := make([]Finding, len(hits))
+		for i, h := range hits {
+			findings[i] = Finding{h.Start, h.End, strings.Clone(text[h.Start:h.End]), h.Preferred}
+		}
+		return findings
+	}
 	occurrences := c.occurrences(text)
 	findings := make([]Finding, len(occurrences))
 	for i, occ := range occurrences {
