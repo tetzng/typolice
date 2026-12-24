@@ -7,7 +7,8 @@ import (
 
 const (
 	quotedModule = `(?:"[^" \t\r\n]+"|'[^' \t\r\n]+')`
-	moduleName   = `[a-z_]\w*(?:\.\w+)*`
+	importClause = `(?:[\w$]+|(?:[\w$]+[ \t]*,[ \t]*)?(?:\{[\w$ ,\t]+\}|\*[ \t]+as[ \t]+[\w$]+))`
+	moduleName   = `[a-zA-Z_]\w*(?:\.\w+)*`
 	moduleAlias  = moduleName + `(?:[ \t]+as[ \t]+\w+)?`
 )
 
@@ -16,8 +17,7 @@ var (
 		`[a-z0-9-]+[ \t]+(?:describe|get|list|put|create|delete|update|start|stop)-[a-z0-9-]+)\b`)
 	installCommand = regexp.MustCompile(`^npm[ \t]+(?:install|i)[ \t]+`)
 	importTarget   = regexp.MustCompile(`^(?:(?:import|require)[ \t]*\([ \t]*` + quotedModule + `[ \t]*\)|` +
-		`import[ \t]+(?:(?:[\w$]+|\{[\w$ ,\t]+\}|\*[ \t]+as[ \t]+\w+)[ \t]+from[ \t]+)?` + quotedModule + `|` +
-		`from[ \t]+[\w.]+[ \t]+import\b)`)
+		`import[ \t]+(?:` + importClause + `[ \t]+from[ \t]+)?` + quotedModule + `)`)
 	pythonImport = regexp.MustCompile(`^(?:from[ \t]+` + moduleName + `[ \t]+)?import[ \t]+` +
 		moduleAlias + `(?:[ \t]*,[ \t]*` + moduleAlias + `)*[ \t]*(?:[;\r\n#]|$)`)
 )
@@ -57,10 +57,10 @@ func commandLength(text string, i int) int {
 		}
 		switch {
 		case strings.HasPrefix(s, "$ "), strings.HasPrefix(s, "% "):
-			return commandEnd(s, 2, true)
+			end, _ := commandEnd(s, 2, true)
+			return end
 		case strings.HasPrefix(s, "echo "), strings.HasPrefix(s, "cat "), strings.HasPrefix(s, "printf "):
-			end := commandEnd(s, 0, false)
-			if strings.Contains(s[:end], "|") {
+			if end, piped := commandEnd(s, 0, false); piped {
 				return end
 			}
 		}
@@ -68,11 +68,13 @@ func commandLength(text string, i int) int {
 	if prefix == "" {
 		return 0
 	}
-	return commandEnd(s, len(prefix), false)
+	end, _ := commandEnd(s, len(prefix), false)
+	return end
 }
 
-func commandEnd(s string, end int, prompt bool) int {
+func commandEnd(s string, end int, prompt bool) (int, bool) {
 	install := strings.HasPrefix(s, "npm")
+	piped := false
 	copyFiles := false
 	switch s[strings.LastIndexAny(s[:end], " \t")+1 : end] {
 	case "cp", "mv", "sync":
@@ -87,7 +89,8 @@ func commandEnd(s string, end int, prompt bool) int {
 		if i == len(s) {
 			break
 		}
-		if strings.Contains(s[end:i], "|") || s[i] == '-' {
+		pipe := strings.Contains(s[end:i], "|")
+		if pipe || s[i] == '-' {
 			copyFiles = false
 		}
 		if copyFiles && args == 2 {
@@ -104,15 +107,16 @@ func commandEnd(s string, end int, prompt bool) int {
 			}
 			switch s[i:j] {
 			case "and", "or", "then", "to", "for", "in", "with", "aws":
-				return end
+				return end, piped
 			}
 		}
+		piped = piped || pipe
 		end = j
-		if s[end-1] == '.' {
+		if s[end-1] == '.' && s[i:j] != "." && s[i:j] != ".." {
 			break
 		}
 	}
-	return end
+	return end, piped
 }
 
 func argumentEnd(s string, i int) int {

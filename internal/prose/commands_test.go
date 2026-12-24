@@ -45,6 +45,39 @@ func TestCommands(t *testing.T) {
 	}
 }
 
+func TestCommandBoundaries(t *testing.T) {
+	m := matcher(t)
+	for _, text := range []string{
+		"$ cp . github; Github",
+		"$ cp .. github; Github",
+		"aws s3 cp . github; Github",
+		"npm install . github; Github",
+		`import React, { useEffect } from "typescript"; Github`,
+		`import foo, * as bar from "openai"; Github`,
+		`echo "Typescript | Github" | grep github; Github`,
+		"We can draw from github import requirements.",
+		"from github import requirements.",
+		"from openai import Github as gh; Github",
+	} {
+		i := strings.LastIndex(strings.ToLower(text), "github")
+		want := []prose.Match{{Start: i, End: i + 6, Preferred: "GitHub"}}
+		if got := m.Scan(text); !slices.Equal(got, want) {
+			t.Errorf("%q got %v want %v", text, got, want)
+		}
+	}
+}
+
+func TestQuotedPipeInProse(t *testing.T) {
+	text := `printf "Typescript | Github" is the label.`
+	want := []prose.Match{
+		{Start: 8, End: 18, Preferred: "TypeScript"},
+		{Start: 21, End: 27, Preferred: "GitHub"},
+	}
+	if got := matcher(t).Scan(text); !slices.Equal(got, want) {
+		t.Errorf("%q got %v want %v", text, got, want)
+	}
+}
+
 func TestPackages(t *testing.T) {
 	m := matcher(t)
 	for _, text := range []string{
