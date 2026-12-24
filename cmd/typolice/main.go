@@ -72,6 +72,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		overlays = append(overlays, overlay)
 	}
 
+	if len(overlays) > 0 {
+		if err := typolice.ValidateOverlays(overlays...); err != nil {
+			return fail("%v\n", err)
+		}
+	}
+
 	var inputs []input
 
 	for i, t := range textValues {

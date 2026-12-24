@@ -64,7 +64,18 @@ Total typos found:  2
 ```
 
 If a dictionary is invalid, typolice exits with status 1 before scanning any text.
-It reports the file and a one-based entry or byte position on standard error.
+For errors within one JSON file, it reports the file and a one-based entry or byte position on standard error.
+
+After applying all overrides, the CLI rejects chains such as `A -> B -> C` and cycles such as `A -> B -> A`.
+Point each alias directly at its final preferred form. For example, use `{"C":["A","B"]}` for the chain above.
+
+The CLI reports a full cycle if one exists. Otherwise, it reports two consecutive steps in a chain.
+Each step identifies a built-in file or the custom dictionary number in command-line order.
+To find `sorted key 2, alias 1`, sort the decoded keys by UTF-8 byte order and check the first alias under the second key.
+All numbers start at one. These errors omit the dictionary text.
+
+In Go, call `typolice.ValidateOverlays(overlays...)` to check for alias conflicts, chains, and cycles.
+`RunWithOverlays` still reports single-step suggestions without running this check.
 
 ### Custom dictionary limits
 
