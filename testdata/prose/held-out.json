@@ -1,0 +1,116 @@
+[
+  {
+    "id": "held-out-export", "language": "en", "format": "plain",
+    "text": "First, export the logs to AWS S3. Then close the tab.",
+    "expected": [
+      {"range": [26, 32], "typo": "AWS S3", "preferred": "Amazon S3"}
+    ]
+  },
+  {
+    "id": "held-out-import", "language": "ja", "format": "plain",
+    "text": "まず、Githubから設定を取り込みます。",
+    "expected": [
+      {"range": [9, 15], "typo": "Github", "preferred": "GitHub"}
+    ]
+  },
+  {
+    "id": "held-out-names", "language": "en", "format": "plain",
+    "text": "Pair VS Code with GitHub and use TypeScript for the examples.",
+    "expected": []
+  },
+  {
+    "id": "held-out-services", "language": "ja", "format": "plain",
+    "text": "Amazon S3の画像をAWS Lambdaで変換します。",
+    "expected": []
+  },
+  {
+    "id": "held-out-typo-example", "language": "en", "format": "markdown",
+    "text": "The sample deliberately misspells JavaScript as `Javascript`.",
+    "expected": []
+  },
+  {
+    "id": "held-out-command", "language": "ja", "format": "markdown",
+    "text": "次の入力で誤記を再現できます。\n\n```sh\ntypolice --text \"Git Hub\"\n```",
+    "expected": []
+  },
+  {
+    "id": "held-out-link", "language": "en", "format": "markdown",
+    "text": "See [NodeJS](https://docs.example.org/NextJS) for the runtime requirements.",
+    "expected": [
+      {"range": [5, 11], "typo": "NodeJS", "preferred": "Node.js"}
+    ]
+  },
+  {
+    "id": "held-out-inline", "language": "ja", "format": "markdown",
+    "text": "`oldGithubToken` はGitlabへの移行後に削除します。",
+    "expected": [
+      {"range": [20, 26], "typo": "Gitlab", "preferred": "GitLab"}
+    ]
+  },
+  {
+    "id": "held-out-identifier", "language": "en", "format": "plain",
+    "text": "The stub implements MockGitlabClient and Github2FA.",
+    "expected": []
+  },
+  {
+    "id": "held-out-longer-word", "language": "ja", "format": "plain",
+    "text": "Amazon query の検索結果を表にした。",
+    "expected": []
+  },
+  {
+    "id": "held-out-apostrophe", "language": "en", "format": "plain",
+    "text": "Github's new form uses Java Script.",
+    "expected": [
+      {"range": [0, 6], "typo": "Github", "preferred": "GitHub"},
+      {"range": [23, 34], "typo": "Java Script", "preferred": "JavaScript"}
+    ]
+  },
+  {
+    "id": "held-out-repeated", "language": "ja", "format": "plain",
+    "text": "📦 NextJSを更新し、NextJSのテストを実行します。",
+    "expected": [
+      {"range": [5, 11], "typo": "NextJS", "preferred": "Next.js"},
+      {"range": [26, 32], "typo": "NextJS", "preferred": "Next.js"}
+    ]
+  },
+  {
+    "id": "held-out-mixed-case", "language": "en", "format": "plain",
+    "text": "Open the workspace in vscode.",
+    "expected": [
+      {"range": [22, 28], "typo": "vscode", "preferred": "VS Code"}
+    ]
+  },
+  {
+    "id": "held-out-wide-space", "language": "ja", "format": "plain",
+    "text": "下書きをChat　GPTに渡した。",
+    "expected": [
+      {"range": [12, 22], "typo": "Chat　GPT", "preferred": "ChatGPT"}
+    ]
+  },
+  {
+    "id": "held-out-two-spaces", "language": "en", "format": "plain",
+    "text": "The backup job writes to aws  s3 every night.",
+    "expected": [
+      {"range": [25, 32], "typo": "aws  s3", "preferred": "Amazon S3"}
+    ]
+  },
+  {
+    "id": "held-out-long-name", "language": "ja", "format": "plain",
+    "text": "AWS EC2 Auto Scalingの設定を見直そう。",
+    "expected": [
+      {"range": [0, 20], "typo": "AWS EC2 Auto Scaling", "preferred": "Amazon EC2 Auto Scaling"}
+    ]
+  },
+  {
+    "id": "held-out-newline", "language": "en", "format": "plain",
+    "text": "The menu lists two options.\nChat\nGPT",
+    "expected": []
+  },
+  {
+    "id": "held-out-punctuation", "language": "ja", "format": "plain",
+    "text": "「gIt hUb」を選択してください。",
+    "expected": [
+      {"range": [3, 10], "typo": "gIt hUb", "preferred": "GitHub"}
+    ]
+  }
+]
