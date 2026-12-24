@@ -1,3 +1,4 @@
+// Package typolice finds spelling variants and suggests their preferred forms.
 package typolice
 
 import (
@@ -25,10 +26,13 @@ func init() {
 	baseAWSVariants = mustLoadMap("data/aws_service_names.json", awsServiceNamesJSON)
 }
 
+// Run checks text against the built-in dictionaries.
 func Run(text string) []CheckResult {
 	return RunWithOverlays(text)
 }
 
+// RunWithOverlays checks text with additional dictionaries mapping preferred
+// forms to variants. Later dictionaries override earlier ones for each variant.
 func RunWithOverlays(text string, overlays ...map[string][]string) []CheckResult {
 	dictionaries := make([]map[string][]string, 0, 2+len(overlays))
 	dictionaries = append(dictionaries, baseAWSVariants, baseFormatVariants)
@@ -37,6 +41,7 @@ func RunWithOverlays(text string, overlays ...map[string][]string) []CheckResult
 	return reportPreferredCorrections(dictionaries, text)
 }
 
+// CheckResult pairs one occurrence of a spelling variant with its preferred form.
 type CheckResult struct {
 	Typo      string
 	Preferred string

@@ -29,7 +29,7 @@ jobs:
         with:
           go-version: '1.27.5'
           cache: false
-      - name: Install arbitre
+      - name: Install workflow and Go linters
         shell: bash
         working-directory: ${{ runner.temp }}
         run: |
@@ -37,6 +37,9 @@ jobs:
           echo '158fc62366da34cf3461e2b606ca64026c62bbc1c85b2e4b97d31a64ed9a13e9  arbitre.tar.gz' | sha256sum -c -
           bin=$(mktemp -d)
           tar -xzf arbitre.tar.gz -C "$bin" arbitre
+          curl -fsSL https://github.com/golangci/golangci-lint/releases/download/v2.16.0/golangci-lint-2.16.0-linux-amd64.tar.gz -o lint.tar.gz
+          echo '9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758  lint.tar.gz' | sha256sum -c -
+          tar -xzf lint.tar.gz -C "$bin" --strip-components=1 golangci-lint-2.16.0-linux-amd64/golangci-lint
           echo "$bin" >> "$GITHUB_PATH"
       - run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
         shell: bash
