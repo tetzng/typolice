@@ -82,6 +82,27 @@ for _, document := range documents {
 The zero value and `typolice.Run` share a built-in matcher after the first check.
 A checker with custom dictionaries holds its own matcher.
 
+## Explain suggestions
+
+Use `--explain` with either matching mode. Each line shows the confidence, rule ID, and reason for one suggestion.
+
+```bash
+$ typolice --prose --explain "gIt hUb, an open AI model, GCP, Google Cloud Platform"
+[high spelling] "gIt hUb" -> "GitHub" (letter case and extra space)
+[review ambiguous] "open AI" -> "OpenAI" (check whether this refers to the company)
+[review abbreviation] "GCP" -> "Google Cloud" (expand the abbreviation if your style guide requires it)
+[review rename] "Google Cloud Platform" -> "Google Cloud" (keep the former name in historical references)
+Total suggestions: 4
+```
+
+Use `--abbreviations=false` to keep `GCP`. An explicit custom alias still wins.
+Custom rules and ambiguous names such as `Open AI` always need review.
+Suggestions leave the input unchanged and exit with status 0.
+
+In Go, call `checker.Diagnostics(text)` to get each `Finding` with its `RuleID`, `Confidence`, `SafeToFix`, and `Reason`.
+Only high-confidence prose matches qualify for a fix. Literal matches can overlap or fall inside identifiers.
+Use `checker.WithoutAbbreviations()` to accept abbreviations without changing the original checker.
+
 ## Custom dictionaries
 
 Save one UTF-8 JSON object per file. Each key is a preferred form.
