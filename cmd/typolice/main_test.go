@@ -176,3 +176,44 @@ func TestRunRejectsOversizedDictionariesBeforeScanning(t *testing.T) {
 		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
 	}
 }
+
+func TestRunRejectsChainsAndCyclesBeforeReadingInputs(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		files []string
+		want  string
+	}{
+		{
+			"chain in one file",
+			[]string{`{"secretC":["secretB"],"secretB":["other","secretA"]}`},
+			"dictionary chain: dictionary 1, sorted key 1, alias 1 -> dictionary 1, sorted key 2, alias 1",
+		},
+		{
+			"cycle after override",
+			[]string{`{"secretB":["secretA"],"secretC":["secretB"]}`, `{"secretA":["other","secretB"]}`},
+			"dictionary cycle: dictionary 1, sorted key 1, alias 1 -> dictionary 2, sorted key 1, alias 2 -> dictionary 1, sorted key 1, alias 1",
+		},
+		{
+			"cycle takes priority over chain",
+			[]string{`{"A":["D"],"B":["A"],"X":["Y"],"Y":["X"]}`},
+			"dictionary cycle: dictionary 1, sorted key 3, alias 1 -> dictionary 1, sorted key 4, alias 1 -> dictionary 1, sorted key 3, alias 1",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var args []string
+			for _, data := range tc.files {
+				path := filepath.Join(t.TempDir(), "overlay.json")
+				if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				args = append(args, "--dict", path)
+			}
+			args = append(args, "--file", filepath.Join(t.TempDir(), "missing"))
+			var stdout, stderr bytes.Buffer
+			code := run(args, strings.NewReader(""), &stdout, &stderr)
+			if code != 1 || stdout.Len() != 0 || stderr.String() != tc.want+"\n" {
+				t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+			}
+		})
+	}
+}
