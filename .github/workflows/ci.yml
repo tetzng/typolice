@@ -27,5 +27,14 @@ jobs:
         with:
           go-version: '1.27.5'
           cache: false
+      - name: Install arbitre
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL https://github.com/jdx/arbitre/releases/download/v3.1.0/arbitre_3.1.0_linux_amd64.tar.gz -o arbitre.tar.gz
+          echo '158fc62366da34cf3461e2b606ca64026c62bbc1c85b2e4b97d31a64ed9a13e9  arbitre.tar.gz' | sha256sum -c -
+          bin=$(mktemp -d)
+          tar -xzf arbitre.tar.gz -C "$bin" arbitre
+          echo "$bin" >> "$GITHUB_PATH"
       - run: make check
         shell: bash
