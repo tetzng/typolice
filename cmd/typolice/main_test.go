@@ -160,3 +160,19 @@ func TestRunLastDictionaryWinsPerAlias(t *testing.T) {
 		t.Fatalf("exit %d, stdout %q", code, output)
 	}
 }
+
+func TestRunRejectsOversizedDictionariesBeforeScanning(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "custom.json")
+	const data = `{"private":["alias"]}`
+	padded := data + strings.Repeat(" ", (128<<10)+1-len(data))
+	if err := os.WriteFile(path, []byte(padded), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"--dictionary", path, "--dict", path, "AWS S3"}, strings.NewReader(""), &stdout, &stderr)
+	want := "error loading dictionary " + path + ": byte 131072: combined dictionary size exceeds 262144 bytes\n"
+	if code != 1 || stdout.Len() != 0 || stderr.String() != want {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+	}
+}

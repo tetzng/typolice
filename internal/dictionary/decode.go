@@ -11,6 +11,10 @@ import (
 
 // Decode validates a single UTF-8 JSON dictionary.
 func Decode(data []byte) (map[string][]string, error) {
+	return decode(data, nil)
+}
+
+func decode(data []byte, budget *Budget) (map[string][]string, error) {
 	for i := 0; i < len(data); {
 		r, n := utf8.DecodeRune(data[i:])
 		if r == utf8.RuneError && n == 1 {
@@ -57,6 +61,11 @@ func Decode(data []byte) (map[string][]string, error) {
 				return nil, fmt.Errorf("entry %d, alias %d: duplicate alias", entry, i+1)
 			case owner != 0:
 				return nil, fmt.Errorf("entry %d, alias %d: alias conflicts with entry %d", entry, i+1, owner)
+			}
+			if budget != nil {
+				if err := budget.addAlias(alias); err != nil {
+					return nil, fmt.Errorf("entry %d, alias %d: %w", entry, i+1, err)
+				}
 			}
 			owners[alias] = entry
 		}
