@@ -115,12 +115,68 @@ Total suggestions: 4
 ```
 
 Use `--abbreviations=false` to keep `GCP`. An explicit custom alias still wins.
-Custom rules and ambiguous names such as `Open AI` always need review.
+Custom rules and ambiguous names such as `Open AI` need review by default.
 Suggestions leave the input unchanged and exit with status 0.
 
 In Go, call `checker.Diagnostics(text)` to get each `Finding` with its `RuleID`, `Confidence`, `SafeToFix`, and `Reason`.
 Only high-confidence prose matches qualify for a fix. Literal matches can overlap or fall inside identifiers.
 Use `checker.WithoutAbbreviations()` to accept abbreviations without changing the original checker.
+
+## Share project settings
+
+Pass `--config .typolice.json` once to use one file for the whole command.
+Typolice never searches the working directory or input directories for settings.
+Without `--config`, it uses both built-in dictionaries and any command-line dictionaries.
+
+```json
+{
+  "builtins": ["general"],
+  "allow": {"VS Code": ["VSCode"]},
+  "rules": {"abbreviation": "off", "spelling": "review"}
+}
+```
+
+```bash
+$ typolice --config .typolice.json --explain "AWS S3 VSCode GCP Github"
+[review spelling] "Github" -> "GitHub" (letter case)
+Total suggestions: 1
+```
+
+All fields are optional. Use a single UTF-8 JSON object up to 64 KiB.
+Typolice rejects unknown and duplicate keys.
+
+| Field | Meaning |
+| --- | --- |
+| `builtins` | List `"general"`, `"aws"`, both, or `[]` for custom dictionaries only. |
+| `dictionaries` | List project dictionaries in order, e.g. `["team.json", "docs/style.json"]`. |
+| `allow` | Map each preferred form to accepted aliases. Both sides must match exactly, even with `--prose`. |
+| `rules` | Set a rule to `"off"` to suppress it or to `"review"` or `"high"` to change its confidence in `--explain`. |
+| `exclude` | List exact paths such as `["docs/generated.md"]`. Glob patterns and directory prefixes have no special meaning. |
+
+Use slash-separated paths relative to the config directory for `dictionaries` and `exclude`.
+Omit `.` and `..` path segments. Project dictionaries must be regular files inside that directory.
+Command-line paths are relative to the working directory.
+Typolice compares cleaned absolute paths for `--file` and `--stdin-filename` before it reads either input.
+If all inputs are excluded, it exits with status 0 and prints nothing.
+
+For each alias, the last dictionary wins. Typolice loads built-ins first, then project dictionaries,
+then `--dictionary` and `--dict` in command-line order. Project and command-line dictionaries share
+the [custom dictionary limits](#custom-dictionary-limits). Typolice applies exemptions to the winning
+mapping. An explicit command-line alias always wins over project rules and allowances.
+`--abbreviations=true` re-enables a disabled abbreviation rule.
+
+In prose mode, typolice chooses the longest active match at the earliest position.
+For example, if you allow a project alias `Github Team`, typolice can still suggest `GitHub` for `Github`.
+Allowing an override of `Github` itself keeps the built-in suggestion disabled.
+Setting `"abbreviation": "off"` lets a custom `GC` alias match inside `GCP`.
+Using `--abbreviations=false` or `checker.WithoutAbbreviations()` keeps `GCP` intact unless a custom alias matches it exactly.
+
+Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, and `custom`.
+Lowering confidence prevents a fix. Raising confidence never makes a suggestion eligible for a fix.
+
+In Go, use `typolice.Project` with decoded dictionaries. Its `Allow` map takes an alias as the key
+and a preferred form as the value. Call `project.NewChecker(true, overrides...)` for prose mode
+or pass `false` for literal mode. The checker snapshots the project and validates active mappings.
 
 ## Custom dictionaries
 

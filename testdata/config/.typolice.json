@@ -1,0 +1,5 @@
+{
+  "builtins": ["general"],
+  "allow": {"VS Code": ["VSCode"]},
+  "rules": {"abbreviation": "off", "spelling": "review"}
+}

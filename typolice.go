@@ -62,9 +62,10 @@ type Checker struct {
 	prose             *prose.Matcher
 	custom            map[string]bool
 	skipAbbreviations bool
+	rules             *projectRules
 }
 
-var builtInChecker = sync.OnceValue(func() *Checker { return compileChecker(nil) })
+var builtInChecker = sync.OnceValue(func() *Checker { return compileChecker(baseAWSVariants, baseFormatVariants, nil) })
 
 // NewChecker snapshots the supplied overlays on top of the built-in dictionaries.
 // Later overlays take precedence for each variant.
@@ -72,23 +73,31 @@ func NewChecker(overlays ...map[string][]string) *Checker {
 	if len(overlays) == 0 {
 		return &Checker{}
 	}
-	return compileChecker(overlays)
+	return compileChecker(baseAWSVariants, baseFormatVariants, overlays)
 }
 
 //go:embed data/preferred.json
 var preferredJSON []byte
 
-var builtInProse = sync.OnceValue(func() *prose.Matcher {
+var builtInProse = sync.OnceValue(func() *prose.Matcher { return compileProse(false, false) })
+
+func compileProse(skipAWS, skipGeneral bool) *prose.Matcher {
 	names, err := prose.DecodeNames(preferredJSON)
 	if err != nil {
 		panic(err)
+	}
+	if skipAWS {
+		names.Services = nil
+	}
+	if skipGeneral {
+		names.General = nil
 	}
 	m, err := prose.New(names)
 	if err != nil {
 		panic(err)
 	}
 	return m
-})
+}
 
 // NewProseChecker matches built-in names at word boundaries with flexible ASCII
 // case and spacing. It keeps the longest match at the first available position.
@@ -101,8 +110,8 @@ func NewProseChecker(overlays ...map[string][]string) *Checker {
 	return &Checker{prose: m, custom: customAliases(overlays)}
 }
 
-func compileChecker(overlays []map[string][]string) *Checker {
-	dictionaries := append([]map[string][]string{baseAWSVariants, baseFormatVariants}, overlays...)
+func compileChecker(aws, general map[string][]string, overlays []map[string][]string) *Checker {
+	dictionaries := append([]map[string][]string{aws, general}, overlays...)
 	index := make(map[string]int)
 	var patterns []string
 	var corrections []CheckResult
@@ -179,7 +188,7 @@ func (c *Checker) occurrences(text string) []occurrence {
 	var occurrences []occurrence
 	for _, matchIdx := range matches {
 		correction := &c.corrections[matchIdx]
-		if c.skipAbbreviations && c.abbreviation(correction.Typo) {
+		if c.skip(correction.Typo, correction.Preferred) {
 			continue
 		}
 		for _, pos := range findAllOccurrences(text, correction.Typo) {

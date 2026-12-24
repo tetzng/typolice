@@ -50,15 +50,31 @@ func (c *Checker) WithoutAbbreviations() *Checker {
 	return &out
 }
 
-func (c *Checker) abbreviation(alias string) bool {
-	return alias == "GCP" && !c.custom[alias]
+func (c *Checker) acceptsAbbreviation(alias string) bool {
+	return c.skipAbbreviations && alias == "GCP" && !c.custom[alias]
+}
+
+func (c *Checker) skip(alias, preferred string) bool {
+	if !c.skipAbbreviations && c.rules == nil {
+		return false
+	}
+	return c.acceptsAbbreviation(alias) || c.rules.skip(alias, preferred, c.custom[alias])
 }
 
 func (c *Checker) proseMatches(text string) []prose.Match {
-	hits := c.prose.Scan(text)
+	m := c.prose
+	if c.rules != nil {
+		m = m.WithFilter(func(alias, preferred string, literal bool) bool {
+			if c.acceptsAbbreviation(alias) {
+				return false
+			}
+			return !literal && c.custom[alias] || c.rules.skip(alias, preferred, c.custom[alias])
+		})
+	}
+	hits := m.Scan(text)
 	if c.skipAbbreviations {
 		hits = slices.DeleteFunc(hits, func(h prose.Match) bool {
-			return c.abbreviation(text[h.Start:h.End])
+			return c.acceptsAbbreviation(text[h.Start:h.End])
 		})
 	}
 	return hits
@@ -85,31 +101,55 @@ func (c *Checker) Diagnostics(text string) []Diagnostic {
 	out := make([]Diagnostic, len(findings))
 	for i, f := range findings {
 		id, confidence, reason := c.explain(f)
+		safe := c.prose != nil && confidence == HighConfidence
+		if c.rules != nil && !c.rules.explicit[f.Typo] {
+			if level := c.rules.levels[id]; level != "" {
+				confidence = Confidence(level)
+			}
+		}
 		out[i] = Diagnostic{
 			Finding: f, RuleID: id, Confidence: confidence, Reason: reason,
-			SafeToFix: c.prose != nil && confidence == HighConfidence,
+			SafeToFix: safe && confidence == HighConfidence,
 		}
 	}
 	return out
 }
 
-func (c *Checker) explain(f Finding) (RuleID, Confidence, string) {
+func ruleID(alias, preferred string, custom bool) RuleID {
 	switch {
-	case c.custom[f.Typo]:
-		return RuleCustom, NeedsReview, "custom dictionary entry"
-	case c.abbreviation(f.Typo):
-		return RuleAbbreviation, NeedsReview, "expand the abbreviation if your style guide requires it"
-	case f.Typo == "Google Cloud Platform":
-		return RuleRename, NeedsReview, "keep the former name in historical references"
-	case f.Preferred == "OpenAI" && strings.ContainsAny(f.Typo, " \u00a0\u3000"):
-		return RuleAmbiguous, NeedsReview, "check whether this refers to the company"
+	case custom:
+		return RuleCustom
+	case alias == "GCP":
+		return RuleAbbreviation
+	case alias == "Google Cloud Platform":
+		return RuleRename
+	case preferred == "OpenAI" && strings.ContainsAny(alias, " \u00a0\u3000"):
+		return RuleAmbiguous
 	}
-	prefix, service, _ := strings.Cut(f.Preferred, " ")
+	prefix, _, _ := strings.Cut(preferred, " ")
 	if (prefix == "Amazon" || prefix == "AWS") &&
-		!strings.EqualFold(f.Typo[:min(len(f.Typo), len(prefix))], prefix) {
-		return RuleAWSPrefix, HighConfidence, service + " uses the " + prefix + " prefix"
+		!strings.EqualFold(alias[:min(len(alias), len(prefix))], prefix) {
+		return RuleAWSPrefix
 	}
-	return RuleSpelling, HighConfidence, spellingReason(f.Typo, f.Preferred)
+	return RuleSpelling
+}
+
+func (c *Checker) explain(f Finding) (RuleID, Confidence, string) {
+	id := ruleID(f.Typo, f.Preferred, c.custom[f.Typo])
+	switch id {
+	case RuleCustom:
+		return id, NeedsReview, "custom dictionary entry"
+	case RuleAbbreviation:
+		return id, NeedsReview, "expand the abbreviation if your style guide requires it"
+	case RuleRename:
+		return id, NeedsReview, "keep the former name in historical references"
+	case RuleAmbiguous:
+		return id, NeedsReview, "check whether this refers to the company"
+	case RuleAWSPrefix:
+		prefix, service, _ := strings.Cut(f.Preferred, " ")
+		return id, HighConfidence, service + " uses the " + prefix + " prefix"
+	}
+	return id, HighConfidence, spellingReason(f.Typo, f.Preferred)
 }
 
 func spellingReason(raw, preferred string) string {

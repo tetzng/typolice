@@ -5,22 +5,23 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"github.com/tetzng/typolice/internal/prose"
 )
 
 // ValidateOverlays checks the final alias mappings for chains and cycles.
 // Later overlays take precedence. Each alias must occur only once per overlay.
 // Errors identify preferred keys in sorted order without quoting dictionary text.
 func ValidateOverlays(overlays ...map[string][]string) error {
-	return validateOverlays(false, overlays)
+	return validateDictionaries(append([]map[string][]string{baseAWSVariants, baseFormatVariants}, overlays...), nil, nil)
 }
 
 // ValidateProseOverlays also checks preferred forms that match a full built-in prose alias.
 func ValidateProseOverlays(overlays ...map[string][]string) error {
-	return validateOverlays(true, overlays)
+	return validateDictionaries(append([]map[string][]string{baseAWSVariants, baseFormatVariants}, overlays...), nil, builtInProse())
 }
 
-func validateOverlays(prose bool, overlays []map[string][]string) error {
-	dictionaries := append([]map[string][]string{baseAWSVariants, baseFormatVariants}, overlays...)
+func validateDictionaries(dictionaries []map[string][]string, rules *projectRules, matcher *prose.Matcher) error {
 	resolved := make(map[string]*rule)
 	var order []string
 	for file, dict := range dictionaries {
@@ -37,14 +38,21 @@ func validateOverlays(prose bool, overlays []map[string][]string) error {
 		}
 	}
 
-	if prose {
-		addProseRules(resolved)
+	if matcher != nil {
+		addProseRules(resolved, matcher)
+	}
+	if rules != nil {
+		for alias, r := range resolved {
+			if rules.skip(alias, r.preferred, r.file >= 2) {
+				delete(resolved, alias)
+			}
+		}
 	}
 
 	var chain *rule
 	for _, alias := range order {
 		start := resolved[alias]
-		if start.visitedBy != nil || resolved[start.preferred] == nil {
+		if start == nil || start.visitedBy != nil || resolved[start.preferred] == nil {
 			continue
 		}
 		if chain == nil {
@@ -72,7 +80,7 @@ func validateOverlays(prose bool, overlays []map[string][]string) error {
 
 const proseRule = -1
 
-func addProseRules(resolved map[string]*rule) {
+func addProseRules(resolved map[string]*rule, matcher *prose.Matcher) {
 	names := make(map[string]struct{})
 	for _, r := range resolved {
 		if r.file >= 2 && resolved[r.preferred] == nil {
@@ -80,7 +88,7 @@ func addProseRules(resolved map[string]*rule) {
 		}
 	}
 	for name := range names {
-		hits := builtInProse().Scan(name)
+		hits := matcher.Scan(name)
 		if len(hits) == 1 && hits[0].Start == 0 && hits[0].End == len(name) {
 			resolved[name] = &rule{preferred: hits[0].Preferred, file: proseRule}
 		}
