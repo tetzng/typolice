@@ -1,6 +1,6 @@
-.PHONY: check fmt check-fmt lint-actions verify vet build test test-race smoke security licenses
+.PHONY: check fmt check-fmt lint-actions verify vet build test test-race smoke security licenses fuzz
 
-check: check-fmt lint-actions verify vet build test test-race smoke security licenses
+check: check-fmt lint-actions verify vet build test test-race smoke security licenses fuzz
 
 fmt:
 	gofmt -w .
@@ -41,3 +41,6 @@ security:
 licenses:
 	@notices=$$(sh scripts/license-notices.sh) && \
 	printf '%s\n' "$$notices" | diff -u THIRD_PARTY_NOTICES.txt -
+
+fuzz:
+	go test -run='^$$' -fuzz='^FuzzFindAllOccurrences$$' -fuzztime=3s -parallel=2 .
