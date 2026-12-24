@@ -3,12 +3,12 @@ package typolice
 
 import (
 	_ "embed"
-	"encoding/json"
 	"sort"
 	"strings"
 	"sync"
 
 	"github.com/cloudflare/ahocorasick"
+	"github.com/tetzng/typolice/internal/dictionary"
 )
 
 //go:embed data/format_variants.json
@@ -123,8 +123,8 @@ func (c *Checker) Check(text string) []CheckResult {
 }
 
 func mustLoadMap(name string, data []byte) map[string][]string {
-	var m map[string][]string
-	if err := json.Unmarshal(data, &m); err != nil {
+	m, err := dictionary.Decode(data)
+	if err != nil {
 		panic("typolice: failed to load " + name + ": " + err.Error())
 	}
 	return m

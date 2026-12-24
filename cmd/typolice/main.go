@@ -2,7 +2,6 @@
 package main
 
 import (
-	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -10,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/tetzng/typolice"
+	"github.com/tetzng/typolice/internal/dictionary"
 )
 
 type multiValue []string
@@ -167,10 +167,5 @@ func loadDictionaryOverlay(path string) (map[string][]string, error) {
 		return nil, err
 	}
 
-	var overlay map[string][]string
-	if err := json.Unmarshal(data, &overlay); err != nil {
-		return nil, err
-	}
-
-	return overlay, nil
+	return dictionary.Decode(data)
 }

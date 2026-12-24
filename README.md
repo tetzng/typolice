@@ -44,6 +44,28 @@ for _, document := range documents {
 The zero value and `typolice.Run` share a built-in matcher after the first check.
 A checker with custom dictionaries holds its own matcher.
 
+## Custom dictionaries
+
+Save one UTF-8 JSON object per file. Each key is a preferred form.
+Its value is a nonempty array of aliases. Use nonblank strings for both.
+Within a file, list each preferred form and each alias only once.
+An alias cannot equal its own preferred form.
+
+Repeat `--dictionary` or `--dict` to override individual aliases.
+The last file that lists an alias takes precedence over earlier files and the built-in dictionaries.
+
+```bash
+$ echo '{"Team":["AWS S3","aws-3"]}' > team.json
+$ echo '{"Local":["AWS S3"]}' > local.json
+$ typolice --dictionary team.json --dict local.json "AWS S3, aws-3"
+Typo: AWS S3, Preferred: Local
+Typo: aws-3, Preferred: Team
+Total typos found:  2
+```
+
+If a dictionary is invalid, typolice exits with status 1 before scanning any text.
+It reports the file and a one-based entry or byte position on standard error.
+
 ## Development
 
 Use the [Go version in CI](.github/workflows/ci.yml) and install [arbitre 3.1.0](https://github.com/jdx/arbitre/releases/tag/v3.1.0)
