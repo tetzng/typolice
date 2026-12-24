@@ -8,12 +8,12 @@ import (
 )
 
 func BenchmarkCompile(b *testing.B) {
-	general, services := dictionaries(b)
+	names := preferred(b)
 	b.ReportAllocs()
 	var m *prose.Matcher
 	var err error
 	for b.Loop() {
-		m, err = prose.New(general, services)
+		m, err = prose.New(names)
 		if err != nil {
 			b.Fatal(err)
 		}

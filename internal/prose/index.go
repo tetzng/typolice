@@ -2,7 +2,11 @@
 package prose
 
 import (
+	"bytes"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -46,28 +50,79 @@ var aliases = map[string][]string{
 	"AWS Well-Architected Tool": {"AWS WellArchitectedTool"},
 }
 
-// New compiles only the preferred spellings, ignoring the legacy typo lists.
-func New(general, services map[string][]string) (*Matcher, error) {
-	m := new(Matcher)
-	for name := range general {
-		for _, form := range forms(name) {
-			if err := m.insert(form, name); err != nil {
-				return nil, err
+// Names separates ordinary spellings from services that accept both prefixes.
+type Names struct {
+	General  []string `json:"general"`
+	Services []string `json:"services"`
+}
+
+// DecodeNames validates preferred names and sorts them for stable collision reports.
+func DecodeNames(data []byte) (Names, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	if token, err := dec.Token(); err != nil || token != json.Delim('{') {
+		return Names{}, errors.New("expected a JSON object")
+	}
+	var names Names
+	remaining := map[string]*[]string{"general": &names.General, "services": &names.Services}
+	for len(remaining) > 0 {
+		token, err := dec.Token()
+		key, _ := token.(string)
+		group := remaining[key]
+		if err != nil || group == nil {
+			return Names{}, errors.New("expected general and services exactly once each")
+		}
+		delete(remaining, key)
+		if err := dec.Decode(group); err != nil || *group == nil {
+			return Names{}, fmt.Errorf("%s: expected an array of strings", key)
+		}
+		for i, name := range *group {
+			if name == "" || strings.Trim(name, " ") != name || strings.Contains(name, "  ") {
+				return Names{}, fmt.Errorf("%s[%d]: expected a nonempty name with single spaces between words", key, i)
+			}
+			for _, c := range name {
+				if c < ' ' || c > '~' {
+					return Names{}, fmt.Errorf("%s[%d]: expected printable ASCII", key, i)
+				}
 			}
 		}
+		slices.Sort(*group)
 	}
-	for name := range services {
+	if token, err := dec.Token(); err != nil || token != json.Delim('}') {
+		return Names{}, errors.New("expected end of preferred names object")
+	}
+	if len(bytes.TrimLeft(data[dec.InputOffset():], " \r\n\t")) != 0 {
+		return Names{}, errors.New("trailing data after preferred names")
+	}
+	return names, nil
+}
+
+// New compiles preferred spellings and reports conflicting rules.
+func New(names Names) (*Matcher, error) {
+	m := new(Matcher)
+	var problems []error
+	add := func(form, name string) {
+		if err := m.insert(form, name); err != nil {
+			problems = append(problems, err)
+		}
+	}
+	for _, name := range names.General {
+		for _, form := range forms(name) {
+			add(form, name)
+		}
+	}
+	for _, name := range names.Services {
 		for _, form := range forms(name) {
 			prefix, suffix, ok := strings.Cut(form, " ")
 			if !ok || suffix == "" || (prefix != "AWS" && prefix != "Amazon") {
 				return nil, fmt.Errorf("invalid service name %q", form)
 			}
 			for _, p := range []string{"AWS ", "Amazon "} {
-				if err := m.insert(p+suffix, name); err != nil {
-					return nil, err
-				}
+				add(p+suffix, name)
 			}
 		}
+	}
+	if len(problems) > 0 {
+		return nil, errors.Join(problems...)
 	}
 	return m, nil
 }
