@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/tetzng/typolice"
@@ -28,7 +29,7 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-const usage = "Usage: typolice [--prose] [--explain] [--abbreviations=false] [--text VALUE] [--file PATH] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
+const usage = "Usage: typolice [--config PATH] [--prose] [--explain] [--abbreviations=false] [--text VALUE] [--file PATH] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	flagSet := flag.NewFlagSet("typolice", flag.ContinueOnError)
@@ -37,6 +38,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var textValues multiValue
 	var fileValues multiValue
 	var dictionaryPaths multiValue
+	var configPath string
+	flagSet.Func("config", "Apply one project JSON file at this `path`", func(value string) error {
+		if configPath != "" || strings.TrimSpace(value) == "" {
+			return errors.New("expected one config path")
+		}
+		configPath = value
+		return nil
+	})
 	prose := flagSet.Bool("prose", false, "Match built-in names at word boundaries with flexible case and spacing")
 	explain := flagSet.Bool("explain", false, "Explain each suggestion and show its confidence")
 	abbreviations := flagSet.Bool("abbreviations", true, "Suggest expansions for built-in abbreviations such as GCP")
@@ -76,6 +85,18 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	var budget dictionary.Budget
+	var cfg projectConfig
+	if configPath != "" {
+		cfg, err = loadProject(configPath, &budget)
+		if err != nil {
+			return fail("error loading config: %v\n", err)
+		}
+		flagSet.Visit(func(f *flag.Flag) {
+			if f.Name == "abbreviations" {
+				cfg.setAbbreviations(*abbreviations)
+			}
+		})
+	}
 	var overlays []map[string][]string
 	for _, path := range dictionaryPaths {
 		path = strings.TrimSpace(path)
@@ -91,25 +112,35 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		overlays = append(overlays, overlay)
 	}
 
-	validate := typolice.ValidateOverlays
-	newChecker := typolice.NewChecker
-	if *prose {
-		validate = typolice.ValidateProseOverlays
-		newChecker = typolice.NewProseChecker
-	}
-	if len(overlays) > 0 {
-		if err := validate(overlays...); err != nil {
-			return fail("%v\n", err)
+	var checker *typolice.Checker
+	if configPath != "" {
+		checker, err = cfg.project.NewChecker(*prose, overlays...)
+		if err != nil {
+			return fail("error loading config: %v\n", err)
 		}
+	} else {
+		validate := typolice.ValidateOverlays
+		newChecker := typolice.NewChecker
+		if *prose {
+			validate = typolice.ValidateProseOverlays
+			newChecker = typolice.NewProseChecker
+		}
+		if len(overlays) > 0 {
+			if err := validate(overlays...); err != nil {
+				return fail("%v\n", err)
+			}
+		}
+		checker = newChecker(overlays...)
 	}
-
-	checker := newChecker(overlays...)
 	if !*abbreviations {
 		checker = checker.WithoutAbbreviations()
 	}
 
+	numFiles := len(fileValues)
+	fileValues = slices.DeleteFunc(fileValues, cfg.excludes)
+	skipStdin := cfg.excludes(stdinFilename)
 	in := inputs{texts: textValues, args: remainingArgs, files: fileValues, stdinFilename: stdinFilename}
-	if *readStdin || stdinFilename != "" {
+	if (*readStdin || stdinFilename != "") && !skipStdin {
 		in.stdin = stdin
 	}
 	reports, err := in.check(checker, *explain)
@@ -117,6 +148,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return fail("%v\n", err)
 	}
 	if len(reports) == 0 {
+		if skipStdin || numFiles > len(fileValues) {
+			return 0
+		}
 		_, _ = fmt.Fprintln(stdout, usage)
 		return 1
 	}
