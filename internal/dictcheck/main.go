@@ -4,6 +4,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -19,12 +20,18 @@ func main() {
 		fmt.Fprintln(os.Stderr, "usage: dictcheck BASE_DIR CANDIDATE_DIR")
 		os.Exit(2)
 	}
-	report, err := compare(os.DirFS(os.Args[1]), os.DirFS(os.Args[2]))
-	fmt.Print(report)
-	if err != nil {
+	if err := run(os.DirFS(os.Args[1]), os.DirFS(os.Args[2]), os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+func run(base, candidate fs.FS, output io.Writer) error {
+	report, err := compare(base, candidate)
+	if _, writeErr := io.WriteString(output, report); writeErr != nil {
+		return errors.Join(err, fmt.Errorf("write report: %w", writeErr))
+	}
+	return err
 }
 
 func preferred(root fs.FS) (prose.Names, error) {

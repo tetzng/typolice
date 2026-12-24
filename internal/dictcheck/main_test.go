@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"io"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -18,6 +20,17 @@ func archive(names string) fstest.MapFS {
 }
 
 const current = `{"general":["ChatGPT","GitHub"],"services":["Amazon S3"]}`
+
+func TestReportWriteFailure(t *testing.T) {
+	reader, output := io.Pipe()
+	if err := reader.Close(); err != nil {
+		t.Fatal(err)
+	}
+	err := run(archive(current), archive(`{"general":[],"services":[]}`), output)
+	if !errors.Is(err, io.ErrClosedPipe) {
+		t.Fatalf("expected a closed pipe error, got %v", err)
+	}
+}
 
 func TestEquivalent(t *testing.T) {
 	for _, base := range []string{"", current} {
