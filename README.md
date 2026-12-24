@@ -26,7 +26,15 @@ Typo: MyService, Preferred: My Service
 Total typos found:  1
 ```
 
-Use `--file <path>` to scan documents, and combine flags or positional arguments to analyze multiple sources in a single run.
+Put flags before positional text. You can repeat `--text` and `--file` to check several inputs.
+For example, use `typolice --text "VSCode" "Chat GPT"`.
+After the first positional argument, typolice rejects double-dash options and known single-dash flags.
+Use `--` to treat all following arguments as text, as in `typolice "Chat GPT" -- "--text"`.
+
+To check an unsaved document, pipe its contents to `typolice --prose --stdin-filename README.md`.
+The virtual path labels standard input when you check multiple inputs.
+Typolice never opens that path. You can omit `--stdin`.
+Use `--prose` for Markdown even when the name ends in `.md`.
 
 ### Check plain text
 
