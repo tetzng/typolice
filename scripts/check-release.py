@@ -1,0 +1,180 @@
+"""Verify trusted local GoReleaser output and run the host archive."""
+
+import argparse
+import hashlib
+import json
+import os
+import stat
+import subprocess
+import tarfile
+import tempfile
+import zipfile
+from pathlib import Path
+
+
+MODULE = "github.com/tetzng/typolice"
+CASK = "homebrew/Casks/typolice.rb"
+DOCUMENTS = ("LICENSE", "README.md", "THIRD_PARTY_NOTICES.txt")
+
+
+def require(condition, message):
+    if not condition:
+        raise SystemExit(message)
+
+
+def sha256(path):
+    require(path.is_file() and not path.is_symlink(), f"Expected regular file at {path}")
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def check_sbom(archive, digest, info, dependencies):
+    sbom = archive.with_name(archive.name + ".sbom.json")
+    doc = json.loads(sbom.read_bytes())
+    packages = {p["name"]: p for p in doc["packages"]}
+    require(len(packages) == len(doc["packages"]), f"Duplicate packages in {sbom}")
+    require(doc["spdxVersion"].startswith("SPDX-"), f"Expected SPDX in {sbom}")
+    expected = [(MODULE, info["Main"]["Version"]), ("stdlib", info["GoVersion"]), *dependencies]
+    for name, version in expected:
+        require(packages.get(name, {}).get("versionInfo") == version, f"Wrong {name} in {sbom}")
+    checksum = {"algorithm": "SHA256", "checksumValue": digest}
+    require(checksum in packages.get(archive.name, {}).get("checksums", []), f"Wrong archive in {sbom}")
+
+
+def install(archive, directory):
+    windows = archive.suffix == ".zip"
+    binary = directory / ("typolice.exe" if windows else "typolice")
+    expected = sorted((*DOCUMENTS, binary.name))
+    if windows:
+        with zipfile.ZipFile(archive) as files:
+            require(sorted(files.namelist()) == expected, f"Wrong archive members in {archive}")
+            for item in files.infolist():
+                require(stat.S_ISREG(item.external_attr >> 16) and not item.external_attr & 0x10,
+                        f"Non-file {item.filename} in {archive}")
+            contents = {name: files.read(name) for name in expected}
+    else:
+        with tarfile.open(archive, "r:gz") as files:
+            require(sorted(files.getnames()) == expected, f"Wrong archive members in {archive}")
+            for item in files.getmembers():
+                require(item.isfile(), f"Non-file {item.name} in {archive}")
+            require(files.getmember(binary.name).mode & 0o100, f"Bad executable in {archive}")
+            contents = {name: files.extractfile(name).read() for name in expected}
+    for name in DOCUMENTS:
+        require(contents[name] and contents[name] == Path(name).read_bytes(), f"Wrong {name} in {archive}")
+    with open(binary, "xb", opener=lambda path, flags: os.open(path, flags, 0o700)) as output:
+        output.write(contents[binary.name])
+    return binary
+
+
+def local_signature(dist, record, sign):
+    folder = dist / "local-evidence"
+    evidence = folder / "build.json"
+    public = folder / "public.pem"
+    signature = folder / "build.sig"
+    if sign:
+        require(not folder.exists(), f"Keep existing evidence in {folder}. Use a fresh snapshot.")
+        folder.mkdir()
+        evidence.write_text(json.dumps(record, sort_keys=True, indent=2) + "\n")
+        with tempfile.TemporaryDirectory() as scratch:
+            key = Path(scratch) / "key.pem"
+            subprocess.run(["openssl", "genpkey", "-algorithm", "EC", "-pkeyopt",
+                            "ec_paramgen_curve:P-256", "-out", key], check=True)
+            subprocess.run(["openssl", "pkey", "-in", key, "-pubout", "-out", public], check=True)
+            subprocess.run(["openssl", "dgst", "-sha256", "-sign", key,
+                            "-out", signature, evidence], check=True)
+    verification = subprocess.run([
+        "openssl", "pkeyutl", "-verify", "-rawin", "-digest", "sha256",
+        "-pubin", "-inkey", public, "-sigfile", signature, "-in", evidence,
+    ])
+    require(verification.returncode == 0, "Invalid local signature")
+    require(json.loads(evidence.read_text()) == record, "Evidence differs from this snapshot")
+    print("Verified local rehearsal only. No trusted build identity.")
+
+
+def check_release(args, tmp):
+    dist = Path("dist")
+    metadata = json.loads((dist / "metadata.json").read_text())
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    require(metadata["commit"] == revision, "Snapshot is from a different commit")
+    version = metadata["version"]
+    host = subprocess.check_output(["go", "env", "GOHOSTOS", "GOHOSTARCH"], text=True).split()
+    mod = json.loads(subprocess.check_output(["go", "mod", "edit", "-json"]))
+    require(mod["Module"]["Path"] == MODULE and not mod.get("Replace"), "Unexpected module or replacement")
+    dependencies = sorted((dep["Path"], dep["Version"]) for dep in mod.get("Require") or [])
+    cask = (dist / CASK).read_text()
+    require('binary "typolice"' in cask, "Wrong cask binary")
+    require(f'version "{version}"' in cask, "Wrong cask version")
+    cask = " ".join(cask.replace("#{version}", version).split())
+    manifest = (dist / "checksums.txt").read_text().splitlines()
+    targets = {
+        (system, arch): dist / f"typolice_{version}_{system}_{arch}.{suffix}"
+        for system, suffix in (("darwin", "tar.gz"), ("linux", "tar.gz"), ("windows", "zip"))
+        for arch in ("amd64", "arm64")
+    }
+    expected = {path.name + ext for path in targets.values() for ext in ("", ".sbom.json")}
+    found = {p.name for pattern in ("*.zip", "*.tar.gz", "*.sbom.json") for p in dist.glob(pattern)}
+    require(found == expected, "Unexpected archive or SBOM set")
+    hashes = {name: sha256(dist / name) for name in expected}
+    require(sorted(manifest) == sorted(f"{digest}  {name}" for name, digest in hashes.items()),
+            "SHA-256 manifest differs from snapshot")
+    require(tuple(host) in targets, f"No host archive for {host}")
+
+    toolchains = set()
+    modified = set()
+    for (system, arch), archive in targets.items():
+        digest = hashes[archive.name]
+        if system != "windows":
+            url = f"https://github.com/tetzng/typolice/releases/download/v{version}/{archive.name}"
+            entry = f'url "{url}" sha256 "{digest}"'
+            require(entry in cask, f"Wrong cask for {archive}")
+
+        directory = tmp / f"{system}_{arch}"
+        directory.mkdir()
+        binary = install(archive, directory)
+        info = json.loads(subprocess.check_output(["go", "version", "-m", "-json", binary]))
+        require(info["Path"] == MODULE + "/cmd/typolice" and info["Main"]["Path"] == MODULE,
+                f"Wrong module in {archive}")
+        deps = info.get("Deps", [])
+        require(not any("Replace" in d for d in deps)
+                and sorted((d["Path"], d["Version"]) for d in deps) == dependencies,
+                f"Wrong dependencies in {archive}")
+        check_sbom(archive, digest, info, dependencies)
+        settings = {item["Key"]: item["Value"] for item in info["Settings"]}
+        for key, value in (("GOOS", system), ("GOARCH", arch), ("vcs.revision", revision)):
+            require(settings.get(key) == value, f"Wrong {key} in {archive}")
+        toolchains.add(info["GoVersion"])
+        modified.add(settings["vcs.modified"])
+        print(f"Verified {archive.name}")
+        if host == [system, arch]:
+            host_binary = binary
+
+    require(len(toolchains) == len(modified) == 1, "Inconsistent Go builds")
+    if args.sign_local or args.verify_local:
+        for name in ("metadata.json", "checksums.txt", CASK):
+            hashes[name] = sha256(dist / name)
+        local_signature(dist, {
+            "purpose": "Local rehearsal only. No GitHub or SLSA attestation.",
+            "version": version,
+            "revision": revision,
+            "modified": modified.pop() == "true",
+            "host": metadata["runtime"],
+            "toolchain": toolchains.pop(),
+            "sha256": hashes,
+        }, args.sign_local)
+
+    output = subprocess.check_output([host_binary, "--stdin"], cwd=tmp, input="Chat GPT\n", text=True)
+    require("Preferred: ChatGPT" in output, "Bundled dictionary check failed")
+    print(f"Ran {host_binary.name} on {host[0]}/{host[1]}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--sign-local", action="store_true", help="Sign once with a disposable key")
+    action.add_argument("--verify-local", action="store_true", help="Check local evidence and signature")
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as tmp:
+        check_release(args, Path(tmp))
+
+
+if __name__ == "__main__":
+    main()
