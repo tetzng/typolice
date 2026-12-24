@@ -29,9 +29,22 @@ func dictionaries(t testing.TB) (general, services map[string][]string) {
 	return general, services
 }
 
+func preferred(t testing.TB) prose.Names {
+	t.Helper()
+	data, err := fs.ReadFile(os.DirFS("../.."), "data/preferred.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	names, err := prose.DecodeNames(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return names
+}
+
 func matcher(t testing.TB) *prose.Matcher {
 	t.Helper()
-	m, err := prose.New(dictionaries(t))
+	m, err := prose.New(preferred(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,10 +53,7 @@ func matcher(t testing.TB) *prose.Matcher {
 
 func TestDictionary(t *testing.T) {
 	general, services := dictionaries(t)
-	m, err := prose.New(general, services)
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := matcher(t)
 	var canonical, aliases int
 	for _, dict := range []map[string][]string{general, services} {
 		for name, legacy := range dict {
@@ -57,7 +67,9 @@ func TestDictionary(t *testing.T) {
 			}
 		}
 	}
-	t.Logf("%d canonical names, %d legacy aliases", canonical, aliases)
+	if canonical != 268 || aliases != 1123 {
+		t.Fatalf("got %d canonical names, %d legacy aliases", canonical, aliases)
+	}
 }
 
 func checkFull(t testing.TB, m *prose.Matcher, input, preferred string) {
@@ -116,7 +128,7 @@ func TestByteRanges(t *testing.T) {
 }
 
 func TestPreferredKeysOnly(t *testing.T) {
-	m, err := prose.New(map[string][]string{"CODE": {"ignored"}, "Code Review": nil, "REVIEW": nil}, nil)
+	m, err := prose.New(prose.Names{General: []string{"CODE", "Code Review", "REVIEW"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +136,7 @@ func TestPreferredKeysOnly(t *testing.T) {
 	if got := m.Scan("Code Review ignored"); len(got) != 0 {
 		t.Errorf("unexpected corrections %v", got)
 	}
-	if _, err := prose.New(map[string][]string{"US": nil, "us": nil}, nil); err == nil {
+	if _, err := prose.New(prose.Names{General: []string{"US", "us"}}); err == nil {
 		t.Error("ambiguous preferred keys accepted")
 	}
 }
@@ -146,7 +158,7 @@ func FuzzScan(f *testing.F) {
 }
 
 func TestNameBoundaries(t *testing.T) {
-	m, err := prose.New(map[string][]string{"C++": nil, ".NET": nil, "Foo Bar": nil, "BAR": nil}, nil)
+	m, err := prose.New(prose.Names{General: []string{"C++", ".NET", "Foo Bar", "BAR"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,18 +170,18 @@ func TestNameBoundaries(t *testing.T) {
 			t.Errorf("unexpected match in %q: %v", text, got)
 		}
 	}
-	if _, err := prose.New(map[string][]string{"Foo Bar": nil, "FooBar": nil}, nil); err == nil {
+	if _, err := prose.New(prose.Names{General: []string{"Foo Bar", "FooBar"}}); err == nil {
 		t.Fatal("space collision accepted")
 	}
 }
 
 func TestServicePrefixes(t *testing.T) {
-	_, services := dictionaries(t)
-	m, err := prose.New(nil, services)
+	services := preferred(t).Services
+	m, err := prose.New(prose.Names{Services: services})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name := range services {
+	for _, name := range services {
 		prefix, suffix, _ := strings.Cut(name, " ")
 		other := "AWS"
 		if prefix == "AWS" {

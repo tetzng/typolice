@@ -73,8 +73,15 @@ func NewChecker(overlays ...map[string][]string) *Checker {
 	return compileChecker(overlays)
 }
 
+//go:embed data/preferred.json
+var preferredJSON []byte
+
 var builtInProse = sync.OnceValue(func() *prose.Matcher {
-	m, err := prose.New(baseFormatVariants, baseAWSVariants)
+	names, err := prose.DecodeNames(preferredJSON)
+	if err != nil {
+		panic(err)
+	}
+	m, err := prose.New(names)
 	if err != nil {
 		panic(err)
 	}
