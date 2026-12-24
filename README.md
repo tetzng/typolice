@@ -54,7 +54,11 @@ For the same range, the last matching dictionary overrides the built-in suggesti
 
 In Go, use `typolice.NewProseChecker(overlays...)` with `Check` or `Findings`.
 Offsets refer to the original bytes. Malformed UTF-8 interrupts a built-in name.
-Prose mode treats code, URLs, and Markdown as plain text.
+Prose mode skips ASCII URLs, email addresses, mentions, and paths with slashes or backslashes.
+It also skips common host and file suffixes such as `github.com` and `github.md`.
+Spaces and Japanese characters end these spans, even in quoted paths.
+For single-line Markdown links, it checks the label and skips the parenthesized destination.
+These exclusions apply to custom aliases too. Code examples still count as text.
 
 ## Check several documents in Go
 

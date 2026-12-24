@@ -14,8 +14,11 @@ type Match struct {
 
 // Scan returns non-overlapping corrections in reading order.
 func (m *Matcher) Scan(text string) []Match {
-	var hits []Match
-	for i := 0; i < len(text); {
+	return m.scanLinks(text, 0, nil)
+}
+
+func (m *Matcher) scanText(text string, i int, hits []Match) []Match {
+	for i < len(text) {
 		var best Match
 		if text[i] < utf8.RuneSelf && (i == 0 || !wordBefore(text[:i])) {
 			best = m.longest(text, i)
