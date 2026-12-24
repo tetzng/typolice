@@ -43,6 +43,15 @@ Use `make fmt` to format Go code and `make lint` to run the Go and workflow lint
 Use `make security` to check for known vulnerabilities against the [Go vulnerability database](https://go.dev/doc/security/vuln/).
 Use `make lint-actions` to check only GitHub Actions and Dependabot configuration.
 
+Run `make fuzz` to compare overlapping matches with a byte-by-byte search.
+The three-second run is part of `make check`. To run longer, use
+`go test -fuzz=FuzzFindAllOccurrences -fuzztime=1m .`.
+
+Run `make bench` to measure matcher construction, search, complete checks, and CLI runs over one or ten files.
+The CLI benchmark includes process startup. Its allocation counts cover the test harness only.
+`make check` runs each benchmark once with `make bench-smoke` to verify the results.
+Use repeated local runs for timing comparisons.
+
 ## License
 
 typolice uses the [MIT license](LICENSE). Include [third-party notices](THIRD_PARTY_NOTICES.txt) with binary distributions.
