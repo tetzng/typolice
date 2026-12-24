@@ -40,6 +40,10 @@ func (m *Matcher) scanText(text string, i int, hits []Match) []Match {
 	return hits
 }
 
+func (m *Matcher) active(alias, preferred string, literal bool) bool {
+	return m.skip == nil || alias == preferred || !m.skip(alias, preferred, literal)
+}
+
 func (m *Matcher) longestLiteral(text string, start int) Match {
 	var best Match
 	n := &m.literal
@@ -48,7 +52,7 @@ func (m *Matcher) longestLiteral(text string, start int) Match {
 		if n == nil {
 			break
 		}
-		if n.term != nil {
+		if n.term != nil && m.active(text[start:pos+1], n.term.preferred, true) {
 			best = Match{start, pos + 1, n.term.preferred}
 		}
 	}
@@ -66,7 +70,8 @@ func (m *Matcher) longest(text string, start int) Match {
 			break
 		}
 		pos++
-		if n.term != nil && (pos == len(text) || !wordAfter(text[pos:])) && n.term.accepts(text[start:pos], gaps) {
+		if n.term != nil && (pos == len(text) || !wordAfter(text[pos:])) &&
+			n.term.accepts(text[start:pos], gaps) && m.active(text[start:pos], n.term.preferred, false) {
 			best = Match{start, pos, n.term.preferred}
 		}
 		if len(n.edges) == 0 {

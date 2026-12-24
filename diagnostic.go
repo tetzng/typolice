@@ -1,7 +1,6 @@
 package typolice
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/tetzng/typolice/internal/prose"
@@ -59,13 +58,13 @@ func (c *Checker) skip(alias, preferred string) bool {
 }
 
 func (c *Checker) proseMatches(text string) []prose.Match {
-	hits := c.prose.Scan(text)
+	m := c.prose
 	if c.skipAbbreviations || c.rules != nil {
-		hits = slices.DeleteFunc(hits, func(h prose.Match) bool {
-			return c.skip(text[h.Start:h.End], h.Preferred)
+		m = m.WithFilter(func(alias, preferred string, literal bool) bool {
+			return !literal && c.custom[alias] || c.skip(alias, preferred)
 		})
 	}
-	return hits
+	return m.Scan(text)
 }
 
 func customAliases(overlays []map[string][]string) map[string]bool {

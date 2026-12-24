@@ -165,6 +165,10 @@ the [custom dictionary limits](#custom-dictionary-limits). Typolice applies exem
 mapping. An explicit command-line alias always wins over project rules and allowances.
 `--abbreviations=true` re-enables a disabled abbreviation rule.
 
+In prose mode, typolice chooses the longest active match at the earliest position.
+For example, if you allow a project alias `Github Team`, typolice can still suggest `GitHub` for `Github`.
+Allowing an override of `Github` itself keeps the built-in suggestion disabled.
+
 Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, and `custom`.
 Lowering confidence prevents a fix. Raising confidence never makes a suggestion eligible for a fix.
 

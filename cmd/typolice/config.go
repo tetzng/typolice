@@ -174,7 +174,6 @@ func configList(raw json.RawMessage) ([]string, error) {
 	return values, nil
 }
 
-// The caller checked JSON syntax. Match decoded keys exactly, including case.
 func readObject(raw json.RawMessage, field func(string, json.RawMessage) error) error {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	if token, err := dec.Token(); err != nil || token != json.Delim('{') {
