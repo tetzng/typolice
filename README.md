@@ -28,6 +28,11 @@ Total typos found:  1
 
 Use `--file <path>` to scan documents, and combine flags or positional arguments to analyze multiple sources in a single run.
 
+## Development
+
+Install [arbitre 3.1.0](https://github.com/jdx/arbitre/releases/tag/v3.1.0) and run `make check` before opening a pull request.
+Use `make lint-actions` to check only GitHub Actions and Dependabot configuration.
+
 ## License
 
 MIT

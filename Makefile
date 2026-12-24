@@ -1,6 +1,6 @@
-.PHONY: check fmt check-fmt verify vet build test test-race smoke
+.PHONY: check fmt check-fmt lint-actions verify vet build test test-race smoke
 
-check: check-fmt verify vet build test test-race smoke
+check: check-fmt lint-actions verify vet build test test-race smoke
 
 fmt:
 	gofmt -w .
@@ -11,6 +11,9 @@ check-fmt:
 		printf 'Run make fmt to format:\n%s\n' "$$files" >&2; \
 		exit 1; \
 	fi
+
+lint-actions:
+	arbitre --strict-exit
 
 verify:
 	go mod tidy -diff
