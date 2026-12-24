@@ -199,3 +199,19 @@ func TestSplitPositions(t *testing.T) {
 		}
 	}
 }
+
+func TestMarksAtNameBoundaries(t *testing.T) {
+	m := matcher(t)
+	for _, prefix := range []string{"が", "か\u3099", "カ\u3099\ufe00", "葛\U000E0100"} {
+		text := prefix + "Github"
+		want := prose.Match{Start: len(prefix), End: len(text), Preferred: "GitHub"}
+		if got := m.Scan(text); len(got) != 1 || got[0] != want {
+			t.Errorf("%q got %v want [%v]", text, got, want)
+		}
+	}
+	for _, text := range []string{"e\u0301Github", "\u3099Github", " \u3099Github", "Github\u3099"} {
+		if got := m.Scan(text); len(got) != 0 {
+			t.Errorf("unexpected match in %q: %v", text, got)
+		}
+	}
+}

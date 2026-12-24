@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
@@ -33,5 +34,40 @@ func TestRunProseDictionary(t *testing.T) {
 	want := "Typo: Github, Preferred: Team\nTypo: gIt hUb, Preferred: Team\nTypo: CHATGPT, Preferred: ChatGPT\nTotal typos found:  3\n"
 	if code != 0 || got != want {
 		t.Fatalf("exit %d, got %q want %q", code, got, want)
+	}
+}
+
+func TestRunProseOverlayValidation(t *testing.T) {
+	dict := func(data string) string {
+		path := filepath.Join(t.TempDir(), "custom.json")
+		if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	chain := dict(`{"chAt   gPt":["prod-forge"]}`)
+	cycle := dict(`{"chAt   gPt":["ChatGPT"]}`)
+	override := dict(`{"Forge":["prod-forge"]}`)
+	partial := dict(`{"chAt   gPt Team":["prod-forge"]}`)
+	const rule = "dictionary 1, sorted key 1, alias 1"
+	for _, tc := range []struct {
+		args             []string
+		wantOut, wantErr string
+	}{
+		{[]string{"--prose", "--dict", chain}, "", "dictionary chain: " + rule + " -> built-in prose rule\n"},
+		{[]string{"--prose", "--dict", cycle}, "", "dictionary cycle: " + rule + " -> built-in prose rule -> " + rule + "\n"},
+		{[]string{"--prose", "--dict", chain, "--dict", override}, "Typo: prod-forge, Preferred: Forge\nTotal typos found:  1\n", ""},
+		{[]string{"--prose", "--dict", partial}, "Typo: prod-forge, Preferred: chAt   gPt Team\nTotal typos found:  1\n", ""},
+		{[]string{"--dict", chain}, "Typo: prod-forge, Preferred: chAt   gPt\nTotal typos found:  1\n", ""},
+	} {
+		var out, stderr bytes.Buffer
+		code := run(append(tc.args, "prod-forge"), nil, &out, &stderr)
+		wantCode := 0
+		if tc.wantErr != "" {
+			wantCode = 1
+		}
+		if code != wantCode || out.String() != tc.wantOut || stderr.String() != tc.wantErr {
+			t.Errorf("%v: exit %d, stdout %q, stderr %q", tc.args, code, out.String(), stderr.String())
+		}
 	}
 }
