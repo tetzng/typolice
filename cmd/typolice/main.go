@@ -125,6 +125,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 
+	checker := typolice.NewChecker(overlays...)
 	multiple := len(inputs) > 1
 
 	for idx, in := range inputs {
@@ -134,7 +135,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			}
 		}
 
-		results := typolice.RunWithOverlays(in.text, overlays...)
+		results := checker.Check(in.text)
 
 		for _, result := range results {
 			if _, err := fmt.Fprintf(stdout, "Typo: %s, Preferred: %s\n", result.Typo, result.Preferred); err != nil {

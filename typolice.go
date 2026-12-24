@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/cloudflare/ahocorasick"
 )
@@ -34,11 +35,7 @@ func Run(text string) []CheckResult {
 // RunWithOverlays checks text with additional dictionaries mapping preferred
 // forms to variants. Later dictionaries override earlier ones for each variant.
 func RunWithOverlays(text string, overlays ...map[string][]string) []CheckResult {
-	dictionaries := make([]map[string][]string, 0, 2+len(overlays))
-	dictionaries = append(dictionaries, baseAWSVariants, baseFormatVariants)
-	dictionaries = append(dictionaries, overlays...)
-
-	return reportPreferredCorrections(dictionaries, text)
+	return NewChecker(overlays...).Check(text)
 }
 
 // CheckResult pairs one occurrence of a spelling variant with its preferred form.
@@ -47,23 +44,51 @@ type CheckResult struct {
 	Preferred string
 }
 
-func reportPreferredCorrections(dictionaries []map[string][]string, text string) []CheckResult {
-	typosToPreferred := make(map[string]string)
-	var invalidPatterns []string
+// Checker checks text against a fixed set of dictionaries. Its zero value uses
+// the built-in dictionaries. Multiple goroutines may use a Checker concurrently.
+type Checker struct {
+	matcher     *ahocorasick.Matcher
+	corrections []CheckResult
+}
 
+var builtInChecker = sync.OnceValue(func() *Checker { return compileChecker(nil) })
+
+// NewChecker snapshots the supplied overlays on top of the built-in dictionaries.
+// Later overlays take precedence for each variant.
+func NewChecker(overlays ...map[string][]string) *Checker {
+	if len(overlays) == 0 {
+		return &Checker{}
+	}
+	return compileChecker(overlays)
+}
+
+func compileChecker(overlays []map[string][]string) *Checker {
+	dictionaries := append([]map[string][]string{baseAWSVariants, baseFormatVariants}, overlays...)
+	index := make(map[string]int)
+	var patterns []string
+	var corrections []CheckResult
 	for _, dict := range dictionaries {
 		for preferred, typos := range dict {
-			for _, t := range typos {
-				if _, seen := typosToPreferred[t]; !seen {
-					invalidPatterns = append(invalidPatterns, t)
+			for _, typo := range typos {
+				if i, seen := index[typo]; seen {
+					corrections[i].Preferred = preferred
+					continue
 				}
-				typosToPreferred[t] = preferred
+				index[typo] = len(patterns)
+				patterns = append(patterns, typo)
+				corrections = append(corrections, CheckResult{Typo: typo, Preferred: preferred})
 			}
 		}
 	}
+	return &Checker{matcher: ahocorasick.NewStringMatcher(patterns), corrections: corrections}
+}
 
-	matcher := ahocorasick.NewStringMatcher(invalidPatterns)
-	matches := matcher.Match([]byte(text))
+// Check reports spelling variants in the order they appear in text.
+func (c *Checker) Check(text string) []CheckResult {
+	if c.matcher == nil {
+		c = builtInChecker()
+	}
+	matches := c.matcher.MatchThreadSafe([]byte(text))
 
 	type occurrence struct {
 		position int
@@ -72,12 +97,11 @@ func reportPreferredCorrections(dictionaries []map[string][]string, text string)
 
 	var occurrences []occurrence
 	for _, matchIdx := range matches {
-		typo := invalidPatterns[matchIdx]
-		preferred := typosToPreferred[typo]
-		for _, pos := range findAllOccurrences(text, typo) {
+		correction := c.corrections[matchIdx]
+		for _, pos := range findAllOccurrences(text, correction.Typo) {
 			occurrences = append(occurrences, occurrence{
 				position: pos,
-				result:   CheckResult{Typo: typo, Preferred: preferred},
+				result:   correction,
 			})
 		}
 	}
