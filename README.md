@@ -28,6 +28,34 @@ Total typos found:  1
 
 Use `--file <path>` to scan documents, and combine flags or positional arguments to analyze multiple sources in a single run.
 
+### Check plain text
+
+Use `--prose` before positional arguments to check built-in names at word boundaries.
+The default mode still reports literal substrings and overlaps.
+
+```bash
+$ typolice --prose "myGithubClient、GithubでCHATGPTとAWS EC2 Auto Scalingを使う。"
+Typo: Github, Preferred: GitHub
+Typo: CHATGPT, Preferred: ChatGPT
+Typo: AWS EC2 Auto Scaling, Preferred: Amazon EC2 Auto Scaling
+Total typos found:  3
+```
+
+Prose mode accepts Japanese text next to a name. Latin letters, digits, and underscores block a match.
+It ignores ASCII case for built-in names. The aliases `GCP` and `Google Cloud Platform` require exact spelling.
+Spaces can repeat or disappear at allowed breaks, as in `Chat　GPT`, `Git Hub`, and `VSCode`.
+Ordinary, nonbreaking, and full-width spaces count. Tabs and newlines separate names.
+Only registered names accept punctuation variants or alternate AWS and Amazon prefixes.
+
+The earliest match wins. At the same position, the longest name wins.
+A correct name protects its entire range without a warning.
+Custom aliases still match exact substrings, even inside identifiers.
+For the same range, the last matching dictionary overrides the built-in suggestion.
+
+In Go, use `typolice.NewProseChecker(overlays...)` with `Check` or `Findings`.
+Offsets refer to the original bytes. Malformed UTF-8 interrupts a built-in name.
+Prose mode treats code, URLs, and Markdown as plain text.
+
 ## Check several documents in Go
 
 Create one checker and reuse it across documents. The CLI does this for every invocation.
@@ -75,6 +103,7 @@ To find `sorted key 2, alias 1`, sort the decoded keys by UTF-8 byte order and c
 All numbers start at one. These errors omit the dictionary text.
 
 In Go, call `typolice.ValidateOverlays(overlays...)` to check for alias conflicts, chains, and cycles.
+For prose, use `typolice.ValidateProseOverlays(overlays...)` to include generated matches that span the whole preferred form.
 `RunWithOverlays` still reports single-step suggestions without running this check.
 
 ### Custom dictionary limits
@@ -113,8 +142,8 @@ Use `make fmt` to format Go code and `make lint` to run the Go and workflow lint
 Use `make security` to check for known vulnerabilities against the [Go vulnerability database](https://go.dev/doc/security/vuln/).
 Use `make lint-actions` to check only GitHub Actions and Dependabot configuration.
 
-Run `make fuzz` to compare overlapping matches with a byte-by-byte search.
-The three-second run is part of `make check`. To run longer, use
+Run `make fuzz` to compare overlapping matches with a byte-by-byte search and check prose match ranges.
+`make check` runs each target for three seconds. To run the overlap check longer, use
 `go test -fuzz=FuzzFindAllOccurrences -fuzztime=1m .`.
 
 Run `make bench` to measure matcher construction, search, complete checks, and CLI runs over one or ten files.

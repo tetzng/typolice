@@ -11,6 +11,15 @@ import (
 // Later overlays take precedence. Each alias must occur only once per overlay.
 // Errors identify preferred keys in sorted order without quoting dictionary text.
 func ValidateOverlays(overlays ...map[string][]string) error {
+	return validateOverlays(false, overlays)
+}
+
+// ValidateProseOverlays also checks preferred forms that match a full built-in prose alias.
+func ValidateProseOverlays(overlays ...map[string][]string) error {
+	return validateOverlays(true, overlays)
+}
+
+func validateOverlays(prose bool, overlays []map[string][]string) error {
 	dictionaries := append([]map[string][]string{baseAWSVariants, baseFormatVariants}, overlays...)
 	resolved := make(map[string]*rule)
 	var order []string
@@ -26,6 +35,10 @@ func ValidateOverlays(overlays ...map[string][]string) error {
 				resolved[alias] = r
 			}
 		}
+	}
+
+	if prose {
+		addProseRules(resolved)
 	}
 
 	var chain *rule
@@ -57,6 +70,23 @@ func ValidateOverlays(overlays ...map[string][]string) error {
 	return nil
 }
 
+const proseRule = -1
+
+func addProseRules(resolved map[string]*rule) {
+	names := make(map[string]struct{})
+	for _, r := range resolved {
+		if r.file >= 2 && resolved[r.preferred] == nil {
+			names[r.preferred] = struct{}{}
+		}
+	}
+	for name := range names {
+		hits := builtInProse().Scan(name)
+		if len(hits) == 1 && hits[0].Start == 0 && hits[0].End == len(name) {
+			resolved[name] = &rule{preferred: hits[0].Preferred, file: proseRule}
+		}
+	}
+}
+
 type rule struct {
 	preferred        string
 	file, key, alias int
@@ -66,6 +96,8 @@ type rule struct {
 func (r *rule) String() string {
 	var source string
 	switch r.file {
+	case proseRule:
+		return "built-in prose rule"
 	case 0:
 		source = "data/aws_service_names.json"
 	case 1:
