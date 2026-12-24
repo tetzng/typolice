@@ -1,35 +1,84 @@
 package main
 
 import (
+	"encoding/binary"
 	"fmt"
 	"io"
+	"iter"
 
 	"github.com/tetzng/typolice"
 )
 
-func printResults(out io.Writer, checker *typolice.Checker, text string) error {
-	results := checker.Check(text)
-	for _, result := range results {
+type report struct {
+	label string
+	write func(io.Writer) error
+}
+
+func makeReport(checker *typolice.Checker, explain bool, label, text string) report {
+	if explain {
+		matches := checker.Diagnostics(text)
+		for i := range matches {
+			// The printed explanation does not include the match location.
+			matches[i].Start, matches[i].End = 0, 0
+		}
+		diagnostics := compact(matches)
+		return report{label, func(w io.Writer) error { return printDiagnostics(w, diagnostics) }}
+	}
+	results := compact(checker.Check(text))
+	return report{label, func(w io.Writer) error { return printResults(w, results) }}
+}
+
+// Store each correction once per input. The first 128 distinct corrections
+// cost one byte per occurrence, even when different aliases alternate.
+func compact[T comparable](matches []T) iter.Seq[T] {
+	seen := make(map[T]uint64)
+	var values []T
+	order := make([]byte, 0, len(matches))
+	for _, match := range matches {
+		id, ok := seen[match]
+		if !ok {
+			id = uint64(len(values))
+			values = append(values, match)
+			seen[match] = id
+		}
+		order = binary.AppendUvarint(order, id)
+	}
+	return func(yield func(T) bool) {
+		for remaining := order; len(remaining) > 0; {
+			id, n := binary.Uvarint(remaining)
+			if !yield(values[id]) {
+				return
+			}
+			remaining = remaining[n:]
+		}
+	}
+}
+
+func printResults(out io.Writer, results iter.Seq[typolice.CheckResult]) error {
+	count := 0
+	for result := range results {
+		count++
 		if _, err := fmt.Fprintf(out, "Typo: %s, Preferred: %s\n", result.Typo, result.Preferred); err != nil {
 			return err
 		}
 	}
-	if len(results) == 0 {
+	if count == 0 {
 		_, err := fmt.Fprintln(out, "No typos found.")
 		return err
 	}
-	_, err := fmt.Fprintf(out, "Total typos found:  %d\n", len(results))
+	_, err := fmt.Fprintf(out, "Total typos found:  %d\n", count)
 	return err
 }
 
-func printDiagnostics(out io.Writer, checker *typolice.Checker, text string) error {
-	diagnostics := checker.Diagnostics(text)
-	for _, d := range diagnostics {
+func printDiagnostics(out io.Writer, diagnostics iter.Seq[typolice.Diagnostic]) error {
+	count := 0
+	for d := range diagnostics {
+		count++
 		if _, err := fmt.Fprintf(out, "[%s %s] %q -> %q (%s)\n",
 			d.Confidence, d.RuleID, d.Typo, d.Preferred, d.Reason); err != nil {
 			return err
 		}
 	}
-	_, err := fmt.Fprintf(out, "Total suggestions: %d\n", len(diagnostics))
+	_, err := fmt.Fprintf(out, "Total suggestions: %d\n", count)
 	return err
 }

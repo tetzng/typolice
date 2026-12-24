@@ -24,11 +24,6 @@ func (m *multiValue) Set(value string) error {
 	return nil
 }
 
-type input struct {
-	label string
-	text  string
-}
-
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
@@ -108,83 +103,38 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 	}
 
-	var inputs []input
-
-	for i, t := range textValues {
-		if strings.TrimSpace(t) == "" {
-			continue
-		}
-		inputs = append(inputs, input{
-			label: fmt.Sprintf("text[%d]", i+1),
-			text:  t,
-		})
-	}
-
-	for i, arg := range remainingArgs {
-		if strings.TrimSpace(arg) == "" {
-			continue
-		}
-		inputs = append(inputs, input{
-			label: fmt.Sprintf("arg[%d]", i+1),
-			text:  arg,
-		})
-	}
-
-	for i, path := range fileValues {
-		content, err := os.ReadFile(path) // #nosec G304 -- The caller selects the input file with --file.
-		if err != nil {
-			return fail("error reading file %s: %v\n", path, err)
-		}
-
-		inputs = append(inputs, input{
-			label: fmt.Sprintf("file[%d]: %s", i+1, path),
-			text:  string(content),
-		})
-	}
-
-	if *readStdin || stdinFilename != "" {
-		data, err := io.ReadAll(stdin)
-		if err != nil {
-			return fail("error reading stdin: %v\n", err)
-		}
-
-		text := string(data)
-		if strings.TrimSpace(text) != "" || len(inputs) == 0 {
-			label := "stdin"
-			if stdinFilename != "" {
-				label += ": " + stdinFilename
-			}
-			inputs = append(inputs, input{label: label, text: text})
-		}
-	}
-
-	if len(inputs) == 0 {
-		_, _ = fmt.Fprintln(stdout, usage)
-		return 1
-	}
-
 	checker := newChecker(overlays...)
 	if !*abbreviations {
 		checker = checker.WithoutAbbreviations()
 	}
-	report := printResults
-	if *explain {
-		report = printDiagnostics
-	}
-	multiple := len(inputs) > 1
 
-	for idx, in := range inputs {
+	in := inputs{texts: textValues, args: remainingArgs, files: fileValues, stdinFilename: stdinFilename}
+	if *readStdin || stdinFilename != "" {
+		in.stdin = stdin
+	}
+	reports, err := in.check(checker, *explain)
+	if err != nil {
+		return fail("%v\n", err)
+	}
+	if len(reports) == 0 {
+		_, _ = fmt.Fprintln(stdout, usage)
+		return 1
+	}
+
+	multiple := len(reports) > 1
+
+	for idx, report := range reports {
 		if multiple {
-			if _, err := fmt.Fprintf(stdout, "== %s ==\n", in.label); err != nil {
+			if _, err := fmt.Fprintf(stdout, "== %s ==\n", report.label); err != nil {
 				return fail("error writing output: %v\n", err)
 			}
 		}
 
-		if err := report(stdout, checker, in.text); err != nil {
+		if err := report.write(stdout); err != nil {
 			return fail("error writing output: %v\n", err)
 		}
 
-		if multiple && idx < len(inputs)-1 {
+		if multiple && idx < len(reports)-1 {
 			if _, err := fmt.Fprintln(stdout); err != nil {
 				return fail("error writing output: %v\n", err)
 			}

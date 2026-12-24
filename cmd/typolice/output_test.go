@@ -1,8 +1,11 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -40,5 +43,44 @@ func TestRunAcceptAbbreviations(t *testing.T) {
 	got, code := executeCLI(t, []string{"--abbreviations=false", "GCP"}, "")
 	if code != 0 || got != "No typos found.\n" {
 		t.Fatalf("exit %d, got %q", code, got)
+	}
+}
+
+func TestRunManyAliasesInOccurrenceOrder(t *testing.T) {
+	aliases := make([]string, 140)
+	for i := range aliases {
+		aliases[i] = fmt.Sprintf("alias%03d", i)
+	}
+	dict, err := json.Marshal(map[string][]string{"Team": aliases})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "team.json")
+	if err := os.WriteFile(path, dict, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	order := aliases
+	order = append(order, "alias139", "alias000", "alias127", "alias128", "alias000", "alias139")
+	var plain, explained strings.Builder
+	for _, alias := range order {
+		fmt.Fprintf(&plain, "Typo: %s, Preferred: Team\n", alias)
+		fmt.Fprintf(&explained, "[review custom] %q -> \"Team\" (custom dictionary entry)\n", alias)
+	}
+	fmt.Fprintf(&plain, "Total typos found:  %d\n", len(order))
+	fmt.Fprintf(&explained, "Total suggestions: %d\n", len(order))
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--dict", path, "--stdin"}, plain.String()},
+		{[]string{"--dict", path, "--stdin", "--explain"}, explained.String()},
+		{[]string{"--dict", path, "--stdin", "--prose"}, plain.String()},
+		{[]string{"--dict", path, "--stdin", "--prose", "--explain"}, explained.String()},
+	} {
+		got, code := executeCLI(t, tc.args, strings.Join(order, " "))
+		if code != 0 || got != tc.want {
+			t.Fatalf("%q: exit %d, got %q want %q", tc.args, code, got, tc.want)
+		}
 	}
 }
