@@ -72,20 +72,34 @@ func escaped(text string, i int) bool {
 	return (i-start)%2 != 0
 }
 
+const markup = 1
+
+var commandSecondByteOrMarkup = [256]byte{
+	'/': markup, '\\': markup, '@': markup, '.': markup, '[': markup, ']': markup, '\r': markup, '\n': markup, '`': markup,
+	'$': ' ', '%': ' ', 'a': 'w', 'n': 'p', 'i': 'm', 'f': 'r', 'r': 'e', 'c': 'a', 'e': 'c', 'p': 'r',
+}
+
 func (m *Matcher) scanInline(text string, start int, hits []Match) []Match {
 	last := make(map[int]int)
-	for pos, width := range ticks(text[start:]) {
-		last[width] = start + pos
-	}
-
 	var labels int
 	for i := start; i < len(text); {
-		n := strings.IndexAny(text[i:], "/\\@.[]\r\n`")
-		if n < 0 {
+		for i < len(text) && commandSecondByteOrMarkup[text[i]] == 0 {
+			i++
+		}
+		if i == len(text) {
 			break
 		}
-		i += n
+		next := commandSecondByteOrMarkup[text[i]]
+		if next != markup && (i+1 == len(text) || text[i+1] != next) {
+			i++
+			continue
+		}
 		if text[i] == '`' {
+			if len(last) == 0 {
+				for pos, size := range ticks(text[i:]) {
+					last[size] = i + pos
+				}
+			}
 			width := runLength(text[i:])
 			if last[width] <= i || escaped(text, i) {
 				i += width
@@ -102,7 +116,12 @@ func (m *Matcher) scanInline(text string, start int, hits []Match) []Match {
 			start = i
 			continue
 		}
-		left, right := address(text, start, i, &labels)
+		left, right := i, i
+		if next != markup {
+			right += commandLength(text, i)
+		} else {
+			left, right = address(text, start, i, &labels)
+		}
 		if left == right {
 			i++
 			continue

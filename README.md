@@ -74,6 +74,17 @@ A tab or four leading spaces mark a code line. Inline code can span lines within
 An unmatched inline backtick run leaves the following text visible.
 These rules do not parse nested lists or block quotes.
 
+Prose mode skips commands such as `aws s3 cp local s3://bucket/` and
+`npm install typescript`. It still checks `aws s3` on its own.
+It recognizes common AWS CLI operations, `npm install`, and `npm i`.
+A line that starts with a `$` or `%` prompt can use any command.
+Pipelines can also start with `echo`, `cat`, or `printf`.
+A comma, a semicolon, or a line break separates the command from the next sentence.
+Use inline code for complex shell syntax or ambiguous arguments.
+
+It also skips package references such as `@scope/typescript`, `typescript@5`,
+`import ts from "typescript"`, `require("typescript")`, and `from openai import Client`.
+
 ## Check several documents in Go
 
 Create one checker and reuse it across documents. The CLI does this for every invocation.
