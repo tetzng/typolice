@@ -44,6 +44,7 @@ func TestCheckerConcurrent(t *testing.T) {
 				if got := checker.Check(tc.text); !slices.Equal(got, tc.want) {
 					t.Errorf("Check(%q) = %v, want %v", tc.text, got, tc.want)
 				}
+				checkFindings(t, checker, tc.text, tc.want)
 			}
 		})
 	}

@@ -44,6 +44,15 @@ type CheckResult struct {
 	Preferred string
 }
 
+// Finding describes one spelling variant in the original text. Start and End
+// are zero-based byte offsets. End is exclusive, so text[Start:End] equals Typo.
+type Finding struct {
+	Start     int
+	End       int
+	Typo      string
+	Preferred string
+}
+
 // Checker checks text against a fixed set of dictionaries. Its zero value uses
 // the built-in dictionaries. Multiple goroutines may use a Checker concurrently.
 type Checker struct {
@@ -85,19 +94,44 @@ func compileChecker(overlays []map[string][]string) *Checker {
 
 // Check reports spelling variants in the order they appear in text.
 func (c *Checker) Check(text string) []CheckResult {
+	occurrences := c.occurrences(text)
+	results := make([]CheckResult, len(occurrences))
+	for i, occ := range occurrences {
+		results[i] = *occ.result
+	}
+	return results
+}
+
+// Findings reports the same matches as Check, including overlaps, with their
+// byte ranges in text. Matches sort by start offset, then by typo.
+func (c *Checker) Findings(text string) []Finding {
+	occurrences := c.occurrences(text)
+	findings := make([]Finding, len(occurrences))
+	for i, occ := range occurrences {
+		findings[i] = Finding{
+			Start:     occ.position,
+			End:       occ.position + len(occ.result.Typo),
+			Typo:      occ.result.Typo,
+			Preferred: occ.result.Preferred,
+		}
+	}
+	return findings
+}
+
+type occurrence struct {
+	position int
+	result   *CheckResult
+}
+
+func (c *Checker) occurrences(text string) []occurrence {
 	if c.matcher == nil {
 		c = builtInChecker()
 	}
 	matches := c.matcher.MatchThreadSafe([]byte(text))
 
-	type occurrence struct {
-		position int
-		result   CheckResult
-	}
-
 	var occurrences []occurrence
 	for _, matchIdx := range matches {
-		correction := c.corrections[matchIdx]
+		correction := &c.corrections[matchIdx]
 		for _, pos := range findAllOccurrences(text, correction.Typo) {
 			occurrences = append(occurrences, occurrence{
 				position: pos,
@@ -114,12 +148,7 @@ func (c *Checker) Check(text string) []CheckResult {
 		return occurrences[i].position < occurrences[j].position
 	})
 
-	results := make([]CheckResult, 0, len(occurrences))
-	for _, occ := range occurrences {
-		results = append(results, occ.result)
-	}
-
-	return results
+	return occurrences
 }
 
 func mustLoadMap(name string, data []byte) map[string][]string {
