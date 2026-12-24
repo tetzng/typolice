@@ -14,7 +14,7 @@ type Match struct {
 
 // Scan returns non-overlapping corrections in reading order.
 func (m *Matcher) Scan(text string) []Match {
-	return m.scanLinks(text, 0, nil)
+	return m.scanMarkdown(text)
 }
 
 func (m *Matcher) scanText(text string, i int, hits []Match) []Match {

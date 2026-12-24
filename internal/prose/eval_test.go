@@ -21,7 +21,7 @@ func TestHeldOut(t *testing.T) {
 
 type scores struct{ docs, correct, extra, missed int }
 
-func evaluate(t *testing.T, file string, checkPlain bool) {
+func evaluate(t *testing.T, file string, strict bool) {
 	t.Helper()
 	var examples []struct {
 		ID, Format, Text string
@@ -47,7 +47,7 @@ func evaluate(t *testing.T, file string, checkPlain bool) {
 		got := m.Scan(ex.Text)
 		if !slices.Equal(got, want) {
 			t.Logf("%s (%s) got %v want %v", ex.ID, ex.Format, got, want)
-			if checkPlain && ex.Format == "plain" {
+			if strict {
 				t.Fail()
 			}
 		}

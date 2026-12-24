@@ -58,7 +58,13 @@ Prose mode skips ASCII URLs, email addresses, mentions, and paths with slashes o
 It also skips common host and file suffixes such as `github.com` and `github.md`.
 Spaces and Japanese characters end these spans, even in quoted paths.
 For single-line Markdown links, it checks the label and skips the parenthesized destination.
-These exclusions apply to custom aliases too. Code examples still count as text.
+These exclusions apply to custom aliases too.
+
+Prose mode skips Markdown code in all inputs. An open backtick or tilde fence
+protects the rest of the document until a matching fence of at least the same length.
+A tab or four leading spaces mark a code line. Inline code can span lines within a paragraph.
+An unmatched inline backtick run leaves the following text visible.
+These rules do not parse nested lists or block quotes.
 
 ## Check several documents in Go
 
