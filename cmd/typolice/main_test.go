@@ -127,3 +127,52 @@ func TestRunAppliesDictionaryOverlay(t *testing.T) {
 		t.Fatalf("expected overlay correction, got %q", output)
 	}
 }
+
+func TestRunRejectsDuplicateDictionaryKeysBeforeScanning(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "invalid.json")
+	data := `{"private":["first"],"priv\u0061te":["second"]}`
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"--dict", path, "AWS S3"}, strings.NewReader(""), &stdout, &stderr)
+	want := "error loading dictionary " + path + ": entry 2: duplicate preferred form\n"
+	if code != 1 || stdout.Len() != 0 || stderr.String() != want {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+	}
+}
+
+func TestRunLastDictionaryWinsPerAlias(t *testing.T) {
+	dir := t.TempDir()
+	first := filepath.Join(dir, "first.json")
+	last := filepath.Join(dir, "last.json")
+	if err := os.WriteFile(first, []byte(`{"Team":["AWS S3","aws-3"]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(last, []byte(`{"Local":["AWS S3"]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	output, code := executeCLI(t, []string{"--dictionary", first, "--dict", last, "AWS S3, aws-3"}, "")
+	want := "Typo: AWS S3, Preferred: Local\nTypo: aws-3, Preferred: Team\nTotal typos found:  2\n"
+	if code != 0 || output != want {
+		t.Fatalf("exit %d, stdout %q", code, output)
+	}
+}
+
+func TestRunRejectsOversizedDictionariesBeforeScanning(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "custom.json")
+	const data = `{"private":["alias"]}`
+	padded := data + strings.Repeat(" ", (128<<10)+1-len(data))
+	if err := os.WriteFile(path, []byte(padded), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"--dictionary", path, "--dict", path, "AWS S3"}, strings.NewReader(""), &stdout, &stderr)
+	want := "error loading dictionary " + path + ": byte 131072: combined dictionary size exceeds 262144 bytes\n"
+	if code != 1 || stdout.Len() != 0 || stderr.String() != want {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+	}
+}

@@ -44,6 +44,49 @@ for _, document := range documents {
 The zero value and `typolice.Run` share a built-in matcher after the first check.
 A checker with custom dictionaries holds its own matcher.
 
+## Custom dictionaries
+
+Save one UTF-8 JSON object per file. Each key is a preferred form.
+Its value is a nonempty array of aliases. Use nonblank strings for both.
+Within a file, list each preferred form and each alias only once.
+An alias cannot equal its own preferred form.
+
+Repeat `--dictionary` or `--dict` to override individual aliases.
+The last file that lists an alias takes precedence over earlier files and the built-in dictionaries.
+
+```bash
+$ echo '{"Team":["AWS S3","aws-3"]}' > team.json
+$ echo '{"Local":["AWS S3"]}' > local.json
+$ typolice --dictionary team.json --dict local.json "AWS S3, aws-3"
+Typo: AWS S3, Preferred: Local
+Typo: aws-3, Preferred: Team
+Total typos found:  2
+```
+
+If a dictionary is invalid, typolice exits with status 1 before scanning any text.
+It reports the file and a one-based entry or byte position on standard error.
+
+### Custom dictionary limits
+
+The CLI counts all custom files together, including repeated files and aliases that later files override.
+It checks these limits before it builds the matcher.
+
+| Resource | Maximum |
+| --- | ---: |
+| JSON files, including whitespace | 256 KiB |
+| Aliases | 2,048 |
+| UTF-8 bytes across all decoded aliases | 24 KiB |
+| UTF-8 bytes in one decoded alias | 128 |
+
+For comparison, the built-in dictionaries contain 1,123 aliases totaling 21,431 bytes.
+The longest alias takes 43 bytes. The built-in dictionaries use 38,448 bytes of JSON.
+These limits apply only to CLI overrides. They exclude built-in dictionaries and maps passed to `RunWithOverlays`.
+
+The matcher reserves one trie node per alias byte, plus the root.
+Each node has two tables of 256 pointers and takes 4,168 bytes on 64-bit Go.
+The 24 KiB limit adds at most 98 MiB of trie nodes per matcher.
+The matcher also copies each new prefix. The individual length limit bounds the cost of those copies.
+
 ## Development
 
 Use the [Go version in CI](.github/workflows/ci.yml) and install [arbitre 3.1.0](https://github.com/jdx/arbitre/releases/tag/v3.1.0)

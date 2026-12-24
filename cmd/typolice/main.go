@@ -2,7 +2,7 @@
 package main
 
 import (
-	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/tetzng/typolice"
+	"github.com/tetzng/typolice/internal/dictionary"
 )
 
 type multiValue []string
@@ -55,6 +56,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 
+	var budget dictionary.Budget
 	var overlays []map[string][]string
 	for _, path := range dictionaryPaths {
 		path = strings.TrimSpace(path)
@@ -62,7 +64,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			continue
 		}
 
-		overlay, err := loadDictionaryOverlay(path)
+		overlay, err := loadDictionaryOverlay(path, &budget)
 		if err != nil {
 			return fail("error loading dictionary %s: %v\n", path, err)
 		}
@@ -161,16 +163,15 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func loadDictionaryOverlay(path string) (map[string][]string, error) {
-	data, err := os.ReadFile(path) // #nosec G304 -- The caller selects the dictionary with --dictionary or --dict.
+func loadDictionaryOverlay(path string, budget *dictionary.Budget) (map[string][]string, error) {
+	file, err := os.Open(path) // #nosec G304 -- The caller selects the dictionary with --dictionary or --dict.
 	if err != nil {
 		return nil, err
 	}
 
-	var overlay map[string][]string
-	if err := json.Unmarshal(data, &overlay); err != nil {
+	overlay, err := budget.Read(file)
+	if err := errors.Join(err, file.Close()); err != nil {
 		return nil, err
 	}
-
 	return overlay, nil
 }
