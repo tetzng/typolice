@@ -41,6 +41,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var fileValues multiValue
 	var dictionaryPaths multiValue
 	prose := flagSet.Bool("prose", false, "Match built-in names at word boundaries with flexible case and spacing")
+	explain := flagSet.Bool("explain", false, "Explain each suggestion and show its confidence")
+	abbreviations := flagSet.Bool("abbreviations", true, "Suggest expansions for built-in abbreviations such as GCP")
 	readStdin := flagSet.Bool("stdin", false, "Read input from standard input")
 
 	flagSet.Var(&textValues, "text", "Inline text to inspect (repeatable)")
@@ -136,11 +138,18 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	if len(inputs) == 0 {
-		_, _ = fmt.Fprintln(stdout, "Usage: typolice [--prose] [TEXT] [--text VALUE] [--file PATH] [--stdin] [--dictionary PATH]")
+		_, _ = fmt.Fprintln(stdout, "Usage: typolice [--prose] [--explain] [--abbreviations=false] [TEXT] [--text VALUE] [--file PATH] [--stdin] [--dictionary PATH]")
 		return 1
 	}
 
 	checker := newChecker(overlays...)
+	if !*abbreviations {
+		checker = checker.WithoutAbbreviations()
+	}
+	report := printResults
+	if *explain {
+		report = printDiagnostics
+	}
 	multiple := len(inputs) > 1
 
 	for idx, in := range inputs {
@@ -150,19 +159,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			}
 		}
 
-		results := checker.Check(in.text)
-
-		for _, result := range results {
-			if _, err := fmt.Fprintf(stdout, "Typo: %s, Preferred: %s\n", result.Typo, result.Preferred); err != nil {
-				return fail("error writing output: %v\n", err)
-			}
-		}
-
-		if len(results) == 0 {
-			if _, err := fmt.Fprintln(stdout, "No typos found."); err != nil {
-				return fail("error writing output: %v\n", err)
-			}
-		} else if _, err := fmt.Fprintf(stdout, "Total typos found:  %d\n", len(results)); err != nil {
+		if err := report(stdout, checker, in.text); err != nil {
 			return fail("error writing output: %v\n", err)
 		}
 

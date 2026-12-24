@@ -57,9 +57,11 @@ type Finding struct {
 // Checker checks text against a fixed set of dictionaries. Its zero value uses
 // the built-in dictionaries. Multiple goroutines may use a Checker concurrently.
 type Checker struct {
-	matcher     *ahocorasick.Matcher
-	corrections []CheckResult
-	prose       *prose.Matcher
+	matcher           *ahocorasick.Matcher
+	corrections       []CheckResult
+	prose             *prose.Matcher
+	custom            map[string]bool
+	skipAbbreviations bool
 }
 
 var builtInChecker = sync.OnceValue(func() *Checker { return compileChecker(nil) })
@@ -96,7 +98,7 @@ func NewProseChecker(overlays ...map[string][]string) *Checker {
 	if len(overlays) > 0 {
 		m = m.WithOverlays(overlays...)
 	}
-	return &Checker{prose: m}
+	return &Checker{prose: m, custom: customAliases(overlays)}
 }
 
 func compileChecker(overlays []map[string][]string) *Checker {
@@ -117,13 +119,13 @@ func compileChecker(overlays []map[string][]string) *Checker {
 			}
 		}
 	}
-	return &Checker{matcher: ahocorasick.NewStringMatcher(patterns), corrections: corrections}
+	return &Checker{matcher: ahocorasick.NewStringMatcher(patterns), corrections: corrections, custom: customAliases(overlays)}
 }
 
 // Check reports spelling variants in the order they appear in text.
 func (c *Checker) Check(text string) []CheckResult {
 	if c.prose != nil {
-		hits := c.prose.Scan(text)
+		hits := c.proseMatches(text)
 		results := make([]CheckResult, len(hits))
 		for i, h := range hits {
 			results[i] = CheckResult{strings.Clone(text[h.Start:h.End]), h.Preferred}
@@ -143,7 +145,7 @@ func (c *Checker) Check(text string) []CheckResult {
 // Prose mode returns non-overlapping matches in reading order.
 func (c *Checker) Findings(text string) []Finding {
 	if c.prose != nil {
-		hits := c.prose.Scan(text)
+		hits := c.proseMatches(text)
 		findings := make([]Finding, len(hits))
 		for i, h := range hits {
 			findings[i] = Finding{h.Start, h.End, strings.Clone(text[h.Start:h.End]), h.Preferred}
@@ -177,6 +179,9 @@ func (c *Checker) occurrences(text string) []occurrence {
 	var occurrences []occurrence
 	for _, matchIdx := range matches {
 		correction := &c.corrections[matchIdx]
+		if c.skipAbbreviations && c.abbreviation(correction.Typo) {
+			continue
+		}
 		for _, pos := range findAllOccurrences(text, correction.Typo) {
 			occurrences = append(occurrences, occurrence{
 				position: pos,
