@@ -168,6 +168,8 @@ mapping. An explicit command-line alias always wins over project rules and allow
 In prose mode, typolice chooses the longest active match at the earliest position.
 For example, if you allow a project alias `Github Team`, typolice can still suggest `GitHub` for `Github`.
 Allowing an override of `Github` itself keeps the built-in suggestion disabled.
+Setting `"abbreviation": "off"` lets a custom `GC` alias match inside `GCP`.
+Using `--abbreviations=false` or `checker.WithoutAbbreviations()` keeps `GCP` intact unless a custom alias matches it exactly.
 
 Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, and `custom`.
 Lowering confidence prevents a fix. Raising confidence never makes a suggestion eligible for a fix.

@@ -1,6 +1,7 @@
 package typolice
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/tetzng/typolice/internal/prose"
@@ -49,22 +50,34 @@ func (c *Checker) WithoutAbbreviations() *Checker {
 	return &out
 }
 
+func (c *Checker) acceptsAbbreviation(alias string) bool {
+	return c.skipAbbreviations && alias == "GCP" && !c.custom[alias]
+}
+
 func (c *Checker) skip(alias, preferred string) bool {
 	if !c.skipAbbreviations && c.rules == nil {
 		return false
 	}
-	custom := c.custom[alias]
-	return c.skipAbbreviations && alias == "GCP" && !custom || c.rules.skip(alias, preferred, custom)
+	return c.acceptsAbbreviation(alias) || c.rules.skip(alias, preferred, c.custom[alias])
 }
 
 func (c *Checker) proseMatches(text string) []prose.Match {
 	m := c.prose
-	if c.skipAbbreviations || c.rules != nil {
+	if c.rules != nil {
 		m = m.WithFilter(func(alias, preferred string, literal bool) bool {
-			return !literal && c.custom[alias] || c.skip(alias, preferred)
+			if c.acceptsAbbreviation(alias) {
+				return false
+			}
+			return !literal && c.custom[alias] || c.rules.skip(alias, preferred, c.custom[alias])
 		})
 	}
-	return m.Scan(text)
+	hits := m.Scan(text)
+	if c.skipAbbreviations {
+		hits = slices.DeleteFunc(hits, func(h prose.Match) bool {
+			return c.acceptsAbbreviation(text[h.Start:h.End])
+		})
+	}
+	return hits
 }
 
 func customAliases(overlays []map[string][]string) map[string]bool {

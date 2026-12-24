@@ -62,3 +62,15 @@ func TestWithoutAbbreviations(t *testing.T) {
 		}
 	}
 }
+
+func TestWithoutAbbreviationsKeepsWholeProseMatch(t *testing.T) {
+	prefix := map[string][]string{"Container": {"GC"}}
+	c := typolice.NewProseChecker(prefix).WithoutAbbreviations()
+	if got := c.Findings("GCP GC"); len(got) != 1 || got[0].Start != 4 || got[0].Preferred != "Container" {
+		t.Errorf("expected only the standalone GC, got %v", got)
+	}
+	c = typolice.NewProseChecker(prefix, map[string][]string{"Exact": {"GCP"}}).WithoutAbbreviations()
+	if got := c.Check("GCP"); len(got) != 1 || got[0].Preferred != "Exact" {
+		t.Errorf("expected the explicit GCP alias, got %v", got)
+	}
+}

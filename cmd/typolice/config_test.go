@@ -149,3 +149,20 @@ func TestProjectRejectsEscapingSymlink(t *testing.T) {
 		t.Errorf("%d %q %q", code, out.String(), stderr.String())
 	}
 }
+
+func TestProseAbbreviationOverlap(t *testing.T) {
+	dir := t.TempDir()
+	dict := projectFile(t, dir, "dict.json", `{"Container":["GC"]}`)
+	empty := projectFile(t, dir, "empty.json", `{}`)
+	off := projectFile(t, dir, "off.json", `{"rules":{"abbreviation":"off"}}`)
+	for _, args := range [][]string{nil, {"--config", empty}, {"--config", off}} {
+		args = append(args, "--prose", "--explain", "--abbreviations=false", "--dict", dict, "GCP")
+		if got, code := executeCLI(t, args, ""); code != 0 || got != "Total suggestions: 0\n" {
+			t.Errorf("%v: exit %d, got %q", args, code, got)
+		}
+	}
+	got, code := executeCLI(t, []string{"--config", off, "--prose", "--dict", dict, "GCP"}, "")
+	if code != 0 || got != "Typo: GC, Preferred: Container\nTotal typos found:  1\n" {
+		t.Errorf("project rule off: exit %d, got %q", code, got)
+	}
+}
