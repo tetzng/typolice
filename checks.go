@@ -27,6 +27,9 @@ func (c *Checker) WithChecks(ids ...RuleID) (*Checker, error) {
 			}
 		}
 	}
+	if slices.Contains(out.checks, RuleUnitSpace) && slices.Contains(out.checks, RuleUnitCompact) {
+		return nil, errors.New("choose either unit-space or unit-compact")
+	}
 	return &out, nil
 }
 
@@ -36,6 +39,9 @@ var spanChecks = map[RuleID]func(*documentChecks, string, int){
 	RuleRepeatedWord:   checkRepeatedWords,
 	RuleProtocol:       checkProtocol,
 	RuleReleaseVersion: checkReleaseVersion,
+	RuleUnitCase:       unitCheck(RuleUnitCase),
+	RuleUnitSpace:      unitCheck(RuleUnitSpace),
+	RuleUnitCompact:    unitCheck(RuleUnitCompact),
 }
 
 type document struct {

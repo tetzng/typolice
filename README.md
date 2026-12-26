@@ -658,7 +658,7 @@ Allowing an override of `Github` itself keeps the built-in suggestion disabled.
 Setting `"abbreviation": "off"` lets a custom `GC` alias match inside `GCP`.
 Using `--abbreviations=false` or `checker.WithoutAbbreviations()` keeps `GCP` intact unless a custom alias matches it exactly.
 
-Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, `acronym-redundancy`, `near-spelling`, `repeated-word`, `protocol`, and `release-version`.
+Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, `acronym-redundancy`, `near-spelling`, `repeated-word`, `protocol`, `release-version`, `unit-case`, `unit-space`, and `unit-compact`.
 Lowering confidence prevents a fix. Raising confidence never makes a suggestion eligible for a fix.
 
 In Go, use `typolice.Project` with decoded dictionaries. Its `Allow` map takes an alias as the key
@@ -830,6 +830,31 @@ and a single version. It ignores label case. It skips ordinary decimals and vers
 Dictionary matches take precedence. Both checks require review and never qualify for automatic fixes.
 
 In Go, call `checker, err := typolice.NewProseChecker().WithChecks(typolice.RuleProtocol, typolice.RuleReleaseVersion)`.
+
+## Review unit symbols and spacing
+
+Use `--prose --check unit-case` to compare a unit symbol with its name in parentheses.
+Check the intended meaning before editing. The written name could be wrong.
+
+```bash
+$ typolice --prose --check unit-space --check unit-case --explain "Wait 100ms. Limit 10 Mb (megabytes). Delay 20 MS (milliseconds)."
+[review unit-space] "100ms" -> "100 ms" (unit spacing)
+[review unit-case] "10 Mb" -> "10 MB" (verify the symbol against the written unit)
+[review unit-case] "20 MS" -> "20 ms" (verify the symbol against the written unit)
+Total suggestions: 3
+```
+
+The case check distinguishes `MB` (megabytes) from `Mb` (megabits), and `ms` (milliseconds) from `MS` (megasiemens).
+It leaves a symbol alone without a written name. A case conflict takes priority over spacing.
+
+Choose at most one spacing check. Use `--check unit-space` for `100 ms` or `--check unit-compact` for `100ms`.
+These checks keep the number and symbol unchanged. They skip `MS` without a written name.
+All three checks require a standalone unsigned integer and zero or one ASCII space.
+They skip decimals, grouped numbers, and common command and configuration syntax.
+Dictionary matches take precedence. Every suggestion requires review and never qualifies for an automatic fix.
+
+In Go, call `checker, err := typolice.NewProseChecker().WithChecks(typolice.RuleUnitCase, typolice.RuleUnitSpace)`.
+Use `typolice.RuleUnitCompact` for the opposite convention.
 
 ## License
 
