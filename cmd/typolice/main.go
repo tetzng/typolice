@@ -29,7 +29,7 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-const usage = "Usage: typolice [--config PATH] [--prose] [--explain] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
+const usage = "Usage: typolice [--config PATH] [--prose] [--explain] [--redact] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	flagSet := flag.NewFlagSet("typolice", flag.ContinueOnError)
@@ -56,6 +56,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	})
 	prose := flagSet.Bool("prose", false, "Match built-in names at word boundaries with flexible case and spacing")
 	explain := flagSet.Bool("explain", false, "Explain each suggestion and show its confidence")
+	redact := flagSet.Bool("redact", false, "Hide input text, replacements, and paths in output and errors")
 	abbreviations := flagSet.Bool("abbreviations", true, "Suggest expansions for built-in abbreviations such as GCP")
 	readStdin := flagSet.Bool("stdin", false, "Read input from standard input")
 
@@ -118,7 +119,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 		overlay, err := loadDictionaryOverlay(path, &budget)
 		if err != nil {
-			if inspect != "" {
+			if inspect != "" || *redact {
 				var pathErr *os.PathError
 				if errors.As(err, &pathErr) {
 					return fail("cannot read command-line dictionary %d\n", len(overlays)+1)
@@ -155,9 +156,22 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		checker = checker.WithoutAbbreviations()
 	}
 
+	mode := plain
+	if *redact {
+		mode = redacted
+	} else if *explain {
+		mode = explained
+	}
+	outputError := func(message string, err error) int {
+		if mode == redacted {
+			return fail("error writing output\n")
+		}
+		return fail("%s: %v\n", message, err)
+	}
+
 	if inspect != "" {
-		if err := inspectAlias(stdout, inspect, checker, cfg.project, overlays, *prose, *abbreviations); err != nil {
-			return fail("error inspecting alias: %v\n", err)
+		if err := mode.inspectAlias(stdout, inspect, checker, cfg.project, overlays, *prose, *abbreviations); err != nil {
+			return outputError("error inspecting alias", err)
 		}
 		return 0
 	}
@@ -169,7 +183,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if (*readStdin || stdinFilename != "") && !skipStdin {
 		in.stdin = stdin
 	}
-	reports, err := in.check(checker, *explain)
+	reports, err := in.check(checker, mode)
 	if err != nil {
 		return fail("%v\n", err)
 	}
@@ -186,17 +200,17 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	for idx, report := range reports {
 		if multiple {
 			if _, err := fmt.Fprintf(stdout, "== %s ==\n", report.label); err != nil {
-				return fail("error writing output: %v\n", err)
+				return outputError("error writing output", err)
 			}
 		}
 
 		if err := report.write(stdout); err != nil {
-			return fail("error writing output: %v\n", err)
+			return outputError("error writing output", err)
 		}
 
 		if multiple && idx < len(reports)-1 {
 			if _, err := fmt.Fprintln(stdout); err != nil {
-				return fail("error writing output: %v\n", err)
+				return outputError("error writing output", err)
 			}
 		}
 	}

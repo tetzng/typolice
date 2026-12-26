@@ -36,6 +36,21 @@ The virtual path labels standard input when you check multiple inputs.
 Typolice never opens that path. You can omit `--stdin`.
 Use `--prose` for Markdown even when the name ends in `.md`.
 
+### Keep text out of logs
+
+Use `--redact` to hide matches, replacements, input paths, and raw I/O errors.
+Each suggestion shows its confidence, rule ID, and starting byte position, counted from one.
+Multiple inputs keep numbered labels such as `file[2]`.
+Redaction takes precedence over `--explain` and also applies to `--inspect`.
+
+```bash
+$ printf 'Try Github' | typolice --redact --stdin
+[high spelling] byte 5
+Total suggestions: 1
+```
+
+Use standard input for sensitive text. Shell history and CI command traces can still record command arguments.
+
 ### Check plain text
 
 Use `--prose` before positional arguments to check built-in names at word boundaries.

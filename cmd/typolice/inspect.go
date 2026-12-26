@@ -18,7 +18,7 @@ func wholeAlias(c *typolice.Checker, alias string) (typolice.Diagnostic, bool) {
 	return typolice.Diagnostic{}, false
 }
 
-func inspectAlias(out io.Writer, alias string, checker *typolice.Checker,
+func (output outputMode) inspectAlias(out io.Writer, alias string, checker *typolice.Checker,
 	project typolice.Project, explicit []map[string][]string, prose, abbreviations bool,
 ) error {
 	var sources []string
@@ -75,6 +75,9 @@ func inspectAlias(out io.Writer, alias string, checker *typolice.Checker,
 		return err
 	}
 	if d, found := wholeAlias(checker, alias); found {
+		if output == redacted {
+			return printRedacted(out, &d, 1)
+		}
 		return printDiagnostic(out, &d)
 	}
 
@@ -94,6 +97,10 @@ func inspectAlias(out io.Writer, alias string, checker *typolice.Checker,
 		reason = "rule off"
 	default:
 		_, err := fmt.Fprintln(out, "No whole-alias match.")
+		return err
+	}
+	if output == redacted {
+		_, err := fmt.Fprintf(out, "[suppressed %s] (%s)\n", d.RuleID, reason)
 		return err
 	}
 	_, err := fmt.Fprintf(out, "[suppressed %s] %q (%s)\n", d.RuleID, alias, reason)

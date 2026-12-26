@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -16,10 +17,10 @@ type inputs struct {
 }
 
 // Keep only corrections until all reads succeed and we know which headers to print.
-func (in inputs) check(checker *typolice.Checker, explain bool) ([]report, error) {
+func (in inputs) check(checker *typolice.Checker, mode outputMode) ([]report, error) {
 	var reports []report
 	check := func(label, text string) {
-		reports = append(reports, makeReport(checker, explain, label, text))
+		reports = append(reports, mode.makeReport(checker, label, text))
 	}
 
 	for i, text := range in.texts {
@@ -35,18 +36,28 @@ func (in inputs) check(checker *typolice.Checker, explain bool) ([]report, error
 	for i, path := range in.files {
 		text, err := readText(path)
 		if err != nil {
+			if mode == redacted {
+				return nil, fmt.Errorf("error reading file[%d]", i+1)
+			}
 			return nil, fmt.Errorf("error reading file %s: %w", path, err)
 		}
-		check(fmt.Sprintf("file[%d]: %s", i+1, path), text)
+		label := fmt.Sprintf("file[%d]", i+1)
+		if mode != redacted {
+			label += ": " + path
+		}
+		check(label, text)
 	}
 	if in.stdin != nil {
 		var b strings.Builder
 		if _, err := io.Copy(&b, in.stdin); err != nil {
+			if mode == redacted {
+				return nil, errors.New("error reading stdin")
+			}
 			return nil, fmt.Errorf("error reading stdin: %w", err)
 		}
 		if len(reports) == 0 || strings.TrimSpace(b.String()) != "" {
 			label := "stdin"
-			if in.stdinFilename != "" {
+			if mode != redacted && in.stdinFilename != "" {
 				label += ": " + in.stdinFilename
 			}
 			check(label, b.String())
