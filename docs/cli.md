@@ -49,6 +49,7 @@ Use `--prose` or `--prose=false` to force a mode. Omit `--format` with
 | `--check NAME` | Enable a [named check](rules.md) in prose mode. Repeat for each check. |
 | `--format html`, `--format go`, `--format json` | Check one structured format in prose mode. See [HTML](#check-html), [Go comments](#check-go-comments), and [JSON](#check-json-translations). |
 | `--format go-strings` | Check [Go string literals](#check-go-string-literals) in prose mode. Requires a development build. |
+| `--format line-comments` | Check [line comments in fragments](#check-line-comments-in-fragments) in prose mode. Requires a development build. |
 | `--fold-width`, `--nfc`, `--check-glyphs` | Compare Unicode variants or review lookalikes in prose mode. See [Unicode comparisons](rules.md#unicode-comparisons). |
 | `--glossary developer`, `--as-of YYYY-MM-DD` | Add [developer names](rules.md#check-developer-names-for-a-document-date) in prose mode. The date requires the glossary. |
 | `--abbreviations=false` | Keep built-in abbreviations. Explicit aliases still apply. |
@@ -425,6 +426,29 @@ In Go, call `checker, err := typolice.NewProseChecker().WithFormat("go")`.
 Use `CheckSource`, `Scan`, or `ScanLocated` to receive parse errors.
 `Check` and `Diagnostics` return no findings on parse errors. Go comments always have
 `SafeToFix` set to `false`.
+
+## Check line comments in fragments
+
+In a development build, use `--prose --format line-comments` for a fragment
+that starts outside a string or comment and contains complete Go tokens.
+Use LF or CRLF line endings. Typolice checks each `//` comment with an
+ASCII space after the slashes, including comments after code.
+
+```console
+$ printf '    "ExampleConfiguration", // Edit: Typescript\n' | typolice --prose --format line-comments --stdin
+Typo: Typescript, Preferred: TypeScript
+Total typos found:  1
+```
+
+Typolice skips strings, block comments, and Go directives. Markdown
+protections apply within each comment, including URLs, inline code, and
+indented code. A code fence cannot span separate comments.
+
+This mode uses Go lexical rules. It does not validate syntax or recognize
+other languages' constructs such as JavaScript regular expressions.
+For complete Go files, use [Go comments](#check-go-comments) to skip cgo
+preambles. Tokenization errors stop the check with status 1 and no
+findings for that input. Automatic fixes are disabled.
 
 ## Check Go string literals
 

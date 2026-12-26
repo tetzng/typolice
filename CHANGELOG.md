@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Check line comments in code fragments with `--prose --format line-comments`.
 - Stream standard input results with `--stream --jsonl`.
 - Receive completed Markdown blocks incrementally with `Checker.ScanStream`.
 - Select Markdown for named standard input with `--prose=auto`.

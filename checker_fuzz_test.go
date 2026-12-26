@@ -37,6 +37,10 @@ func FuzzProseDocument(f *testing.F) {
 	if err != nil {
 		f.Fatal(err)
 	}
+	lineComments, err := normalized.WithFormat("line-comments")
+	if err != nil {
+		f.Fatal(err)
+	}
 	translations, err := normalized.WithFormat("json")
 	if err != nil {
 		f.Fatal(err)
@@ -53,7 +57,7 @@ func FuzzProseDocument(f *testing.F) {
 		if len(text) > 4096 {
 			t.Skip()
 		}
-		for _, checker := range []*typolice.Checker{ordinary, normalized, html, goSource, goStrings, translations} {
+		for _, checker := range []*typolice.Checker{ordinary, normalized, html, goSource, goStrings, lineComments, translations} {
 			doc, _ := checker.CheckDocument(text)
 			findings, results := checker.Findings(text), checker.Check(text)
 			if len(doc) != len(findings) || len(doc) != len(results) || !slices.Equal(doc, checker.Diagnostics(text)) {

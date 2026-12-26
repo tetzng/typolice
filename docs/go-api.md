@@ -69,7 +69,8 @@ Literal and structured checkers return `nil`. Inspection skips optional document
 Use `WithFormat` on a prose checker for HTML text and alternative labels
 (`"html"`), Go comments (`"go"`), or JSON translation values (`"json"`).
 Development builds also accept [Go string literals](cli.md#check-go-string-literals)
-with `WithFormat("go-strings")`. This option is unavailable in v0.1.0.
+with `WithFormat("go-strings")` and [line comments in fragments](cli.md#check-line-comments-in-fragments)
+with `WithFormat("line-comments")`. Both options are unavailable in v0.1.0.
 Call `CheckSource` so a parse failure cannot look like a clean check.
 
 ```go
@@ -105,7 +106,7 @@ are zero-based byte offsets in the original source. The end is exclusive.
 Use `RuleID` for program logic. A review can have an empty `Preferred`
 and a human-readable `Reason`.
 
-`CheckSource` returns no partial findings for malformed Go or JSON.
+`CheckSource` returns no partial findings on parse or tokenization errors.
 `Check`, `Findings`, `Diagnostics`, and `CheckDocument` omit parse errors.
 `CheckDocument` still reports unused or invalid suppression directives.
 

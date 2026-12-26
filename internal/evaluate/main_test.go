@@ -111,3 +111,14 @@ func TestRejectsInvalidInputWithoutEchoingData(t *testing.T) {
 		})
 	}
 }
+
+func TestLineComments(t *testing.T) {
+	const input = `{"id":"1","category":"fragment","format":"line-comments","text":"    x, // Typescript","expected":[{"start":10,"end":20,"typo":"Typescript","preferred":"TypeScript"}]}`
+	var out strings.Builder
+	if err := run(strings.NewReader(input), &out, options{}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), `"tp":1,"fp":0,"fn":0`) {
+		t.Fatalf("unexpected scores: %s", out.String())
+	}
+}

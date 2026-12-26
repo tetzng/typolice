@@ -131,10 +131,11 @@ func NewProseChecker(overlays ...map[string][]string) *Checker {
 // WithFormat returns a prose checker for the specified input format.
 // HTML ("html") checks text and alternative labels at their source offsets.
 // Go checks comments ("go") or string literals ("go-strings") separately.
+// "line-comments" checks comments starting with "// " in Go-tokenized fragments.
 // JSON ("json") checks translation string values.
 // [Checker.CheckSource], [Checker.Scan] and [Checker.ScanLocated] return
 // parse errors. The convenience methods that omit errors return no findings
-// for malformed Go or JSON input.
+// on parse or tokenization errors.
 // Structured inputs never qualify for automatic fixes.
 func (c *Checker) WithFormat(format string) (*Checker, error) {
 	if c.prose == nil {
@@ -144,6 +145,8 @@ func (c *Checker) WithFormat(format string) (*Checker, error) {
 	switch format {
 	case "go":
 		out.scanSource = (*prose.Matcher).ScanGo
+	case "line-comments":
+		out.scanSource = (*prose.Matcher).ScanLineComments
 	case "go-strings":
 		out.scanSource = (*prose.Matcher).ScanGoStrings
 	case "json":

@@ -45,3 +45,20 @@ func TestGoStringsCLI(t *testing.T) {
 		}
 	}
 }
+
+func TestLineCommentsCLI(t *testing.T) {
+	const source = "    \"ExampleConfiguration\", // Edit: Typescript\r\n"
+	args := []string{"--prose", "--stdin", "--jsonl", "--fail-on=high"}
+	if out, code := executeCLI(t, args, source); code != 0 || out != "" {
+		t.Fatalf("Markdown: exit %d, got %q", code, out)
+	}
+	args = append(args, "--format", "line-comments")
+	const want = `{"source":"stdin","start_byte":37,"end_byte":47,"line":1,"column":38,"typo":"Typescript","preferred":"TypeScript","rule":"spelling","severity":"high"}` + "\n"
+	if out, code := executeCLI(t, args, source); code != 2 || out != want {
+		t.Fatalf("line comments: exit %d, got %q", code, out)
+	}
+	got := captureCLI(args, source+"\"private")
+	if got.status != 1 || got.stdout != "" || got.stderr == "" || strings.Contains(got.stderr, "private") {
+		t.Fatalf("invalid fragment: %+v", got)
+	}
+}
