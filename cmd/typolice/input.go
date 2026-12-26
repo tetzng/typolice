@@ -44,10 +44,7 @@ func (in inputs) check(checker *typolice.Checker, mode outputMode) ([]report, er
 		}
 	}
 	for i, path := range in.files {
-		label := fmt.Sprintf("file[%d]", i+1)
-		if mode != redacted {
-			label += ": " + path
-		}
+		label := mode.pathLabel(fmt.Sprintf("file[%d]", i+1), path)
 		file, err := os.Open(path) // #nosec G304 -- The caller selects the input file with --file.
 		if err == nil {
 			err = errors.Join(check(label, file, false), file.Close())
@@ -64,8 +61,8 @@ func (in inputs) check(checker *typolice.Checker, mode outputMode) ([]report, er
 	}
 	if in.stdin != nil {
 		label := "stdin"
-		if mode != redacted && in.stdinFilename != "" {
-			label += ": " + in.stdinFilename
+		if in.stdinFilename != "" {
+			label = mode.pathLabel(label, in.stdinFilename)
 		}
 		if err := check(label, in.stdin, len(reports) != 0); err != nil {
 			if mode == redacted {
@@ -75,4 +72,15 @@ func (in inputs) check(checker *typolice.Checker, mode outputMode) ([]report, er
 		}
 	}
 	return reports, nil
+}
+
+func (mode outputMode) pathLabel(label, path string) string {
+	switch mode {
+	case redacted:
+		return label
+	case located:
+		return displayPath(path)
+	default:
+		return label + ": " + path
+	}
 }

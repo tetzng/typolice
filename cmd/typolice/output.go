@@ -14,6 +14,7 @@ type outputMode int
 const (
 	plain outputMode = iota
 	explained
+	located
 	redacted
 )
 
@@ -59,18 +60,30 @@ func (mode outputMode) makeReport(checker *typolice.Checker, label string, r io.
 		}
 	}
 	stop := errors.New("reached suggestion limit")
-	nonBlank, issues, err := checker.Scan(r, func(d typolice.Diagnostic) error {
+	visit := func(d typolice.Diagnostic, pos typolice.Position) error {
 		limits.seen++
 		out.total++
 		if limits.show() {
 			store(d)
+			if mode == located {
+				out.order = binary.AppendVarint(out.order, int64(pos.Line))
+				out.order = binary.AppendVarint(out.order, int64(pos.Column))
+			}
 		}
 		if limits.stopped() {
 			return stop
 		}
 		return nil
-	})
-	out.issues = issues
+	}
+	var nonBlank bool
+	var err error
+	if mode == located {
+		nonBlank, out.issues, err = checker.ScanLocated(r, visit)
+	} else {
+		nonBlank, out.issues, err = checker.Scan(r, func(d typolice.Diagnostic) error {
+			return visit(d, typolice.Position{})
+		})
+	}
 	if errors.Is(err, stop) {
 		out.incomplete = true
 		return out, true, nil
@@ -97,6 +110,12 @@ func (r report) write(w io.Writer) error {
 			remaining = remaining[size:]
 			position += delta
 			err = printRedacted(w, d, position)
+		case located:
+			line, size := binary.Varint(remaining)
+			remaining = remaining[size:]
+			column, size := binary.Varint(remaining)
+			remaining = remaining[size:]
+			err = printLocation(w, r.label, typolice.Position{Line: int(line), Column: int(column)}, *d)
 		case explained:
 			err = printDiagnostic(w, d)
 		default:
