@@ -28,9 +28,7 @@ type projectRules struct {
 // override project dictionaries and exemptions for their exact aliases.
 func (p Project) NewChecker(proseMode bool, explicit ...map[string][]string) (*Checker, error) {
 	for id, level := range p.Rules {
-		switch id {
-		case RuleSpelling, RuleAWSPrefix, RuleAbbreviation, RuleRename, RuleAmbiguous, RuleCustom:
-		default:
+		if !id.valid() {
 			return nil, errors.New("unknown rule ID")
 		}
 		if level != "off" && level != string(HighConfidence) && level != string(NeedsReview) {

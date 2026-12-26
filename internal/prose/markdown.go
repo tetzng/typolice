@@ -6,7 +6,9 @@ import (
 	"unicode"
 )
 
-func (m *Matcher) scanMarkdown(text string) []Match {
+// ScanDocument returns matches and standalone directives in reading order.
+func (m *Matcher) ScanDocument(text string) ([]Match, []Directive) {
+	var directives []Directive
 	var hits []Match
 	var fence string
 	start, offset := 0, 0
@@ -22,22 +24,23 @@ func (m *Matcher) scanMarkdown(text string) []Match {
 			}
 			start = end
 		case indented:
-			hits = m.scanInline(text[:offset], start, hits)
+			hits = m.scanInline(text[:offset], start, hits, &directives)
 			start = end
 		case body == "":
-			hits = m.scanInline(text[:end], start, hits)
+			hits = m.scanInline(text[:end], start, hits, &directives)
 			start = end
 		case strings.HasPrefix(body, "```") || strings.HasPrefix(body, "~~~"):
 			n := runLength(body)
 			if body[0] == '~' || !strings.Contains(body[n:], "`") {
 				fence = body[:n]
-				hits = m.scanInline(text[:offset], start, hits)
+				hits = m.scanInline(text[:offset], start, hits, &directives)
 				start = end
 			}
 		}
 		offset = end
 	}
-	return m.scanInline(text, start, hits)
+	hits = m.scanInline(text, start, hits, &directives)
+	return hits, directives
 }
 
 func runLength(s string) int {
@@ -76,11 +79,11 @@ func escaped(text string, i int) bool {
 const markup = 1
 
 var commandSecondByteOrMarkup = [256]byte{
-	'/': markup, '\\': markup, '@': markup, '.': markup, '[': markup, ']': markup, '\r': markup, '\n': markup, '`': markup,
+	'<': markup, '/': markup, '\\': markup, '@': markup, '.': markup, '[': markup, ']': markup, '\r': markup, '\n': markup, '`': markup,
 	'$': ' ', '%': ' ', 'a': 'w', 'n': 'p', 'i': 'm', 'f': 'r', 'r': 'e', 'c': 'a', 'e': 'c', 'p': 'r',
 }
 
-func (m *Matcher) scanInline(text string, start int, hits []Match) []Match {
+func (m *Matcher) scanInline(text string, start int, hits []Match, directives *[]Directive) []Match {
 	last := make(map[int]int)
 	var labels int
 	for i := start; i < len(text); {
@@ -118,9 +121,16 @@ func (m *Matcher) scanInline(text string, start int, hits []Match) []Match {
 			continue
 		}
 		left, right := i, i
-		if next != markup {
+		switch {
+		case text[i] == '<':
+			if d, ok := directive(text, i); ok {
+				*directives = append(*directives, d)
+				right = d.End
+				labels = 0
+			}
+		case next != markup:
 			right += commandLength(text, i)
-		} else {
+		default:
 			left, right = address(text, start, i, &labels)
 		}
 		if left == right {

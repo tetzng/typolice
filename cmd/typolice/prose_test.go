@@ -71,3 +71,19 @@ func TestRunProseOverlayValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestProseSuppressionOutput(t *testing.T) {
+	const note = "<!-- typolice:ignore-next-line spelling -- private Github -->\n"
+	for _, tc := range []struct{ input, want string }{
+		{"Chat GPT\n\nChat GPT", "Typo: Chat GPT, Preferred: ChatGPT\nTotal typos found:  1\n"},
+		{"ChatGPT", "Line 1: unused suppression\nNo typos found.\n"},
+	} {
+		if got, code := executeCLI(t, []string{"--prose", "--stdin"}, note+tc.input); code != 0 || got != tc.want {
+			t.Errorf("exit %d, output %q", code, got)
+		}
+	}
+	got, code := executeCLI(t, []string{"--prose", "--explain", "--stdin"}, note+"ChatGPT")
+	if code != 0 || got != "Line 1: unused suppression\nTotal suggestions: 0\n" {
+		t.Errorf("exit %d, output %q", code, got)
+	}
+}
