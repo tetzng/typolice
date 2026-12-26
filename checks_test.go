@@ -54,3 +54,32 @@ func TestSuggestionRespectsNormalizedDictionaryTarget(t *testing.T) {
 		t.Errorf("suggestion conflicts with a dictionary: %+v", got)
 	}
 }
+
+func TestOptionalChecksRespectPreferredNames(t *testing.T) {
+	p := typolice.Project{Dictionaries: []map[string][]string{{
+		"サーバ": {"svr"}, "設定を": {"setting-id"}, "申込み": {"apply"},
+		"TypeSript": {"tsr"}, "GtiHub": {"gth"},
+	}}}
+	const text = "サーバとサーバー。設定をを変更する。申込みの手続きと申し込みの手続き。TypeSript GtiHub"
+	for _, normalized := range []bool{false, true} {
+		if normalized {
+			p.Normalize = map[string][]string{
+				"サーバ": {"nfc"}, "設定を": {"fold-width"}, "申込み": {"nfc", "fold-width"}, "TypeSript": {"nfc"},
+			}
+		}
+		base, err := p.NewChecker(true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := base.WithChecks(typolice.RuleKatakana, typolice.RuleJAParticle, typolice.RuleJAUsage, typolice.RuleNearSpelling)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := c.Diagnostics(text); len(got) != 0 {
+			t.Errorf("normalized %t: unexpected suggestions: %+v", normalized, got)
+		}
+		checkFindings(t, c, "TypeScipt。項目をを変更する。", []typolice.CheckResult{
+			{Typo: "TypeScipt", Preferred: "TypeScript"}, {Typo: "をを"},
+		})
+	}
+}

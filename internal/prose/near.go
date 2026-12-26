@@ -42,7 +42,7 @@ func (m *Matcher) NearSpellings() map[string]string {
 	for name := range m.root.names() {
 		delete(index, name)
 	}
-	for name := range m.literal.names() {
+	for name := range m.CustomNames() {
 		delete(index, name)
 	}
 	return index
@@ -58,7 +58,22 @@ func lettersOnly(name string) bool {
 }
 
 // CustomNames returns the preferred names of active overlay aliases.
-func (m *Matcher) CustomNames() iter.Seq[string] { return m.literal.names() }
+func (m *Matcher) CustomNames() iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for name := range m.literal.names() {
+			if !yield(name) {
+				return
+			}
+		}
+		for _, group := range m.normalized {
+			for name := range group.literal.names() {
+				if !yield(name) {
+					return
+				}
+			}
+		}
+	}
+}
 
 func (n *node) names() iter.Seq[string] {
 	return func(yield func(string) bool) {
