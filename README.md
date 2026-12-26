@@ -36,6 +36,34 @@ The virtual path labels standard input when you check multiple inputs.
 Typolice never opens that path. You can omit `--stdin`.
 Use `--prose` for Markdown even when the name ends in `.md`.
 
+### Check files in a repository
+
+Run typolice in the repository root. Quote each pattern so the shell leaves it intact.
+
+```bash
+typolice --prose --glob 'docs/**/*.md' --exclude 'docs/drafts'
+```
+
+Use `docs/*.md` for direct children only. A `**` component matches zero or
+more levels. Within each component, use `*`, `?`, and character classes such
+as `[a-z]`. Patterns are case-sensitive. Use forward slashes and omit
+absolute paths, drive letters, `.`, and `..`.
+
+Repeat `--glob` to combine patterns. Typolice checks each path once in
+lexical order. Repeat `--exclude` to skip matching files or directories.
+Project `exclude` entries still match exact paths. Typolice does not read `.gitignore`.
+
+Typolice skips symbolic links, special files, `.git`, and directories named
+`vendor`, `node_modules`, or `generated`. It skips names containing `.gen.`
+or `.generated.`. A NUL byte or a `// Code generated ... DO NOT EDIT.` line
+in the first 8 KiB also excludes a file. Use `--file` separately to check a
+literal path without these filters. Omit text, stdin, and `--inspect` with
+`--glob`.
+
+If no text files match, typolice exits with status 1 and writes a message
+to standard error. With `--summary`, it reports zero checked files and
+exits with status 0. Exclusion counts omit the contents of skipped directories.
+
 ### Check large inputs
 
 The default mode reads files and standard input in chunks. Matches can
@@ -339,8 +367,8 @@ Typolice rejects unknown and duplicate keys.
 Use slash-separated paths relative to the config directory for `dictionaries` and `exclude`.
 Omit `.` and `..` path segments. Project dictionaries must be regular files inside that directory.
 Command-line paths are relative to the working directory.
-Typolice compares cleaned absolute paths for `--file` and `--stdin-filename` before it reads either input.
-If all inputs are excluded, it exits with status 0 and prints nothing.
+Typolice compares cleaned absolute paths for `--file`, `--glob` candidates, and `--stdin-filename` before reading them.
+If all explicit inputs are excluded, it exits with status 0 and prints nothing unless you request `--summary`.
 
 For each alias, the last dictionary wins. Typolice loads built-ins first, then project dictionaries,
 then `--dictionary` and `--dict` in command-line order. Project and command-line dictionaries share
