@@ -222,6 +222,11 @@ func (r *projectRules) ruleID(alias, preferred string, custom bool) RuleID {
 
 func explain(id RuleID, alias, preferred string) (Confidence, string) {
 	switch id {
+	case RuleSpelling:
+		if preferred == "MySQL" && alias == "mysql" ||
+			preferred == "Docker Compose" && strings.Join(strings.Fields(alias), " ") == "docker compose" {
+			return NeedsReview, "keep lowercase in commands"
+		}
 	case RuleCustom:
 		return NeedsReview, "custom dictionary entry"
 	case RuleAbbreviation:

@@ -79,24 +79,33 @@ func NewChecker(overlays ...map[string][]string) *Checker {
 //go:embed data/preferred.json
 var preferredJSON []byte
 
-var builtInProse = sync.OnceValue(func() *prose.Matcher { return compileProse(false, false) })
-
-func compileProse(skipAWS, skipGeneral bool) *prose.Matcher {
-	names, err := prose.DecodeNames(preferredJSON)
-	if err != nil {
-		panic(err)
-	}
-	if skipAWS {
-		names.Services = nil
-	}
-	if skipGeneral {
-		names.General = nil
-	}
-	m, err := prose.New(names)
+var builtInProse = sync.OnceValue(func() *prose.Matcher {
+	m, err := (Project{}).compileProse()
 	if err != nil {
 		panic(err)
 	}
 	return m
+})
+
+func (p Project) compileProse() (*prose.Matcher, error) {
+	names, err := prose.DecodeNames(preferredJSON)
+	if err != nil {
+		return nil, err
+	}
+	if p.SkipAWS {
+		names.Services = nil
+	}
+	if p.SkipGeneral {
+		names.General = nil
+	}
+	if p.Glossary != "" {
+		extra, err := prose.DeveloperNames(p.AsOf)
+		if err != nil {
+			return nil, err
+		}
+		names.General = append(names.General, extra...)
+	}
+	return prose.New(names)
 }
 
 // NewProseChecker matches built-in names at word boundaries with flexible ASCII

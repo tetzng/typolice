@@ -32,7 +32,7 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-const usage = "Usage: typolice [--config PATH] [--prose [--format html|go|json] [--fold-width] [--nfc] [--check-glyphs]] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--emit-baseline | --baseline PATH] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
+const usage = "Usage: typolice [--config PATH] [--prose [--glossary developer [--as-of YYYY-MM-DD]] [--format html|go|json] [--fold-width] [--nfc] [--check-glyphs]] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--emit-baseline | --baseline PATH] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
 
 func positiveLimit(dst *int) func(string) error {
 	return func(value string) error {
@@ -83,6 +83,21 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return nil
 	})
 	prose := flagSet.Bool("prose", false, "Match built-in names at word boundaries with flexible case and spacing")
+	var glossary, asOf string
+	flagSet.Func("glossary", "Add the developer glossary in --prose", func(value string) error {
+		if glossary != "" || value == "" {
+			return errors.New("expected one glossary")
+		}
+		glossary = value
+		return nil
+	})
+	flagSet.Func("as-of", "Select glossary names for a document date (YYYY-MM-DD)", func(value string) error {
+		if asOf != "" || value == "" {
+			return errors.New("expected one date")
+		}
+		asOf = value
+		return nil
+	})
 	var format string
 	flagSet.Func("format", "Check structured input in --prose (html, go, or json)", func(value string) error {
 		if format != "" || value == "" {
@@ -228,7 +243,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var checker *typolice.Checker
 	cfg.project.FoldWidth, cfg.project.NFC = *foldWidth, *nfc
 	cfg.project.CheckGlyphs = *checkGlyphs
-	if configPath != "" || *foldWidth || *nfc || *checkGlyphs {
+	cfg.project.Glossary, cfg.project.AsOf = glossary, asOf
+	if configPath != "" || *foldWidth || *nfc || *checkGlyphs || glossary != "" || asOf != "" {
 		checker, err = cfg.project.NewChecker(*prose, overlays...)
 		if err != nil && configPath == "" {
 			return fail("%v\n", err)

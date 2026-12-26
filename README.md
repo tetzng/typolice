@@ -359,6 +359,38 @@ Use inline code for complex shell syntax or ambiguous arguments.
 It also skips package references such as `@scope/typescript`, `typescript@5`,
 `import ts from "typescript"`, `require("typescript")`, and `from openai import Client`.
 
+### Check developer names for a document date
+
+Use `--prose --glossary developer` to check product names. Add `--as-of YYYY-MM-DD`
+for older documents. The default date is the bundled snapshot, 2026-12-26.
+
+```bash
+$ typolice --prose --glossary developer "Postgre SQL and dockercompose"
+Typo: Postgre SQL, Preferred: PostgreSQL
+Typo: dockercompose, Preferred: Docker Compose
+Total typos found:  2
+
+$ typolice --prose --glossary developer --as-of 1995-12-31 "postgres95 and postgresql"
+Typo: postgres95, Preferred: Postgres95
+Total typos found:  1
+```
+
+The [glossary](internal/prose/glossary.go) records each source, check date, and coverage period.
+These dates define when typolice checks a spelling. They do not specify product launch dates.
+
+- In 1995, check `Postgres95`. Skip the 1996 transition year.
+- From 1997, check `PostgreSQL`. Typolice never suggests replacing `Postgres95` with `PostgreSQL`.
+- From 2020, also check `MySQL`, `SQLite`, and `Docker Compose`.
+
+The date affects only the glossary. Lowercase `mysql` and `docker compose` can be commands.
+Their suggestions require review and never qualify for automatic fixes.
+Use Markdown code spans to skip commands such as `docker compose up`.
+The glossary uses the prose spelling rules even when the project disables the general dictionary.
+Project exemptions and dictionaries still apply. Use `--inspect` to see which dictionary wins.
+
+In Go, call `(typolice.Project{Glossary: "developer", AsOf: "1995-12-31"}).NewChecker(true)`.
+Omit `AsOf` to use the snapshot date.
+
 ### Check HTML
 
 Use `--prose --format html` to check body text and the first `alt` label on each

@@ -9,12 +9,14 @@ import (
 )
 
 // Project selects built-ins and project-specific rules. The zero value
-// keeps all built-ins. Allow maps each exact alias to its preferred form.
+// keeps the default built-ins. Allow maps each exact alias to its preferred form.
 // Rules assigns "off", "review", or "high" to individual rule IDs.
 type Project struct {
 	SkipGeneral, SkipAWS bool
-	FoldWidth, NFC       bool // Compare fullwidth ASCII letters and digits or canonical equivalents in prose.
-	CheckGlyphs          bool // Review invisible and lookalike characters in built-in prose names.
+	FoldWidth, NFC       bool   // Compare fullwidth ASCII letters and digits or canonical equivalents in prose.
+	CheckGlyphs          bool   // Review invisible and lookalike characters in built-in prose names.
+	Glossary             string // Optional "developer" glossary in prose mode.
+	AsOf                 string // Document date (YYYY-MM-DD) for Glossary. Defaults to the bundled snapshot.
 	Dictionaries         []map[string][]string
 	Allow                map[string]string
 	Rules                map[RuleID]string
@@ -37,6 +39,9 @@ func (p Project) NewChecker(proseMode bool, explicit ...map[string][]string) (*C
 		if level != "off" && level != string(HighConfidence) && level != string(NeedsReview) {
 			return nil, errors.New("expected rule level off, review, or high")
 		}
+	}
+	if (p.Glossary != "" || p.AsOf != "") && (!proseMode || p.Glossary != "developer") {
+		return nil, errors.New("use --glossary developer and optional --as-of with --prose")
 	}
 	if p.CheckGlyphs && !proseMode {
 		return nil, errors.New("glyph checks require prose mode")
@@ -74,8 +79,12 @@ func (p Project) NewChecker(proseMode bool, explicit ...map[string][]string) (*C
 	dicts := append([]map[string][]string{aws, general}, overlays...)
 	var m *prose.Matcher
 	if proseMode {
-		if p.SkipAWS || p.SkipGeneral {
-			m = compileProse(p.SkipAWS, p.SkipGeneral)
+		if p.SkipAWS || p.SkipGeneral || p.Glossary != "" {
+			var err error
+			m, err = p.compileProse()
+			if err != nil {
+				return nil, err
+			}
 		} else {
 			m = builtInProse()
 		}

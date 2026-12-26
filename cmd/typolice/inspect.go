@@ -32,7 +32,11 @@ func (output outputMode) inspectAlias(out io.Writer, alias string, checker *typo
 	}{
 		{"aws", typolice.Project{SkipGeneral: true}, project.SkipAWS},
 		{"general", typolice.Project{SkipAWS: true}, project.SkipGeneral},
+		{project.Glossary, typolice.Project{SkipAWS: true, SkipGeneral: true, Glossary: project.Glossary, AsOf: project.AsOf}, false},
 	} {
+		if group.name == "" {
+			continue
+		}
 		group.only.FoldWidth, group.only.NFC = project.FoldWidth, project.NFC
 		group.only.CheckGlyphs = project.CheckGlyphs
 		builtin, err := group.only.NewChecker(prose)
