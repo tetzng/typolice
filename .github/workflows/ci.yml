@@ -43,5 +43,6 @@ jobs:
           echo "$bin" >> "$GITHUB_PATH"
       - run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
         shell: bash
-      - run: make check
+      - name: Run code and documentation checks
+        run: make check
         shell: bash

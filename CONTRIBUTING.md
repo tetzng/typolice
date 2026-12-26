@@ -31,7 +31,13 @@ for the boundary between the CLI and the Go package.
 
 Run `make fmt` to format Go code. Run `make check` before opening a pull
 request. It checks formatting, modules, vet, lint, and the build. It also
-runs the tests below, a CLI smoke test, and the license notice comparison.
+runs the tests below, a CLI smoke test, the license notice comparison, and the documentation checks.
+
+Run `make docs` with Python 3.9 or newer to test the local installation
+and the console examples in the README and quickstart. Use one-line
+`$ typolice` commands in those console blocks. The checker also runs
+typolice on the root and guide Markdown files and checks local inline
+links and heading fragments. Review external HTTPS links separately.
 The vulnerability check needs access to the
 [Go vulnerability database](https://go.dev/doc/security/vuln/).
 

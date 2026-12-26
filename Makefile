@@ -1,6 +1,6 @@
-.PHONY: check fmt check-fmt lint lint-actions verify vet build test test-race smoke security licenses fuzz bench bench-smoke
+.PHONY: docs check fmt check-fmt lint lint-actions verify vet build test test-race smoke security licenses fuzz bench bench-smoke
 
-check: check-fmt verify vet lint build test test-race smoke security licenses fuzz bench-smoke
+check: check-fmt verify vet lint build test test-race smoke docs security licenses fuzz bench-smoke
 
 fmt:
 	gofmt -w .
@@ -38,6 +38,9 @@ test-race:
 smoke:
 	@output=$$(go run ./cmd/typolice --text 'AWS S3') && \
 	printf '%s\n' "$$output" | grep -Fx 'Typo: AWS S3, Preferred: Amazon S3'
+
+docs:
+	python3 scripts/check-docs.py
 
 security:
 	govulncheck ./...
