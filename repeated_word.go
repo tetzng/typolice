@@ -105,11 +105,12 @@ type quoteStart struct {
 }
 
 func (d *documentChecks) enterField(start int) func() {
-	outer := d.repeatQuote
+	outer, usage := d.repeatQuote, d.usageQuote
 	d.repeatQuote = lineQuote{start: start}
+	d.usageQuote = usageSpan{}
 	return func() {
 		d.flushRepeats()
-		d.repeatQuote = outer
+		d.repeatQuote, d.usageQuote = outer, usage
 	}
 }
 

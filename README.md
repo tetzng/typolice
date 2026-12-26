@@ -636,6 +636,7 @@ Typolice rejects unknown and duplicate keys.
 | --- | --- |
 | `builtins` | List `"general"`, `"aws"`, both, or `[]` for custom dictionaries only. |
 | `dictionaries` | List project dictionaries in order, e.g. `["team.json", "docs/style.json"]`. |
+| `jaUsage` | Map preferred forms to exact Japanese examples for [`--check ja-usage`](#review-japanese-usage). |
 | `allow` | Map each preferred form to accepted aliases. Both sides must match exactly, even with `--prose`. |
 | `rules` | Set a rule to `"off"` to suppress it or to `"review"` or `"high"` to change its confidence in `--explain`. |
 | `exclude` | List exact paths such as `["docs/generated.md"]`. Glob patterns and directory prefixes have no special meaning. |
@@ -658,7 +659,7 @@ Allowing an override of `Github` itself keeps the built-in suggestion disabled.
 Setting `"abbreviation": "off"` lets a custom `GC` alias match inside `GCP`.
 Using `--abbreviations=false` or `checker.WithoutAbbreviations()` keeps `GCP` intact unless a custom alias matches it exactly.
 
-Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, `acronym-redundancy`, `near-spelling`, `consistency`, `katakana`, `repeated-word`, `protocol`, `release-version`, `unit-case`, `unit-space`, `unit-compact`, `ja-space`, `ja-compact`, `ja-punctuation`, `counter-space`, and `counter-compact`.
+Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, `acronym-redundancy`, `near-spelling`, `consistency`, `katakana`, `repeated-word`, `protocol`, `release-version`, `unit-case`, `unit-space`, `unit-compact`, `ja-space`, `ja-compact`, `ja-punctuation`, `ja-usage`, `counter-space`, and `counter-compact`.
 Lowering confidence prevents a fix. Raising confidence never makes a suggestion eligible for a fix.
 
 In Go, use `typolice.Project` with decoded dictionaries. Its `Allow` map takes an alias as the key
@@ -968,6 +969,41 @@ With three or more spellings, each review shows that spelling's count and the nu
 The check skips custom aliases and katakana runs in your dictionary's preferred names.
 A single spelling produces no review. Typolice never chooses a preferred form or applies a fix.
 In Go, call `checker.WithChecks(typolice.RuleKatakana)`.
+
+## Review Japanese usage
+
+Use `--prose --check ja-usage` to find mixed spellings of `申し込み` and `申込み`.
+Both forms must appear in the same input or JSON string value.
+The check reports both forms without picking a winner.
+It skips quoted labels such as `「申込み」` and names immediately followed by `ボタン`.
+
+To check your team's wording, save examples in `team.json`.
+
+```json
+{
+  "jaUsage": {
+    "確認してください": ["確認して下さい"],
+    "GitHub": ["ギットハブ"]
+  }
+}
+```
+
+```bash
+$ typolice --config team.json --prose --check ja-usage --locations "ギットハブで確認して下さい。"
+arg[1]:1:1: [review ja-usage] "ギットハブ" -> "GitHub" (project usage example)
+arg[1]:1:7: [review ja-usage] "確認して下さい" -> "確認してください" (project usage example)
+Total suggestions: 2
+```
+
+Register a phrase for each use. Typolice matches exact examples and leaves `水を下さい` alone.
+An example must contain Japanese text. Bare `下さい` and `ください` are invalid because their role depends on context.
+The check skips quoted and parenthesized text on the same line.
+It also skips adjacent readings such as `ギットハブ（GitHub）` and explanations such as `ギットハブと読む`.
+These checks use nearby words and punctuation. They cannot infer grammar or verify the labels in your UI.
+
+The examples share the [custom dictionary limits](#custom-dictionary-limits).
+Ordinary dictionaries take priority. All `ja-usage` suggestions require review.
+In Go, set `Project.JAUsage`, call `project.NewChecker(true)`, then call `checker.WithChecks(typolice.RuleJAUsage)`.
 
 ## License
 

@@ -68,7 +68,9 @@ func loadProject(path string, budget *dictionary.Budget) (projectConfig, error) 
 
 	cfg.project.Rules = make(map[typolice.RuleID]string)
 	cfg.dir = dir
-	err = readObject(data, cfg.apply)
+	err = readObject(data, func(key string, value json.RawMessage) error {
+		return cfg.apply(key, value, budget)
+	})
 	if err != nil || len(cfg.paths) == 0 {
 		return cfg, err
 	}
@@ -95,7 +97,7 @@ func loadProject(path string, budget *dictionary.Budget) (projectConfig, error) 
 	return cfg, nil
 }
 
-func (cfg *projectConfig) apply(key string, value json.RawMessage) error {
+func (cfg *projectConfig) apply(key string, value json.RawMessage, budget *dictionary.Budget) error {
 	switch key {
 	case "builtins":
 		names, err := configList(value)
@@ -133,6 +135,12 @@ func (cfg *projectConfig) apply(key string, value json.RawMessage) error {
 				cfg.exclude[filepath.Join(cfg.dir, file)] = true
 			}
 		}
+	case "jaUsage":
+		dict, err := budget.Read(bytes.NewReader(value))
+		if err != nil {
+			return fmt.Errorf("jaUsage: %w", err)
+		}
+		cfg.project.JAUsage = dict
 	case "allow":
 		allowed, err := dictionary.Decode(value)
 		if err != nil {

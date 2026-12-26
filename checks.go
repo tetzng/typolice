@@ -25,6 +25,9 @@ func (c *Checker) WithChecks(ids ...RuleID) (*Checker, error) {
 			if id == RuleNearSpelling {
 				out.near = c.prose.NearSpellings()
 			}
+			if id == RuleJAUsage {
+				out.usage = c.usageMatcher()
+			}
 			if id == RuleKatakana {
 				out.katakanaNames = make(map[string]bool)
 				for name := range c.prose.CustomNames() {
@@ -61,6 +64,7 @@ var spanChecks = map[RuleID]func(*documentChecks, string, int){
 	RuleJASpace:        japaneseSpacing(RuleJASpace),
 	RuleJACompact:      japaneseSpacing(RuleJACompact),
 	RuleJAPunctuation:  checkJapanesePunctuation,
+	RuleJAUsage:        checkJapaneseUsage,
 	RuleCounterSpace:   counterSpacing(RuleCounterSpace),
 	RuleCounterCompact: counterSpacing(RuleCounterCompact),
 }
@@ -94,6 +98,7 @@ type documentChecks struct {
 	message     *prose.Message
 	source      string
 	repeatQuote lineQuote
+	usageQuote  usageSpan
 	defined     []definition
 	terms       map[termKey]termUses
 	extra       []review
@@ -122,6 +127,7 @@ func (d *documentChecks) visit(span string, offset int, message *prose.Message, 
 		d.message = message
 		d.source = message.Text()
 		d.repeatQuote = lineQuote{}
+		d.usageQuote = usageSpan{}
 	}
 	for _, id := range d.checks {
 		spanChecks[id](d, span, offset)

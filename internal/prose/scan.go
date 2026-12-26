@@ -27,6 +27,12 @@ func (m *Matcher) Scan(text string) []Match {
 	return hits
 }
 
+// ScanSpan matches an unprotected span without parsing Markdown a second time.
+func (m *Matcher) ScanSpan(span string) []Match {
+	d := document{Matcher: m, source: span}
+	return d.scanText(span, 0, nil)
+}
+
 func (m *document) scanText(text string, i int, hits []Match) []Match {
 	if m.visit != nil && i < len(text) {
 		if span := m.original(i, len(text)); span != "" {
