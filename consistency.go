@@ -70,6 +70,7 @@ func (d *documentChecks) recordTerm(key termKey, raw string, at termRange) {
 }
 
 func (d *documentChecks) finishConsistency() {
+	d.flushUsage()
 	// In "Foo Bar Baz", only one pair can occupy "Bar". Wait until
 	// both joined spellings are known before choosing in reading order.
 	end := 0

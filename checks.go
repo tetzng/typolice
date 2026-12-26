@@ -108,6 +108,9 @@ func (d *documentChecks) htmlReference(text string, offset int) {
 	if slices.Contains(d.checks, RuleRepeatedWord) {
 		checkRepeatedWords(d, text, offset)
 	}
+	if slices.Contains(d.checks, RuleJAUsage) {
+		d.usageSpan(text, offset, true)
+	}
 }
 
 func (d *documentChecks) resetHead() {

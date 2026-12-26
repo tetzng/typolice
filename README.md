@@ -997,7 +997,9 @@ Total suggestions: 2
 
 Register a phrase for each use. Typolice matches exact examples and leaves `水を下さい` alone.
 An example must contain Japanese text. Bare `下さい` and `ください` are invalid because their role depends on context.
-The check skips quoted and parenthesized text on the same line.
+The check skips paired quotes and parentheses on the same line, including
+HTML quotation marks written as character references. An unmatched opening
+mark leaves the rest of the line available for review.
 It also skips adjacent readings such as `ギットハブ（GitHub）` and explanations such as `ギットハブと読む`.
 These checks use nearby words and punctuation. They cannot infer grammar or verify the labels in your UI.
 

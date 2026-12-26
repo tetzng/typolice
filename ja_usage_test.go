@@ -120,3 +120,27 @@ func TestJapaneseUsageNestedLabels(t *testing.T) {
 		}
 	}
 }
+
+func TestUsageQuoteBoundaries(t *testing.T) {
+	base, err := usageProject().NewChecker(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := withUsage(t, base)
+	for _, prefix := range []string{"'90年代の", "'90s の", "未完の（", "説明「", "'90年代の「申込み」", "「別の行\n"} {
+		checkFindings(t, c, prefix+"申し込みと申込み。", []typolice.CheckResult{{Typo: "申し込み"}, {Typo: "申込み"}})
+	}
+	html, err := c.WithFormat("html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{
+		"<p>&quot;ギットハブ&quot;とギットハブで確認して下さい。</p>",
+		"<p>&#x300c;<b>ギットハブ</b>&#x300d;とギットハブで確認して下さい。</p>",
+	} {
+		got := html.Check(text)
+		if len(got) != 2 || got[0].Typo != "ギットハブ" || got[1].Typo != "確認して下さい" {
+			t.Errorf("%q: %+v", text, got)
+		}
+	}
+}
