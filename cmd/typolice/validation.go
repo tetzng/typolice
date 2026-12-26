@@ -3,6 +3,9 @@ package main
 import "errors"
 
 func (a *arguments) validate() error {
+	if a.showVersion && (a.flagCount != 1 || len(a.remainingArgs) != 0) {
+		return errors.New("use --version alone")
+	}
 	hasText := len(a.textValues)+len(a.remainingArgs) > 0
 	hasStdin := a.readStdin || a.stdinFilename != ""
 	hasLimits := a.limits.maxResults != 0 || a.limits.stopAfter != 0

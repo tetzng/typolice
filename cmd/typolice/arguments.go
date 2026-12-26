@@ -40,6 +40,7 @@ type arguments struct {
 
 	importPath, inspect string
 	flagCount           int
+	showVersion         bool
 	preview, fix        bool
 	expected            []byte
 	emitBaseline        bool
@@ -81,6 +82,7 @@ func parseArguments(args []string, stderr io.Writer) *arguments {
 }
 
 func (a *arguments) registerFlags(fs *flag.FlagSet) {
+	fs.BoolVar(&a.showVersion, "version", false, "Print the installed version and exit")
 	fs.Func("max-results", "Show the first `N` suggestions across inputs and count all matches", positiveLimit(&a.limits.maxResults))
 	fs.Func("stop-after", "Stop after `N` suggestions across inputs and mark the count incomplete", positiveLimit(&a.limits.stopAfter))
 	fs.Func("fail-on", "Exit 2 for high-confidence suggestions (high) or any suggestion (review)", func(value string) error {

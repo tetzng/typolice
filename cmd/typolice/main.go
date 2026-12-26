@@ -30,6 +30,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if err := a.validate(); err != nil {
 		return fail("%v\n", err)
 	}
+	if a.showVersion {
+		if _, err := fmt.Fprintln(stdout, "typolice", installedVersion()); err != nil {
+			return fail("error writing output\n")
+		}
+		return 0
+	}
 	if a.importPath != "" {
 		if err := importGlossary(a.importPath, stdout, stderr); err != nil {
 			return fail("glossary: %v\n", err)
