@@ -33,7 +33,7 @@ can include uncommitted changes even when the recorded Git revision matches.
 ## Inspect the Homebrew cask
 
 The [cask](https://goreleaser.com/customization/homebrew_casks/) uses a proposed
-tap name, `tetzng/homebrew-tap`. Both publishing and cask uploads are disabled.
+tap name, `tetzng/homebrew-tap`. GoReleaser publishing and automatic tap uploads are disabled.
 The check compares each macOS and Linux URL and digest with the local archive.
 If Ruby is available, run `ruby -c dist/homebrew/Casks/typolice.rb`.
 Snapshot URLs have no published assets. Do not install this preview with Homebrew.
@@ -98,19 +98,75 @@ dictionary lookup before accepting the build. Inspect the output and
 the local evidence in each clone. Use `--snapshot` only for the earlier
 packaging test. It skips release validation and changes the version.
 
-## Check an approved release
+## Publish v0.1.0 after approval
 
-1. Use a clean tagged checkout. Sign the SHA-256 manifest with the approved
-   release identity and produce [build provenance](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
-   for each archive in the release workflow.
-2. Download the published artifacts into a fresh directory. Verify the manifest
-   signature against the expected identity before checking the file digests.
-   Run `gh attestation verify "$archive" -R tetzng/typolice` for each archive.
-   Confirm the expected workflow, tag, and source commit in the verified result.
-3. Install each archive on its target OS and architecture. Run
-   `typolice --text "Chat GPT"` outside the checkout and expect `Preferred: ChatGPT`.
-4. On a clean Homebrew runner, install the published cask from the confirmed tap.
-   Repeat the CLI check and record the version, platform, and workflow run.
+The [release workflow](https://github.com/tetzng/typolice/blob/main/.github/workflows/release.yml)
+accepts only a manual dispatch on the existing `v0.1.0` tag. A merge or
+tag push alone cannot start it. It requires a matching successful push
+run of the main CI workflow, the full reviewed commit ID, and an explicit
+confirmation. These checks supplement the release owner's approval.
+Never use the workflow to rehearse a candidate.
+
+1. Complete both private rehearsals. Record the commit, checks, remaining
+   platform tests and requested publication destinations. Obtain approval
+   for the exact operations, including creation of the remote tag.
+2. Check that the approved commit still heads `main`, the tag is unused
+   and no draft or release exists. Create a signed annotated `v0.1.0` tag
+   at that commit and push just that tag to `tetzng/typolice`.
+3. Dispatch `release.yml` on the tag using `gh workflow run release.yml
+   --ref v0.1.0` with `approved_commit` set to the approved full commit
+   ID and `confirmation` set to `publish-v0.1.0`. The job
+   needs permission to write release assets, obtain an OIDC token and
+   write attestations. If access is missing, stop and request permission.
+4. Inspect both jobs. The build runs GoReleaser without publishing.
+   [GitHub attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
+   then sign build provenance covering six archives, their SPDX files,
+   the checksum manifest, build metadata and cask. This step records public
+   evidence even if release creation later fails.
+5. After signature verification, the workflow creates the release with
+   the [prepared notes](v0.1.0.md), publishes the files and attestation
+   bundle, downloads them into an empty directory and verifies them again.
+   It installs the pinned module with empty Go caches on Linux amd64.
+   If public module resolution lags, repeat the installation separately.
+   Do not rerun publication to retry a post-release check.
+
+## Verify a download
+
+Use a separate trusted checkout at the approved tag with Git history,
+Go, Bash, Python and GitHub CLI 2.108.0. Obtain the full commit ID from the
+approved release record independently of the downloaded files. From the
+checkout root, with `approved_commit` set, run
+
+```sh
+assets=$(mktemp -d)
+gh release download v0.1.0 --repo tetzng/typolice --dir "$assets"
+bash scripts/verify-download.sh "$approved_commit" "$assets"
+```
+
+The script verifies each expected file with the
+[GitHub CLI](https://cli.github.com/manual/gh_attestation_verify),
+requiring a hosted runner and the expected repository, workflow,
+tag and commit. It compares the signed manifest with each archive and
+SBOM, checks the module, documents and cask, and runs the matching host
+executable. Stop on any error. Keep the bundle and logs for investigation.
+
+Repeat on Linux, macOS and Windows for amd64 and arm64. On Windows use
+Git Bash for the verifier, then run the extracted `typolice.exe` in a
+clean directory. Check `--version`, a clean file and a known spelling
+variant. Verify both the pinned Go install and `@latest` with a fresh
+`GOBIN` and empty caches. Compare `go version -m` with the intended
+module version. Record each platform and installation path separately.
+
+## Homebrew after publication
+
+Tap publication requires separate approval. Confirm the destination and
+access first. The workflow publishes the proposed `typolice.rb` as an
+asset. It never creates or writes to a tap. After verifying the signature,
+URLs and digests, review the file as `Casks/typolice.rb` in the approved
+tap. Run `brew audit --cask tetzng/tap/typolice` in the staged tap and
+test the download before merging. For `tetzng/homebrew-tap`, test a new
+installation with `brew install --cask tetzng/tap/typolice` and confirm
+the path and output of `typolice --version` on supported hosts.
 
 ## Approve a release
 

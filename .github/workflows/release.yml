@@ -1,0 +1,153 @@
+name: Publish v0.1.0
+
+on:
+  workflow_dispatch:
+    inputs:
+      approved_commit:
+        description: Full commit ID approved for v0.1.0
+        required: true
+        type: string
+      confirmation:
+        description: Type publish-v0.1.0 after receiving approval
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: publish-typolice
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Install the pinned GitHub CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          bin=$(mktemp -d)
+          cd "$bin"
+          curl -fsSL https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_amd64.tar.gz -o gh.tar.gz
+          echo '09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e  gh.tar.gz' | sha256sum -c -
+          tar -xzf gh.tar.gz --strip-components=2 gh_2.108.0_linux_amd64/bin/gh
+          echo "$bin" >> "$GITHUB_PATH"
+      - name: Check the requested tag, commit and main CI
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_COMMIT: ${{ inputs.approved_commit }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = tetzng/typolice
+          test "$GITHUB_REF" = refs/tags/v0.1.0
+          test "$CONFIRMATION" = publish-v0.1.0
+          [[ "$APPROVED_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          test "$APPROVED_COMMIT" = "$GITHUB_SHA"
+          test "$(gh api repos/tetzng/typolice/commits/v0.1.0 --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api repos/tetzng/typolice/branches/main --jq .commit.sha)" = "$GITHUB_SHA"
+          conclusion=$(gh run list -R tetzng/typolice --workflow ci.yml --event push --branch main \
+            --commit "$GITHUB_SHA" --limit 1 --json conclusion --jq '.[0].conclusion')
+          test "$conclusion" = success
+          releases=$(gh api --paginate repos/tetzng/typolice/releases --jq '.[] | select(.tag_name=="v0.1.0") | .id')
+          test -z "$releases"
+
+  publish:
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      attestations: write
+      id-token: write
+    env:
+      GOTOOLCHAIN: local
+      SYFT_CHECK_FOR_APP_UPDATE: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Install verified build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          bin=$(mktemp -d)
+          cd "$bin"
+
+          curl -fsSL https://github.com/goreleaser/goreleaser/releases/download/v2.12.7/goreleaser_Linux_x86_64.tar.gz -o goreleaser.tar.gz
+          echo 'de95c5d1e728e18753c3ddcf02974d63d6432f0a7355a5afa6813971a95a01b8  goreleaser.tar.gz' | sha256sum -c -
+          tar -xzf goreleaser.tar.gz goreleaser
+
+          curl -fsSL https://github.com/anchore/syft/releases/download/v1.38.2/syft_1.38.2_linux_amd64.tar.gz -o syft.tar.gz
+          echo '6aa9a7b9e53c0f06e2d79fb24641cc1c856bb41702c282a577691f54bad94996  syft.tar.gz' | sha256sum -c -
+          tar -xzf syft.tar.gz syft
+
+          curl -fsSL https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_amd64.tar.gz -o gh.tar.gz
+          echo '09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e  gh.tar.gz' | sha256sum -c -
+          tar -xzf gh.tar.gz --strip-components=2 gh_2.108.0_linux_amd64/bin/gh
+          echo "$bin" >> "$GITHUB_PATH"
+      - name: Build and verify the exact tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse 'refs/tags/v0.1.0^{commit}')" = "$GITHUB_SHA"
+          go mod download
+          make verify licenses docs test
+          goreleaser check
+          goreleaser release --skip=publish,announce,sign
+          python3 scripts/check-release.py --version v0.1.0
+          python3 scripts/test-release.py
+      - name: Sign the artifacts and build provenance
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          create-storage-record: false
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.sbom.json
+            dist/checksums.txt
+            dist/metadata.json
+            dist/homebrew/Casks/typolice.rb
+      - name: Verify signatures and publish to the existing tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          assets=$(mktemp -d)
+          cp dist/*.tar.gz dist/*.zip dist/*.sbom.json dist/checksums.txt dist/metadata.json \
+            dist/homebrew/Casks/typolice.rb "$assets/"
+          cp "$BUNDLE" "$assets/attestation.json"
+          bash scripts/verify-download.sh "$GITHUB_SHA" "$assets"
+          test "$(gh api repos/tetzng/typolice/commits/v0.1.0 --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api repos/tetzng/typolice/branches/main --jq .commit.sha)" = "$GITHUB_SHA"
+          gh release create v0.1.0 --verify-tag --title 'typolice v0.1.0' \
+            --notes-file docs/v0.1.0.md "$assets"/*
+      - name: Check public downloads and module installation
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          assets=$(mktemp -d)
+          gh release download v0.1.0 --dir "$assets"
+          bash scripts/verify-download.sh "$GITHUB_SHA" "$assets"
+          unset GH_TOKEN
+          cd "$(mktemp -d)"
+          export GOWORK=off GOBIN="$PWD/bin" GOMODCACHE="$PWD/mod" GOCACHE="$PWD/cache"
+          go install github.com/tetzng/typolice/cmd/typolice@v0.1.0
+          test "$("$GOBIN/typolice" --version)" = 'typolice v0.1.0'
+          "$GOBIN/typolice" --prose github | grep -Fx 'Typo: github, Preferred: GitHub'
