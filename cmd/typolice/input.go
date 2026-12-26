@@ -8,12 +8,14 @@ import (
 	"strings"
 
 	"github.com/tetzng/typolice"
+	"github.com/tetzng/typolice/internal/diff"
 	"github.com/tetzng/typolice/internal/files"
 )
 
 type inputs struct {
 	texts, args, files []string
 	selection          *files.Selection
+	changes            map[string]diff.Lines
 	stdin              io.Reader
 	stdinFilename      string
 	limits             resultLimits
@@ -28,8 +30,8 @@ func (in inputs) check(checker *typolice.Checker, mode outputMode) ([]report, er
 			in.summary.selected++
 		}
 	}
-	check := func(label string, r io.Reader, skipBlank bool) error {
-		report, nonBlank, err := mode.makeReport(checker, label, r, &in.limits, in.summary)
+	check := func(label string, r io.Reader, skipBlank bool, lines diff.Lines) error {
+		report, nonBlank, err := mode.makeReport(checker, label, r, &in.limits, in.summary, lines)
 		if err == nil && (!skipBlank || nonBlank) {
 			reports = append(reports, report)
 		} else if err == nil && in.summary != nil {
@@ -40,7 +42,7 @@ func (in inputs) check(checker *typolice.Checker, mode outputMode) ([]report, er
 	}
 
 	for i, text := range in.texts {
-		if err := check(fmt.Sprintf("text[%d]", i+1), strings.NewReader(text), true); err != nil {
+		if err := check(fmt.Sprintf("text[%d]", i+1), strings.NewReader(text), true, nil); err != nil {
 			return reports, err
 		}
 		if in.limits.stopped() {
@@ -48,7 +50,7 @@ func (in inputs) check(checker *typolice.Checker, mode outputMode) ([]report, er
 		}
 	}
 	for i, arg := range in.args {
-		if err := check(fmt.Sprintf("arg[%d]", i+1), strings.NewReader(arg), true); err != nil {
+		if err := check(fmt.Sprintf("arg[%d]", i+1), strings.NewReader(arg), true, nil); err != nil {
 			return reports, err
 		}
 		if in.limits.stopped() {
@@ -75,7 +77,7 @@ func (in inputs) check(checker *typolice.Checker, mode outputMode) ([]report, er
 		index++
 		if err == nil {
 			label := mode.pathLabel(fmt.Sprintf("file[%d]", index), path)
-			err = errors.Join(check(label, file, false), file.Close())
+			err = errors.Join(check(label, file, false, in.changes[path]), file.Close())
 		}
 		if err != nil {
 			if mode.redacts() {
@@ -95,7 +97,7 @@ func (in inputs) check(checker *typolice.Checker, mode outputMode) ([]report, er
 		if in.stdinFilename != "" {
 			label = mode.pathLabel(label, in.stdinFilename)
 		}
-		if err := check(label, in.stdin, len(reports) != 0); err != nil {
+		if err := check(label, in.stdin, len(reports) != 0, nil); err != nil {
 			if mode.redacts() {
 				return reports, errors.New("error reading stdin")
 			}

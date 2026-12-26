@@ -64,6 +64,34 @@ If no text files match, typolice exits with status 1 and writes a message
 to standard error. With `--summary`, it reports zero checked files and
 exits with status 0. Exclusion counts omit the contents of skipped directories.
 
+### Check changed lines
+
+Run both commands at the repository root. Pipe a Git patch for the current
+working tree to `--changed-lines`. Use `--glob` to select the files to check.
+
+```bash
+set -o pipefail
+git diff --no-ext-diff --no-textconv --no-color --find-renames HEAD -- | \
+  typolice --changed-lines --prose --locations --glob 'docs/**/*.md'
+```
+
+Git includes staged and unstaged changes to tracked files. Keep the
+standard `a/` and `b/` prefixes. Omit `--stdin` and `--stdin-filename`.
+Typolice reads each selected file with additions from disk, so unchanged
+fences and suppression directives still apply. It reports suggestions that
+touch added lines, including replacements, and warnings on added directives.
+Only these suggestions count toward limits and `--fail-on`.
+
+Typolice uses the new path after a rename. It skips deletions, unselected
+paths, and files without additions. If no files remain, it exits with status
+0 and prints nothing unless you request `--summary`. Regenerate the patch
+after edits. Typolice trusts line numbers and cannot detect stale patches.
+Invalid hunk counts, unsafe paths, and more than 1,048,576 selected ranges
+cause status 1. Patch paths never add files to the selection.
+On macOS, Git may precompose accented filenames. Typolice compares paths
+in NFC, keeps the original selected names and rejects ambiguous selections.
+On other systems, paths must match byte for byte.
+
 ### Check large inputs
 
 The default mode reads files and standard input in chunks. Matches can
