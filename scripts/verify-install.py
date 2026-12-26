@@ -15,10 +15,10 @@ import zipfile
 REPO = "tetzng/typolice"
 MODULE = f"github.com/{REPO}"
 PACKAGE = f"{MODULE}/cmd/typolice"
-TAG = "v0.1.0"
-COMMIT = "3c47cc3c8589fc8c634e6bfd7e320cfa4a426f37"
+TAG = "v0.2.0"
+COMMIT = "5ffa8a28d1485aa45607c371d85a9abace1fd2eb"
 # Update the expected @latest version once the next release is public.
-LATEST = "v0.1.0"
+LATEST = "v0.2.0"
 GH_VERSION = "2.108.0"
 GH_SHA256 = {
     "darwin/amd64": "6cbee34b495083414c5d24539741b1cd0628ac96f8ee1007ca205f1a4a3f50c4",
@@ -29,12 +29,12 @@ GH_SHA256 = {
     "windows/arm64": "b5c83ab9c836e89ebbe779902495565903b9eddf98688c7bf4af8898693c087e",
 }
 ARCHIVE_SHA256 = {
-    "darwin/amd64": "873f0917472d1e297c308e9498462fe1b3275a1cc77ee114fe8ad90bb34d140c",
-    "darwin/arm64": "987fc1467df0930915e799af3fc0fa815ecc988e4b9c16cecf9bc8834f676906",
-    "linux/amd64": "d9d3993ab5dc9ed8102f70a4d9247dee07a48ca578d02dd60ec1cd5f116ea1f7",
-    "linux/arm64": "23e590a61f4f0327edc124863fbd982a7eee7bdb3381266fa93a7706d0370659",
-    "windows/amd64": "4a66433bced0035e8ab9bbb74d102b470cb30aa2e9df464c96e3c33df55f4869",
-    "windows/arm64": "b842faddb7904d6445e00547ff8c43ebdab6860d57679c465e32cbec60e598ca",
+    "darwin/amd64": "1730427db772575c5d6182c30e4f0687d06840d80cd7cbf5ebdd0cf5fa3f1e1c",
+    "darwin/arm64": "8ed56a812dc54bce87ab52ad66f3aaf4bd12aa3080fcb78f733ac27df4dab7a8",
+    "linux/amd64": "0816760d80a2c03f9bcc58250e68990d68f71861148a334cb9ac0df6faac3be4",
+    "linux/arm64": "4712d6b41428634f33538cd56cc782d8e325c5ed99dc9c5948c152e3e5174c41",
+    "windows/amd64": "47a668029e9b423a39b52872b20a844c38634bebdf02c5f589d4094c2511c243",
+    "windows/arm64": "3ff0de36f30888d3aff8c5798e5095f16ebcbd68828f36fa1516c1a4f55415ec",
 }
 
 
