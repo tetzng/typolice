@@ -157,6 +157,7 @@ $ typolice --prose --redact --jsonl --file note.md
 - [Performance](docs/performance.md) records measurements and tradeoffs.
 - [Contributing](CONTRIBUTING.md) explains local checks and dictionary updates.
 - [Security](SECURITY.md) describes how to report a vulnerability privately.
+- [Changelog](CHANGELOG.md) and [migration guide](docs/migration.md) cover upgrades.
 - [Release guide](docs/release.md) explains how to verify packages.
 
 ## License

@@ -1,0 +1,32 @@
+# Changelog
+
+## v0.1.0 (unreleased)
+
+See the [release notes](docs/v0.1.0.md) and [migration guide](docs/migration.md).
+
+### Added
+
+- Use prose matching for case, spaces, name boundaries and Markdown protection.
+  Select HTML text, Go comments or JSON translation values explicitly.
+- Configure project dictionaries, glossary imports, exceptions, rule levels
+  and optional checks for English and Japanese writing.
+- Check files, standard input, globs and changed lines. Review new findings
+  with a baseline. Choose locations, JSON Lines, summaries or redaction.
+- Preview spelling corrections and apply a limited set to one local file.
+  Validate a selected editor correction against the original document.
+- Inspect a spelling with `--inspect` and a build with `--version`.
+  Reuse a Go checker and handle structured-input errors with `CheckSource`.
+
+### Changed
+
+- The CLI checks every text argument. Literal matching reports occurrences,
+  including repeats. Use `--` before positional text that looks like an option.
+- Use Go 1.26.0 or newer to build. The literal matcher uses a compact index
+  and reads standard input and files in chunks.
+- Errors, including output failures, return 1. Opt into status 2 for selected
+  findings with `--fail-on`. Ordinary findings still return 0.
+
+## v0.0.2 and v0.0.1
+
+Published on 2025-03-05. The original Go API provides `Run` and `CheckResult`.
+The v0.0.2 CLI reads its first argument as text.
