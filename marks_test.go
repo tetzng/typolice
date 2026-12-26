@@ -141,3 +141,53 @@ func TestMathWithBackticksAndEscapedDollars(t *testing.T) {
 		}
 	}
 }
+
+func TestMathDelimitersInCode(t *testing.T) {
+	c := markChecker(t)
+	for _, s := range []string{
+		"例、`\\(` の後．閉じ） `\\)`",
+		"例、`\\[` の後．閉じ） `\\]`",
+		"例、`$` の後．閉じ） `$`",
+	} {
+		checkFindings(t, c, s, []typolice.CheckResult{{Typo: "．"}, {Typo: "）"}})
+	}
+}
+
+func TestUnpairedMathAfterCode(t *testing.T) {
+	c := markChecker(t)
+	checkFindings(t, c, "~~~\n\\(\n~~~\n例、次．閉じ） \\)", []typolice.CheckResult{{Typo: "．"}, {Typo: "）"}, {Typo: ")"}})
+}
+
+func TestHTMLCodeDoesNotOpenMath(t *testing.T) {
+	c, err := markChecker(t).WithFormat("html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{
+		`<p>例、<code>\(</code>本文．終）<code>\)</code></p>`,
+		`<p>例、<code>$</code>本文．終）<code>$</code></p>`,
+		`<p>$例、</p><p>例、本文．終）$</p>`,
+	} {
+		checkFindings(t, c, s, []typolice.CheckResult{{Typo: "．"}, {Typo: "）"}})
+	}
+}
+
+func TestMarksInHTMLParagraphs(t *testing.T) {
+	c, err := markChecker(t).WithFormat("html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{
+		"<p>例（、次。</p><p>例，次．）</p>",
+		"<p>例（、次。<p>例，次．）",
+		"<div>例（、次。</div><div>例，次．）</div>",
+	} {
+		checkFindings(t, c, s, []typolice.CheckResult{{Typo: "（"}, {Typo: "）"}})
+	}
+	for _, s := range []string{
+		"<p>例、（<i>文</i>）次。</p>",
+		"<p>例、（<img alt='画像．'>）次。</p>",
+	} {
+		checkFindings(t, c, s, nil)
+	}
+}

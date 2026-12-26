@@ -9,12 +9,25 @@ import (
 
 var mathSpan = regexp.MustCompile(`(?s)\$\$.*?\$\$|\$[^$\n]+\$|\\\(.*?\\\)|\\\[.*?\\\]`)
 
-func mathSpans(source string) [][]int {
+// HTML labels and individual comments walk the same ranges with independent cursors.
+func (d *documentChecks) mathSpans() [][]int {
+	if d.math != nil {
+		return d.math
+	}
+	d.math = d.findMathSpans()
+	if d.math == nil {
+		d.math = [][]int{}
+	}
+	return d.math
+}
+
+func (d *documentChecks) findMathSpans() [][]int {
+	source := d.source
 	if !strings.ContainsAny(source, "$\\") {
 		return nil
 	}
 	var masked []byte
-	var fences []int
+	var boundaries []int
 	mask := func(i int) {
 		if masked == nil {
 			masked = []byte(source)
@@ -34,37 +47,54 @@ func mathSpans(source string) [][]int {
 			slashes = 0
 		}
 	}
-	if strings.ContainsRune(source, '`') || strings.Contains(source, "~~~") {
-		// A literal backtick can appear inside math. Mask dollar signs in
-		// protected Markdown, but keep the backslash forms that Markdown
-		// also treats as escapes.
+	if d.scanSource != nil || strings.ContainsAny(source, "\n`") || strings.Contains(source, "~~~") {
 		pos := 0
 		maskGap := func(end int) {
 			for ; pos < end; pos++ {
-				if source[pos] == '$' {
+				if source[pos] == '$' || source[pos] == '\\' {
 					mask(pos)
 				}
 			}
 		}
-		scanner := new(prose.Matcher).WithSpan(func(span string, offset int, _ *prose.Message, field prose.Field) {
+		boundary := func(at int) {
+			if at > 0 && (len(boundaries) == 0 || at > boundaries[len(boundaries)-1]) {
+				boundaries = append(boundaries, at)
+			}
+		}
+		fieldStart := func(start int) func() {
+			boundary(start)
+			return func() { boundary(pos) }
+		}
+		reference := func(text string, offset int) {
+			if text == "\n\n" {
+				boundary(offset)
+			}
+		}
+		scanner := new(prose.Matcher).WithMathDelimiters().WithSpan(func(span string, offset int, _ *prose.Message, field prose.Field) {
 			if field.FenceBoundary > pos {
-				fences = append(fences, field.FenceBoundary)
+				boundary(field.FenceBoundary)
 			}
 			maskGap(offset)
 			pos = offset + len(span)
-		}, nil, nil, nil)
-		scanner.ScanDocument(source)
+		}, fieldStart, nil, reference)
+		if d.scanSource != nil && d.message == nil {
+			if _, _, err := d.scanSource(scanner, source); err != nil {
+				return nil
+			}
+		} else {
+			scanner.ScanDocument(source)
+		}
 		maskGap(len(source))
 	}
 	if masked != nil {
 		source = string(masked)
 	}
-	if len(fences) == 0 {
+	if len(boundaries) == 0 {
 		return mathSpan.FindAllStringIndex(source, -1)
 	}
 	var ranges [][]int
 	start := 0
-	for _, end := range append(fences, len(source)) {
+	for _, end := range append(boundaries, len(source)) {
 		for _, at := range mathSpan.FindAllStringIndex(source[start:end], -1) {
 			at[0] += start
 			at[1] += start

@@ -39,7 +39,8 @@ func checkMarks(d *documentChecks, span string, offset int) {
 			punctuation: enabled(RuleJAPunctuationStyle),
 			brackets:    enabled(RuleBrackets),
 			open:        make(map[rune]int),
-			math:        mathSpans(d.source),
+			math:        d.mathSpans(),
+			previous:    offset,
 		}
 	}
 	m := d.marks

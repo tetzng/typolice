@@ -94,6 +94,7 @@ type review struct {
 }
 
 type documentChecks struct {
+	math  [][]int
 	html  prose.HTMLContext
 	field prose.Field
 	*Checker
@@ -109,6 +110,9 @@ type documentChecks struct {
 }
 
 func (d *documentChecks) htmlReference(text string, offset int) {
+	if text == "\n\n" && d.marks != nil {
+		d.finishParagraph()
+	}
 	if slices.Contains(d.checks, RuleRepeatedWord) {
 		checkRepeatedWords(d, text, offset)
 	}
@@ -142,6 +146,7 @@ func (d *documentChecks) visit(span string, offset int, message *prose.Message, 
 }
 
 func (d *documentChecks) finishMessage() {
+	d.math = nil
 	d.finishConsistency()
 	if d.marks != nil {
 		d.finishParagraph()

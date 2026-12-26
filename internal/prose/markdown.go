@@ -144,6 +144,12 @@ var commandSecondByteOrMarkup = [256]byte{
 	'$': ' ', '%': ' ', 'a': 'w', 'n': 'p', 'i': 'm', 'f': 'r', 'r': 'e', 'c': 'a', 'e': 'c', 'p': 'r',
 }
 
+// WithMathDelimiters leaves math markers in visible text for a span visitor.
+func (matcher Matcher) WithMathDelimiters() *Matcher {
+	matcher.mathDelimiters = true
+	return &matcher
+}
+
 func (m *document) scanInline(text string, start int, hits []Match, directives *[]Directive) []Match {
 	last := make(map[int]int)
 	var labels int
@@ -179,6 +185,10 @@ func (m *document) scanInline(text string, start int, hits []Match, directives *
 				}
 			}
 			start = i
+			continue
+		}
+		if m.mathDelimiters && text[i] == '\\' && i+1 < len(text) && strings.ContainsRune("()[]", rune(text[i+1])) {
+			i += 2
 			continue
 		}
 		left, right := i, i
