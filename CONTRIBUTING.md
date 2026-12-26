@@ -88,6 +88,48 @@ Reordering names produces no output. Conflicts stop the comparison and
 return a nonzero status. Both sides use the current prose matcher. Run
 `go test ./...` separately to check changes to matching rules.
 
+### Check AWS spellings
+
+Keep one row in `data/aws_sources.csv` per preferred service, sorted by
+name. The initial spellings came from the literal dictionary in
+[commit d0d078f](https://github.com/tetzng/typolice/commit/d0d078f59dae5ffe71398fa8f738ff8113aa72bb).
+The CSV records a separate check against AWS documents. The CLI does
+not embed this file.
+
+To refresh the references, download them into a new directory.
+Keep the snapshots outside the repository.
+
+```sh
+snapshot=$(mktemp -d)
+go run ./internal/awscheck -sources > "$snapshot/sources.txt"
+while read -r file url; do
+  curl -fsSL --proto '=https' --max-time 60 "$url" -o "$snapshot/$file" || break
+  sleep 1
+done < "$snapshot/sources.txt"
+go run ./internal/awscheck "$snapshot"
+```
+
+The last command runs offline and writes only to standard output.
+For rows with a key, it compares the link label at that destination.
+It strips the trailing IAM service prefix in parentheses from the
+Service Authorization Reference. For rows without a key, it checks
+whether the recorded spelling still occurs in the text.
+
+Review `changed` labels and `known` differences against the source.
+Investigate `missing` text and `review` entries with missing or ambiguous
+links by hand. A report lists candidates only. An unreadable snapshot
+or invalid manifest stops the comparison.
+
+Record the check date as `YYYY-MM-DD`, the source filename from
+`-sources`, and the link destination as the key. Use the relative URL
+for an index entry or the fragment for an AWS Overview topic.
+Leave the key empty for text mentions. Record the spelling in `observed`.
+Use `match` for the same spelling, `historical` for a name from the
+[full shutdown list](https://docs.aws.amazon.com/general/latest/gr/full_shutdown_services.html),
+or `different` for a discrepancy. A spelling match says nothing about
+service availability. Run `go test ./internal/awscheck` to check coverage
+and format offline. Review any dictionary change separately with `dictcheck`.
+
 ## Score labeled text offline
 
 Keep private examples outside the repository. Label every correction in

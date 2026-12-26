@@ -1,0 +1,248 @@
+preferred,checked,source,key,observed,status
+AWS Amplify,2026-12-26,iam.md,list_amplify.md,AWS Amplify,match
+AWS App Mesh,2026-12-26,shutdown.md,,AWS App Mesh,historical
+AWS App Runner,2026-12-26,iam.md,list_apprunner.md,AWS App Runner,match
+AWS App Studio,2026-12-26,iam.md,list_appstudio.md,AWS App Studio,match
+AWS App2Container,2026-12-26,iam.md,list_a2c.md,AWS App2Container,match
+AWS AppFabric,2026-12-26,iam.md,list_appfabric.md,AWS AppFabric,match
+AWS AppSync,2026-12-26,iam.md,list_appsync.md,AWS AppSync,match
+AWS Application Cost Profiler,2026-12-26,glossary.md,,AWS Application Cost Profiler,match
+AWS Application Discovery Service,2026-12-26,iam.md,list_discovery.md,AWS Application Discovery Service,match
+AWS Application Migration Service,2026-12-26,iam.md,list_mgn.md,AWS Application Migration Service,match
+AWS Artifact,2026-12-26,iam.md,list_artifact.md,AWS Artifact,match
+AWS Audit Manager,2026-12-26,iam.md,list_auditmanager.md,AWS Audit Manager,match
+AWS Auto Scaling,2026-12-26,iam.md,list_autoscaling-plans.md,AWS Auto Scaling,match
+AWS B2B Data Interchange,2026-12-26,iam.md,list_b2bi.md,AWS B2B Data Interchange,match
+AWS Backup,2026-12-26,iam.md,list_backup.md,AWS Backup,match
+AWS Batch,2026-12-26,iam.md,list_batch.md,AWS Batch,match
+AWS Billing Conductor,2026-12-26,iam.md,list_billingconductor.md,AWS Billing Conductor,match
+AWS Budgets,2026-12-26,aws-cost-management.md,#aws-budgets,AWS Budgets,match
+AWS CDK,2026-12-26,index.md,/cdk/?icmpid=docs_homepage_sdktoolkits,AWS CDK,match
+AWS Certificate Manager,2026-12-26,iam.md,list_acm.md,AWS Certificate Manager,match
+AWS Clean Rooms,2026-12-26,iam.md,list_cleanrooms.md,AWS Clean Rooms,match
+AWS Cloud Development Kit,2026-12-26,glossary.md,,AWS Cloud Development Kit,match
+AWS Cloud Map,2026-12-26,iam.md,list_servicediscovery.md,AWS Cloud Map,match
+AWS Cloud9,2026-12-26,iam.md,list_cloud9.md,AWS Cloud9,match
+AWS CloudFormation,2026-12-26,iam.md,list_cloudformation.md,AWS CloudFormation,match
+AWS CloudHSM,2026-12-26,iam.md,list_cloudhsm.md,AWS CloudHSM,match
+AWS CloudShell,2026-12-26,iam.md,list_cloudshell.md,AWS CloudShell,match
+AWS CloudTrail,2026-12-26,iam.md,list_cloudtrail.md,AWS CloudTrail,match
+AWS CodeArtifact,2026-12-26,iam.md,list_codeartifact.md,AWS CodeArtifact,match
+AWS CodeBuild,2026-12-26,iam.md,list_codebuild.md,AWS CodeBuild,match
+AWS CodeCommit,2026-12-26,iam.md,list_codecommit.md,AWS CodeCommit,match
+AWS CodeDeploy,2026-12-26,iam.md,list_codedeploy.md,AWS CodeDeploy,match
+AWS CodePipeline,2026-12-26,iam.md,list_codepipeline.md,AWS CodePipeline,match
+AWS Compute Optimizer,2026-12-26,iam.md,list_compute-optimizer.md,AWS Compute Optimizer,match
+AWS Config,2026-12-26,iam.md,list_config.md,AWS Config,match
+AWS Console Mobile Application,2026-12-26,index.md,/consolemobileapp/?icmpid=docs_homepage_mgmtgov,AWS Console Mobile Application,match
+AWS Control Tower,2026-12-26,iam.md,list_controltower.md,AWS Control Tower,match
+AWS Cost Explorer,2026-12-26,aws-cost-management.md,#aws-cost-explorer,AWS Cost Explorer,match
+AWS Cost and Usage Report,2026-12-26,iam.md,list_cur.md,AWS Cost and Usage Report,match
+AWS DRS,2026-12-26,CloudEndure-Concepts.md,,AWS DRS,match
+AWS Data Exchange,2026-12-26,iam.md,list_dataexchange.md,AWS Data Exchange,match
+AWS Data Pipeline,2026-12-26,iam.md,list_datapipeline.md,AWS Data Pipeline,match
+AWS DataSync,2026-12-26,iam.md,list_datasync.md,AWS DataSync,match
+AWS Database Migration Service,2026-12-26,iam.md,list_dms.md,AWS Database Migration Service,match
+AWS DeepComposer,2026-12-26,shutdown.md,,AWS DeepComposer,historical
+AWS DeepRacer,2026-12-26,machine-learning.md,#aws-deepracer,AWS DeepRacer,match
+AWS Device Farm,2026-12-26,iam.md,list_devicefarm.md,AWS Device Farm,match
+AWS Direct Connect,2026-12-26,iam.md,list_directconnect.md,AWS Direct Connect,match
+AWS Directory Service,2026-12-26,iam.md,list_ds.md,AWS Directory Service,match
+AWS Elastic Beanstalk,2026-12-26,iam.md,list_elasticbeanstalk.md,AWS Elastic Beanstalk,match
+AWS Elastic Disaster Recovery,2026-12-26,iam.md,list_drs.md,AWS Elastic Disaster Recovery,match
+AWS Elemental Appliances and Software,2026-12-26,iam.md,list_elemental-appliances-software.md,AWS Elemental Appliances and Software,match
+AWS Elemental MediaConnect,2026-12-26,iam.md,list_mediaconnect.md,AWS Elemental MediaConnect,match
+AWS Elemental MediaConvert,2026-12-26,iam.md,list_mediaconvert.md,AWS Elemental MediaConvert,match
+AWS Elemental MediaLive,2026-12-26,iam.md,list_medialive.md,AWS Elemental MediaLive,match
+AWS Elemental MediaPackage,2026-12-26,iam.md,list_mediapackage.md,AWS Elemental MediaPackage,match
+AWS Elemental MediaStore,2026-12-26,shutdown.md,,AWS Elemental MediaStore,historical
+AWS Elemental MediaTailor,2026-12-26,iam.md,list_mediatailor.md,AWS Elemental MediaTailor,match
+AWS Entity Resolution,2026-12-26,iam.md,list_entityresolution.md,AWS Entity Resolution,match
+AWS Fargate,2026-12-26,index.md,/AmazonECS/latest/developerguide/AWS_Fargate.html?icmpid=docs_homepage_serverless,AWS Fargate,match
+AWS Fault Injection Service,2026-12-26,iam.md,list_fis.md,AWS Fault Injection Service,match
+AWS Firewall Manager,2026-12-26,iam.md,list_fms.md,AWS Firewall Manager,match
+AWS Global Accelerator,2026-12-26,iam.md,list_globalaccelerator.md,AWS Global Accelerator,match
+AWS Glue,2026-12-26,iam.md,list_glue.md,AWS Glue,match
+AWS Ground Station,2026-12-26,iam.md,list_groundstation.md,AWS Ground Station,match
+AWS Health Dashboard,2026-12-26,management-governance.md,,AWS Health Dashboard,match
+AWS HealthLake,2026-12-26,iam.md,list_healthlake.md,AWS HealthLake,match
+AWS HealthScribe,2026-12-26,machine-learning.md,#aws-healthscribe,AWS HealthScribe,match
+AWS IAM,2026-12-26,iamcompare.html,,AWS IAM,match
+AWS IAM Identity Center,2026-12-26,iam.md,list_iam-identity-center.md,AWS IAM Identity Center,match
+AWS Identity and Access Management,2026-12-26,index.md,/iam/?icmpid=docs_homepage_security,AWS Identity and Access Management,match
+AWS Infrastructure Composer,2026-12-26,index.md,/infrastructure-composer/?icmpid=docs_homepage_devtools,AWS Infrastructure Composer,match
+AWS IoT Analytics,2026-12-26,shutdown.md,,AWS IoT Analytics,historical
+AWS IoT Button,2026-12-26,internet-of-things-services.md,#aws-iot-button,AWS IoT Button,match
+AWS IoT Core,2026-12-26,index.md,/iot/?icmpid=docs_homepage_iot,AWS IoT Core,match
+AWS IoT Device Defender,2026-12-26,index.md,/iot-device-defender/?icmpid=docs_homepage_iot,AWS IoT Device Defender,match
+AWS IoT Device Management,2026-12-26,index.md,/iot-device-management/?icmpid=docs_homepage_iot,AWS IoT Device Management,match
+AWS IoT Events,2026-12-26,shutdown.md,,AWS IoT Events,historical
+AWS IoT ExpressLink,2026-12-26,index.md,/iot-expresslink/?icmpid=docs_homepage_iot,AWS IoT ExpressLink,match
+AWS IoT FleetWise,2026-12-26,iam.md,list_iotfleetwise.md,AWS IoT FleetWise,match
+AWS IoT Greengrass,2026-12-26,iam.md,list_greengrass.md,AWS IoT Greengrass,match
+AWS IoT SiteWise,2026-12-26,iam.md,list_iotsitewise.md,AWS IoT SiteWise,match
+AWS IoT TwinMaker,2026-12-26,iam.md,list_iottwinmaker.md,AWS IoT TwinMaker,match
+AWS Key Management Service,2026-12-26,iam.md,list_kms.md,AWS Key Management Service,match
+AWS Lake Formation,2026-12-26,iam.md,list_lakeformation.md,AWS Lake Formation,match
+AWS Lambda,2026-12-26,iam.md,list_lambda.md,AWS Lambda,match
+AWS Launch Wizard,2026-12-26,iam.md,list_launch-wizard.md,AWS Launch Wizard,match
+AWS License Manager,2026-12-26,iam.md,list_license-manager.md,AWS License Manager,match
+AWS Mainframe Modernization Service,2026-12-26,iam.md,list_m2.md,AWS Mainframe Modernization Service,match
+AWS Managed Services,2026-12-26,index.md,/managedservices/?icmpid=docs_homepage_custenable,AWS Managed Services,match
+AWS Migration Hub,2026-12-26,iam.md,list_migration-hub.md,AWS Migration Hub,match
+AWS Network Firewall,2026-12-26,iam.md,list_network-firewall.md,AWS Network Firewall,match
+AWS OpsWorks,2026-12-26,shutdown.md,,AWS OpsWorks,historical
+AWS Organizations,2026-12-26,iam.md,list_organizations.md,AWS Organizations,match
+AWS Outposts,2026-12-26,iam.md,list_outposts.md,AWS Outposts,match
+AWS Panorama,2026-12-26,shutdown.md,,AWS Panorama,historical
+AWS Partner Device Catalog,2026-12-26,internet-of-things-services.md,#aws-devices,AWS Partner Device Catalog,match
+AWS Private 5G,2026-12-26,shutdown.md,,AWS Private 5G,historical
+AWS PrivateLink,2026-12-26,iam.md,list_vpce.md,AWS PrivateLink,match
+AWS Proton,2026-12-26,shutdown.md,,AWS Proton,historical
+AWS Resource Access Manager,2026-12-26,index.md,/ARG/?icmpid=docs_homepage_security,AWS Resource Access Manager,match
+AWS RoboMaker,2026-12-26,shutdown.md,,AWS RoboMaker,historical
+AWS Secrets Manager,2026-12-26,iam.md,list_secretsmanager.md,AWS Secrets Manager,match
+AWS Security Hub,2026-12-26,iam.md,list_securityhub.md,AWS Security Hub,match
+AWS Serverless Application Repository,2026-12-26,iam.md,list_serverlessrepo.md,AWS Serverless Application Repository,match
+AWS Shield,2026-12-26,iam.md,list_shield.md,AWS Shield,match
+AWS Snow Family,2026-12-26,migration-services.md,#aws-snow-family,AWS Snow Family,match
+AWS Step Functions,2026-12-26,iam.md,list_stepfunctions.md,AWS Step Functions,match
+AWS Storage Gateway,2026-12-26,iam.md,list_storagegateway.md,AWS Storage Gateway,match
+AWS Systems Manager,2026-12-26,iam.md,list_ssm.md,AWS Systems Manager,match
+AWS Transfer Family,2026-12-26,iam.md,list_transfer.md,AWS Transfer Family,match
+AWS Transit Gateway,2026-12-26,networking-services.md,#aws-transit-gateway,AWS Transit Gateway,match
+AWS Trusted Advisor,2026-12-26,iam.md,list_trustedadvisor.md,AWS Trusted Advisor,match
+AWS VPN,2026-12-26,vpn.html,,AWS VPN,match
+AWS Verified Access,2026-12-26,iam.md,list_verified-access.md,AWS Verified Access,match
+AWS WAF,2026-12-26,iam.md,list_waf.md,AWS WAF,match
+AWS WAF Captcha,2026-12-26,security-services.md,#aws-waf-captcha,AWS WAF Captcha,match
+AWS Wavelength,2026-12-26,index.md,/wavelength/?icmpid=docs_homepage_compute,AWS Wavelength,match
+AWS Well-Architected Tool,2026-12-26,iam.md,list_wellarchitected.md,AWS Well-Architected Tool,match
+AWS X-Ray,2026-12-26,iam.md,list_xray.md,AWS X-Ray,match
+AWS re:Post Private,2026-12-26,index.md,/repostprivate/?icmpid=docs_homepage_console,AWS re:Post Private,match
+Amazon API Gateway,2026-12-26,iam.md,list_apigatewaymanagementapi.md,Amazon API Gateway,match
+Amazon AppFlow,2026-12-26,iam.md,list_appflow.md,Amazon AppFlow,match
+Amazon AppStream 2.0,2026-12-26,iam.md,list_appstream.md,Amazon AppStream 2.0,match
+Amazon Athena,2026-12-26,iam.md,list_athena.md,Amazon Athena,match
+Amazon Augmented AI,2026-12-26,machine-learning.md,#amazon-augmented-ai,Amazon Augmented AI,match
+Amazon Aurora,2026-12-26,database.md,#amazon-aurora,Amazon Aurora,match
+Amazon Bedrock,2026-12-26,iam.md,list_bedrock.md,Amazon Bedrock,match
+Amazon Braket,2026-12-26,iam.md,list_braket.md,Amazon Braket,match
+Amazon Chime,2026-12-26,shutdown.md,,Amazon Chime,historical
+Amazon Chime SDK,2026-12-26,index.md,/chime-sdk/?icmpid=docs_homepage_busapp,Amazon Chime SDK,match
+Amazon CloudFront,2026-12-26,iam.md,list_cloudfront.md,Amazon CloudFront,match
+Amazon CloudSearch,2026-12-26,iam.md,list_cloudsearch.md,Amazon CloudSearch,match
+Amazon CloudWatch,2026-12-26,iam.md,list_cloudwatch.md,Amazon CloudWatch,match
+Amazon CodeCatalyst,2026-12-26,iam.md,list_codecatalyst.md,Amazon CodeCatalyst,match
+Amazon CodeGuru,2026-12-26,iam.md,list_codeguru.md,Amazon CodeGuru,match
+Amazon Cognito,2026-12-26,index.md,/cognito/?icmpid=docs_homepage_security,Amazon Cognito,match
+Amazon Comprehend,2026-12-26,iam.md,list_comprehend.md,Amazon Comprehend,match
+Amazon Comprehend Medical,2026-12-26,iam.md,list_comprehendmedical.md,Amazon Comprehend Medical,match
+Amazon Connect,2026-12-26,iam.md,list_connect.md,Amazon Connect,match
+Amazon Corretto,2026-12-26,index.md,/corretto/?icmpid=docs_homepage_sdktoolkits,Amazon Corretto,match
+Amazon Data Firehose,2026-12-26,index.md,/firehose/?icmpid=docs_homepage_analytics,Amazon Data Firehose,match
+Amazon DataZone,2026-12-26,iam.md,list_datazone.md,Amazon DataZone,match
+Amazon Detective,2026-12-26,iam.md,list_detective.md,Amazon Detective,match
+Amazon DevOps Guru,2026-12-26,iam.md,list_devops-guru.md,Amazon DevOps Guru,match
+Amazon DocumentDB,2026-12-26,database.md,,Amazon DocumentDB,match
+Amazon DynamoDB,2026-12-26,iam.md,list_dynamodb.md,Amazon DynamoDB,match
+Amazon EBS,2026-12-26,storage-services.md,,Amazon EBS,match
+Amazon EC2,2026-12-26,iam.md,list_ec2.md,Amazon EC2,match
+Amazon EC2 Auto Scaling,2026-12-26,iam.md,list_autoscaling.md,Amazon EC2 Auto Scaling,match
+Amazon EC2 Image Builder,2026-12-26,iam.md,list_imagebuilder.md,Amazon EC2 Image Builder,match
+Amazon ECR,2026-12-26,containers.md,,Amazon ECR,match
+Amazon ECS,2026-12-26,containers.md,,Amazon ECS,match
+Amazon EFS,2026-12-26,storage-services.md,,Amazon EFS,match
+Amazon EKS,2026-12-26,containers.md,,Amazon EKS,match
+Amazon EMR,2026-12-26,index.md,/emr/?icmpid=docs_homepage_analytics,Amazon EMR,match
+Amazon EVS,2026-12-26,Welcome.md,,Amazon EVS,match
+Amazon ElastiCache,2026-12-26,iam.md,list_elasticache.md,Amazon ElastiCache,match
+Amazon Elastic Block Store,2026-12-26,iam.md,list_ebs.md,Amazon Elastic Block Store,match
+Amazon Elastic Container Registry,2026-12-26,iam.md,list_ecr.md,Amazon Elastic Container Registry,match
+Amazon Elastic Container Service,2026-12-26,iam.md,list_ecs.md,Amazon Elastic Container Service,match
+Amazon Elastic File System,2026-12-26,iam.md,list_efs.md,Amazon Elastic File System,match
+Amazon Elastic Kubernetes Service,2026-12-26,iam.md,list_eks.md,Amazon Elastic Kubernetes Service,match
+Amazon Elastic Transcoder,2026-12-26,shutdown.md,,Amazon Elastic Transcoder,historical
+Amazon Elastic VMware Service,2026-12-26,iam.md,list_evs.md,Amazon Elastic VMware Service,match
+Amazon EventBridge,2026-12-26,iam.md,list_eventbridge.md,Amazon EventBridge,match
+Amazon FSx for Lustre,2026-12-26,storage-services.md,#amazon-fsx-lustre,Amazon FSx for Lustre,match
+Amazon FSx for NetApp ONTAP,2026-12-26,storage-services.md,#amazon-fsx-netapp-ontap,Amazon FSx for NetApp ONTAP,match
+Amazon FSx for OpenZFS,2026-12-26,storage-services.md,#amazon-fsx-openzfs,Amazon FSx for OpenZFS,match
+Amazon FSx for Windows File Server,2026-12-26,storage-services.md,#amazon-fsx-windows,Amazon FSx for Windows File Server,match
+Amazon File Cache,2026-12-26,storage-services.md,#amazon-file-cache,Amazon File Cache,match
+Amazon FinSpace,2026-12-26,shutdown.md,,Amazon FinSpace,historical
+Amazon Forecast,2026-12-26,iam.md,list_forecast.md,Amazon Forecast,match
+Amazon Fraud Detector,2026-12-26,iam.md,list_frauddetector.md,Amazon Fraud Detector,match
+Amazon GameLift,2026-12-26,iam.md,list_gamelift.md,Amazon GameLift Servers,different
+Amazon GuardDuty,2026-12-26,iam.md,list_guardduty.md,Amazon GuardDuty,match
+Amazon Inspector,2026-12-26,iam.md,list_inspector.md,Amazon Inspector,match
+Amazon Interactive Video Service,2026-12-26,iam.md,list_interactive-video-service.md,Amazon Interactive Video Service,match
+Amazon Kendra,2026-12-26,iam.md,list_kendra.md,Amazon Kendra,match
+Amazon Keyspaces,2026-12-26,database.md,,Amazon Keyspaces,match
+Amazon Kinesis,2026-12-26,index.md,/kinesis/?icmpid=docs_homepage_analytics,Amazon Kinesis,match
+Amazon Kinesis Data Streams,2026-12-26,iam.md,list_kinesis.md,Amazon Kinesis Data Streams,match
+Amazon Kinesis Video Streams,2026-12-26,iam.md,list_kinesis-video-streams.md,Amazon Kinesis Video Streams,match
+Amazon Lex,2026-12-26,iam.md,list_lex.md,Amazon Lex,match
+Amazon Lightsail,2026-12-26,iam.md,list_lightsail.md,Amazon Lightsail,match
+Amazon Lightsail managed databases,2026-12-26,database.md,#amazon-lightsail-database,Amazon Lightsail managed databases,match
+Amazon Linux 2023,2026-12-26,compute-services.md,#amazon-linux-2023,Amazon Linux 2023,match
+Amazon Location Service,2026-12-26,index.md,/location/?icmpid=docs_homepage_fewebmobile,Amazon Location Service,match
+Amazon Lookout for Equipment,2026-12-26,shutdown.md,,Amazon Lookout for Equipment,historical
+Amazon Lookout for Metrics,2026-12-26,shutdown.md,,Amazon Lookout for Metrics,historical
+Amazon Lookout for Vision,2026-12-26,shutdown.md,,Amazon Lookout for Vision,historical
+Amazon MQ,2026-12-26,iam.md,list_mq.md,Amazon MQ,match
+Amazon MSK,2026-12-26,analytics.md,,Amazon MSK,match
+Amazon MWAA,2026-12-26,index.md,/mwaa/?icmpid=docs_homepage_appintegration,Amazon MWAA,match
+Amazon Macie,2026-12-26,iam.md,list_macie2.md,Amazon Macie,match
+Amazon Managed Blockchain,2026-12-26,iam.md,list_managedblockchain.md,Amazon Managed Blockchain,match
+Amazon Managed Grafana,2026-12-26,iam.md,list_grafana.md,Amazon Managed Grafana,match
+Amazon Managed Service for Apache Flink,2026-12-26,index.md,/managed-flink/?icmpid=docs_homepage_analytics,Amazon Managed Service for Apache Flink,match
+Amazon Managed Service for Prometheus,2026-12-26,iam.md,list_amp.md,Amazon Managed Service for Prometheus,match
+Amazon Managed Streaming for Apache Kafka,2026-12-26,iam.md,list_kafka.md,Amazon Managed Streaming for Apache Kafka,match
+Amazon Managed Workflows for Apache Airflow,2026-12-26,iam.md,list_mwaa.md,Amazon Managed Workflows for Apache Airflow,match
+Amazon MemoryDB,2026-12-26,iam.md,list_memorydb.md,Amazon MemoryDB,match
+Amazon Monitron,2026-12-26,iam.md,list_monitron.md,Amazon Monitron,match
+Amazon Neptune,2026-12-26,iam.md,list_neptunedata.md,Amazon Neptune,match
+Amazon Nimble Studio,2026-12-26,shutdown.md,,Amazon Nimble Studio,historical
+Amazon OpenSearch Serverless,2026-12-26,iam.md,list_opensearchserverless.md,Amazon OpenSearch Serverless,match
+Amazon OpenSearch Service,2026-12-26,iam.md,list_es.md,Amazon OpenSearch Service,match
+Amazon PartyRock,2026-12-26,machine-learning.md,#amazon-partyrock,Amazon PartyRock,match
+Amazon Personalize,2026-12-26,iam.md,list_personalize.md,Amazon Personalize,match
+Amazon Pinpoint,2026-12-26,shutdown.md,,Amazon Pinpoint,historical
+Amazon Polly,2026-12-26,iam.md,list_polly.md,Amazon Polly,match
+Amazon Q,2026-12-26,iam.md,list_q.md,Amazon Q,match
+Amazon Q Developer,2026-12-26,iam.md,list_qdeveloper.md,Amazon Q Developer,match
+Amazon Q Developer in chat applications,2026-12-26,index.md,/chatbot/?icmpid=docs_homepage_mgmtgov,Amazon Q Developer in chat applications,match
+Amazon QLDB,2026-12-26,shutdown.md,,Amazon QLDB,historical
+Amazon Quantum Ledger Database,2026-12-26,shutdown.md,,Amazon Quantum Ledger Database,historical
+Amazon QuickSight,2026-12-26,iam.md,list_quicksight.md,Amazon QuickSight,match
+Amazon RDS for Db2,2026-12-26,database.md,#amazon-rds-db2,Amazon RDS for Db2,match
+Amazon RDS on VMware,2026-12-26,shutdown.md,,Amazon RDS on VMware,historical
+Amazon Redshift,2026-12-26,iam.md,list_redshift.md,Amazon Redshift,match
+Amazon Redshift Serverless,2026-12-26,iam.md,list_redshift-serverless.md,Amazon Redshift Serverless,match
+Amazon Rekognition,2026-12-26,iam.md,list_rekognition.md,Amazon Rekognition,match
+Amazon Relational Database Service,2026-12-26,database.md,#amazon-rds,Amazon Relational Database Service,match
+Amazon Route 53,2026-12-26,iam.md,list_route53.md,Amazon Route 53,match
+Amazon S3,2026-12-26,iam.md,list_s3.md,Amazon S3,match
+Amazon SES,2026-12-26,iam.md,list_ses.md,Amazon SES,match
+Amazon SNS,2026-12-26,iam.md,list_sns.md,Amazon SNS,match
+Amazon SQS,2026-12-26,iam.md,list_sqs.md,Amazon SQS,match
+Amazon SageMaker AI,2026-12-26,index.md,/sagemaker/?icmpid=docs_homepage_ml,Amazon SageMaker AI,match
+Amazon Security Lake,2026-12-26,iam.md,list_securitylake.md,Amazon Security Lake,match
+Amazon Simple Notification Service,2026-12-26,index.md,/sns/?icmpid=docs_homepage_serverless,Amazon Simple Notification Service,match
+Amazon Simple Queue Service,2026-12-26,index.md,/sqs/?icmpid=docs_homepage_serverless,Amazon Simple Queue Service,match
+Amazon Simple Storage Service,2026-12-26,storage-services.md,#amazon-s3,Amazon Simple Storage Service,match
+Amazon Simple Workflow Service,2026-12-26,iam.md,list_swf.md,Amazon Simple Workflow Service,match
+Amazon Textract,2026-12-26,iam.md,list_textract.md,Amazon Textract,match
+Amazon Timestream,2026-12-26,iam.md,list_timestream.md,Amazon Timestream,match
+Amazon Transcribe,2026-12-26,iam.md,list_transcribe.md,Amazon Transcribe,match
+Amazon Translate,2026-12-26,iam.md,list_translate.md,Amazon Translate,match
+Amazon VPC,2026-12-26,networking-services.md,#amazon-vpc,Amazon VPC,match
+Amazon VPC Lattice,2026-12-26,iam.md,list_vpc-lattice.md,Amazon VPC Lattice,match
+Amazon Verified Permissions,2026-12-26,iam.md,list_verifiedpermissions.md,Amazon Verified Permissions,match
+Amazon WorkDocs,2026-12-26,shutdown.md,,Amazon WorkDocs,historical
+Amazon WorkMail,2026-12-26,iam.md,list_workmail.md,Amazon WorkMail,match
+Amazon WorkSpaces Core,2026-12-26,index.md,/workspaces-core/?icmpid=docs_homepage_busapp,Amazon WorkSpaces Core,match
+Amazon WorkSpaces Family,2026-12-26,definitions.md,,Amazon WorkSpaces Family,match
+Amazon WorkSpaces Secure Browse,2026-12-26,iam.md,list_workspaces-web.md,Amazon WorkSpaces Secure Browser,different
+Amazon WorkSpaces Thin Client,2026-12-26,iam.md,list_workspaces-thin-client.md,Amazon WorkSpaces Thin Client,match
