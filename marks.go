@@ -13,7 +13,7 @@ import (
 type paragraphMarks struct {
 	punctuation, brackets bool
 	next, previous        int
-	math                  [][]int
+	math                  [][2]int
 	styles                uint8
 	stack                 []opening
 	open                  map[rune]int

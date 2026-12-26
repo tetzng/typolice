@@ -116,3 +116,58 @@ printf '%s\n' '{"Storage":["AWS S3"]}' > "$dir/override.json"
 time "$dir/typolice" --text 'AWS S3'
 time "$dir/typolice" --dictionary "$dir/override.json" --text 'AWS S3'
 ```
+
+## Optional checks and memory use
+
+These measurements used an Apple M2 Max and Go 1.27.5 on macOS arm64.
+Each number is the median of seven runs after a warmup. The two builds
+alternated order. The command-line tests used fresh processes and measured
+wall time and peak resident memory with `wait4`. Each pair returned
+identical output and exit status.
+
+The first build used `3da60ce98f`, before separating CLI parsing, validation
+and execution. The second includes those changes and the math scanner
+below. File inputs were approximately 1 MiB. The prose input repeated a
+mix of Japanese and English with one `Chat GPT` at the end. The six checks
+were `unit-case`, `unit-space`, `protocol`, `repeated-word`, `consistency` and
+`ja-particle`. The HTML input repeated paragraphs with one `HTTP 2` variant.
+
+| Command | Before ms | After ms | Before MiB | After MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Literal stdin (32 MiB) | 79.28 | 71.49 | 15.80 | 16.08 |
+| Literal file | 11.95 | 14.46 | 16.08 | 16.25 |
+| Prose file | 15.08 | 14.71 | 8.14 | 8.08 |
+| Prose with six checks | 106.66 | 106.19 | 12.70 | 13.11 |
+| Protocol in HTML | 50.74 | 50.73 | 18.20 | 18.50 |
+| Correction preview | 24.74 | 28.05 | 12.41 | 12.38 |
+
+The literal file and correction preview took longer in this sample.
+A second comparison used the same two executables and inputs for 31 runs
+after warmup. The median times for the literal file were 8.87 and 8.89 ms.
+The preview took 20.82 and 20.81 ms. The larger differences did not persist.
+
+Startup and input processing contribute to these times.
+Prose and previews still hold the document in memory.
+Dense findings can require substantially more space than this sample.
+
+### Math delimiters
+
+The previous scanner at `41b5c0462f` allocated a slice for each match.
+Storing each pair of offsets together avoids the individual allocations.
+A differential fuzz test compares the ranges with the regular expression.
+The benchmark repeats a Japanese sentence containing code and math 1,024
+times and checks for exactly one repeated particle outside those spans.
+
+| Scanner | ms/op | B/op | Allocations/op |
+| --- | ---: | ---: | ---: |
+| Regular expression | 3.164 | 78609 | 1061 |
+| Paired offsets | 1.910 | 52891 | 37 |
+
+Run the same benchmark on both revisions by copying `math_test.go` to
+the older checkout before running the first command. Run the fuzz test
+on the new revision.
+
+```sh
+go test -run '^$' -bench '^BenchmarkCombinedProseChecks$' -benchmem -benchtime=350ms -count=7 .
+go test -run '^$' -fuzz '^FuzzMathSpans$' -fuzztime=8s .
+```

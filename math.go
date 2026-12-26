@@ -1,7 +1,6 @@
 package typolice
 
 import (
-	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -9,21 +8,19 @@ import (
 	"github.com/tetzng/typolice/internal/prose"
 )
 
-var mathSpan = regexp.MustCompile(`(?s)\$\$.*?\$\$|\$[^$\n]+\$|\\\(.*?\\\)|\\\[.*?\\\]`)
-
 // HTML labels and individual comments walk the same ranges with independent cursors.
-func (d *documentChecks) mathSpans() [][]int {
+func (d *documentChecks) mathSpans() [][2]int {
 	if d.math != nil {
 		return d.math
 	}
 	d.math = d.findMathSpans()
 	if d.math == nil {
-		d.math = [][]int{}
+		d.math = [][2]int{}
 	}
 	return d.math
 }
 
-func (d *documentChecks) findMathSpans() [][]int {
+func (d *documentChecks) findMathSpans() [][2]int {
 	source := d.source
 	if !strings.ContainsAny(source, "$\\") && (d.scanSource == nil || d.message != nil || !strings.Contains(source, "&")) {
 		return nil
@@ -103,7 +100,7 @@ func (d *documentChecks) findMathSpans() [][]int {
 	if masked != nil {
 		source = string(masked)
 	}
-	var ranges [][]int
+	var ranges [][2]int
 	start := 0
 	for _, end := range boundaries {
 		ranges = appendMathSpans(ranges, source[start:end], start)
@@ -117,20 +114,38 @@ func (d *documentChecks) findMathSpans() [][]int {
 	return ranges
 }
 
-func appendMathSpans(spans [][]int, text string, offset int) [][]int {
-	for i := 0; i < len(text); {
-		match := mathSpan.FindStringIndex(text[i:])
-		if match == nil {
-			break
-		}
-		start, end := i+match[0], i+match[1]
-		if text[start] == '$' && text[start+1] != '$' && !inlineMath(text, start, end) {
-			i = start + 1
+func appendMathSpans(spans [][2]int, text string, offset int) [][2]int {
+	closers := map[string]string{"$$": "$$", `\(`: `\)`, `\[`: `\]`}
+	for i := 0; i+1 < len(text); i++ {
+		if text[i] != '$' && text[i] != '\\' {
 			continue
 		}
-		match[0], match[1] = offset+start, offset+end
-		spans = append(spans, match)
-		i = end
+		var end int
+		if text[i] == '$' && text[i+1] != '$' {
+			n := strings.IndexAny(text[i+1:], "$\n")
+			if n <= 0 || text[i+1+n] != '$' {
+				continue
+			}
+			end = i + 1 + n + 1
+			if !inlineMath(text, i, end) {
+				continue
+			}
+		} else {
+			open := text[i : i+2]
+			closer, ok := closers[open]
+			if !ok {
+				continue
+			}
+			n := strings.Index(text[i+len(open):], closer)
+			if n < 0 {
+				// No later opener of this kind can close in this field.
+				delete(closers, open)
+				continue
+			}
+			end = i + len(open) + n + len(closer)
+		}
+		spans = append(spans, [2]int{offset + i, offset + end})
+		i = end - 1
 	}
 	return spans
 }
@@ -143,7 +158,7 @@ func inlineMath(text string, start, end int) bool {
 	return !unicode.IsSpace(first) && !unicode.IsSpace(last) && next != '$' && !unicode.IsDigit(next)
 }
 
-func containsSpan(spans *[][]int, at int) bool {
+func containsSpan[T []int | [2]int](spans *[]T, at int) bool {
 	for len(*spans) > 0 && (*spans)[0][1] <= at {
 		*spans = (*spans)[1:]
 	}

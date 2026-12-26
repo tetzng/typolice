@@ -17,8 +17,9 @@ var (
 )
 
 type particleContext struct {
-	quotes, math [][]int
-	quoteEnd     int
+	quotes   [][]int
+	math     [][2]int
+	quoteEnd int
 }
 
 func (c *Checker) particleNameMatcher() *prose.Matcher {
