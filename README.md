@@ -412,6 +412,33 @@ Use `Scan` or `ScanLocated` to receive parse errors. The methods that accept
 a string return no findings on parse errors. Go comments always have
 `SafeToFix` set to `false`.
 
+### Check JSON translations
+
+Use `--prose --format json` with one UTF-8 JSON document. Typolice checks
+each string value, including those in nested objects and arrays. It skips
+object keys, numbers, booleans, and null.
+
+```bash
+$ typolice --prose --format json '{"Github":"Github {{Github}}"}'
+Typo: Github, Preferred: GitHub
+Total typos found:  1
+```
+
+Typolice decodes escapes before checking URLs, Markdown code, and spellings.
+It skips placeholders such as `{name}`, `{{name}}`, `${name}`, `$name`, and
+`%(name)s`. It treats text inside a pair of braces as a placeholder, so
+it can skip prose inside plural forms. It does not evaluate templates.
+Suppression comments in one string cannot hide findings in another.
+
+Locations and typo text refer to the original JSON. For example,
+`Git\u0068ub` spans 11 bytes and suggests `GitHub`. Invalid JSON, invalid
+UTF-8, or an unmatched surrogate escape causes exit status 1 without findings.
+
+In Go, call `checker, err := typolice.NewProseChecker().WithFormat("json")`.
+Use `Scan` or `ScanLocated` to receive parse errors. Other methods return
+no findings on invalid input. JSON suggestions always have `SafeToFix` set
+to `false`.
+
 ### Keep a spelling in an example
 
 With `--prose`, put each directive on its own line outside Markdown code.

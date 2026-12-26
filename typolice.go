@@ -112,8 +112,9 @@ func NewProseChecker(overlays ...map[string][]string) *Checker {
 
 // WithFormat returns a prose checker for the specified input format.
 // HTML ("html") checks text and alternative labels at their source offsets.
-// Go ("go") checks comments. Use Scan or ScanLocated to detect parse errors.
-// Other methods return no findings for malformed Go source.
+// Go ("go") checks comments. JSON ("json") checks translation string values.
+// Use Scan or ScanLocated to detect parse errors. Other methods return no
+// findings for malformed Go or JSON input.
 // Structured inputs never qualify for automatic fixes.
 func (c *Checker) WithFormat(format string) (*Checker, error) {
 	if c.prose == nil {
@@ -123,6 +124,8 @@ func (c *Checker) WithFormat(format string) (*Checker, error) {
 	switch format {
 	case "go":
 		out.scanSource = (*prose.Matcher).ScanGo
+	case "json":
+		out.scanSource = (*prose.Matcher).ScanJSON
 	case "html":
 		out.scanSource = (*prose.Matcher).ScanHTML
 	default:
@@ -153,25 +156,24 @@ func (c *Checker) Check(text string) []CheckResult {
 // The default mode includes overlaps and sorts by start offset, then by typo.
 // Prose mode returns non-overlapping matches in reading order.
 func (c *Checker) Findings(text string) []Finding {
-	findings, _, _ := c.findings(text)
-	return findings
-}
-
-func (c *Checker) findings(text string) ([]Finding, []SuppressionIssue, error) {
 	if c.prose != nil {
-		hits, issues, err := c.proseMatches(text)
+		hits, _, _ := c.proseMatches(text)
 		findings := make([]Finding, len(hits))
 		for i, h := range hits {
-			findings[i] = Finding{h.Start, h.End, strings.Clone(text[h.Start:h.End]), h.Preferred}
+			findings[i] = proseFinding(text, h)
 		}
-		return findings, issues, err
+		return findings
 	}
 	occurrences := c.occurrences(text)
 	findings := make([]Finding, len(occurrences))
 	for i, occ := range occurrences {
 		findings[i] = occ.finding(0)
 	}
-	return findings, nil, nil
+	return findings
+}
+
+func proseFinding(text string, h prose.Match) Finding {
+	return Finding{h.Start, h.End, strings.Clone(text[h.Start:h.End]), h.Preferred}
 }
 
 func mustLoadMap(name string, data []byte) map[string][]string {
