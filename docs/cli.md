@@ -270,8 +270,11 @@ Suppression warnings do not count toward either limit. Omit both flags with `--i
 
 When the count reaches `--stop-after`, typolice marks the last report
 incomplete even if the last match ends at EOF. Literal mode can read ahead
-by a window. Prose mode checks the entire current document before reporting
-its first match. A read error before the stop still discards all reports.
+by a window. By default, prose mode reads the current document before
+reporting its first match. A read error before the stop discards buffered
+reports. With [`--stream`](#stream-standard-input), the CLI can report
+completed paragraphs and stop before EOF. A later read error leaves any
+JSON Lines already written on standard output, even below the limit.
 
 ## Group repeated suggestions
 

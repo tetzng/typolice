@@ -25,7 +25,7 @@ func TestStreamMatchesBufferedJSON(t *testing.T) {
 }
 
 func TestStreamKeepsEarlierJSONOnLateReadError(t *testing.T) {
-	args := []string{"--prose", "--jsonl", "--redact", "--stdin-filename", "private.md"}
+	args := []string{"--prose", "--jsonl", "--redact", "--stdin-filename", "private.md", "--stop-after=2"}
 	const first = "Github\n\n"
 	want := captureCLI(args, first).stdout
 	for _, stream := range []bool{false, true} {
