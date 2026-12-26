@@ -70,12 +70,17 @@ func printResults(out io.Writer, results iter.Seq[typolice.CheckResult]) error {
 	return err
 }
 
+func printDiagnostic(out io.Writer, d *typolice.Diagnostic) error {
+	_, err := fmt.Fprintf(out, "[%s %s] %q -> %q (%s)\n",
+		d.Confidence, d.RuleID, d.Typo, d.Preferred, d.Reason)
+	return err
+}
+
 func printDiagnostics(out io.Writer, diagnostics iter.Seq[typolice.Diagnostic]) error {
 	count := 0
 	for d := range diagnostics {
 		count++
-		if _, err := fmt.Fprintf(out, "[%s %s] %q -> %q (%s)\n",
-			d.Confidence, d.RuleID, d.Typo, d.Preferred, d.Reason); err != nil {
+		if err := printDiagnostic(out, &d); err != nil {
 			return err
 		}
 	}

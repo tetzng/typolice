@@ -184,6 +184,25 @@ In Go, use `typolice.Project` with decoded dictionaries. Its `Allow` map takes a
 and a preferred form as the value. Call `project.NewChecker(true, overrides...)` for prose mode
 or pass `false` for literal mode. The checker snapshots the project and validates active mappings.
 
+### Inspect one alias
+
+Use `--inspect` to see which dictionary and rule win for one whole alias.
+Pass the same settings you use for a normal check, including `--prose` for generated variants.
+Omit text, files, and stdin.
+
+```bash
+$ echo '{"Team":["AWS S3"]}' > team.json
+$ echo '{"Local":["AWS S3"]}' > local.json
+$ typolice --dictionary team.json --dict local.json --inspect "AWS S3"
+literal (last wins): aws < --dictionary 1 < --dictionary 2
+[review custom] "AWS S3" -> "Local" (custom dictionary entry)
+```
+
+The first line lists matching dictionaries in order. Project and command-line numbers each start at one.
+The second line shows the same suggestion as `--explain` or explains the exemption.
+A disabled built-in dictionary and a missing whole-alias match each get a separate message.
+Inspection ignores partial matches and exits with status 0 even when no suggestion applies.
+
 ## Custom dictionaries
 
 Save one UTF-8 JSON object per file. Each key is a preferred form.

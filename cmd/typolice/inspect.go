@@ -1,0 +1,101 @@
+package main
+
+import (
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+
+	"github.com/tetzng/typolice"
+)
+
+func wholeAlias(c *typolice.Checker, alias string) (typolice.Diagnostic, bool) {
+	for _, d := range c.Diagnostics(alias) {
+		if d.Start == 0 && d.End == len(alias) {
+			return d, true
+		}
+	}
+	return typolice.Diagnostic{}, false
+}
+
+func inspectAlias(out io.Writer, alias string, checker *typolice.Checker,
+	project typolice.Project, explicit []map[string][]string, prose, abbreviations bool,
+) error {
+	var sources []string
+	var disabled string
+	for _, group := range []struct {
+		name string
+		only typolice.Project
+		skip bool
+	}{
+		{"aws", typolice.Project{SkipGeneral: true}, project.SkipAWS},
+		{"general", typolice.Project{SkipAWS: true}, project.SkipGeneral},
+	} {
+		builtin, err := group.only.NewChecker(prose)
+		if err != nil {
+			return err
+		}
+		if _, found := wholeAlias(builtin, alias); found {
+			if group.skip {
+				disabled = group.name
+			} else {
+				sources = append(sources, group.name)
+			}
+		}
+	}
+	add := func(label string, dictionaries []map[string][]string) {
+		for i, dict := range dictionaries {
+			for _, aliases := range dict {
+				if slices.Contains(aliases, alias) {
+					sources = append(sources, fmt.Sprintf("%s %d", label, i+1))
+					break
+				}
+			}
+		}
+	}
+	add("project", project.Dictionaries)
+	add("--dictionary", explicit)
+
+	mode := "literal"
+	if prose {
+		mode = "prose"
+	}
+	if len(sources) == 0 {
+		if disabled != "" {
+			_, err := fmt.Fprintf(out, "%s: %s dictionary disabled\n", mode, disabled)
+			return err
+		}
+		_, err := fmt.Fprintf(out, "%s: no whole-alias match\n", mode)
+		return err
+	}
+	if len(sources) > 1 {
+		mode += " (last wins)"
+	}
+	if _, err := fmt.Fprintf(out, "%s: %s\n", mode, strings.Join(sources, " < ")); err != nil {
+		return err
+	}
+	if d, found := wholeAlias(checker, alias); found {
+		return printDiagnostic(out, &d)
+	}
+
+	// Only look behind exemptions when the configured checker has no match.
+	raw := typolice.NewChecker
+	if prose {
+		raw = typolice.NewProseChecker
+	}
+	d, found := wholeAlias(raw(slices.Concat(project.Dictionaries, explicit)...), alias)
+	var reason string
+	switch {
+	case found && !abbreviations && d.RuleID == typolice.RuleAbbreviation:
+		reason = "--abbreviations=false"
+	case found && project.Allow[alias] == d.Preferred:
+		reason = "project allow"
+	case found && project.Rules[d.RuleID] == "off":
+		reason = "rule off"
+	default:
+		_, err := fmt.Fprintln(out, "No whole-alias match.")
+		return err
+	}
+	_, err := fmt.Fprintf(out, "[suppressed %s] %q (%s)\n", d.RuleID, alias, reason)
+	return err
+}
