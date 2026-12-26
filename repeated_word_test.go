@@ -338,3 +338,32 @@ func TestRepeatedWordQuotedPunctuation(t *testing.T) {
 		}
 	}
 }
+
+func TestRepeatedWordsInsideAndOutsideBrackets(t *testing.T) {
+	c := withRepeatedWords(t, typolice.NewProseChecker())
+	text := `He typed the '[' key and and then the ']' key.`
+	if got := c.Check(text); len(got) != 1 || got[0].Typo != "and and" {
+		t.Fatalf("%q: %+v", text, got)
+	}
+}
+
+func TestHTMLRepeatedWordBoundaries(t *testing.T) {
+	base, err := typolice.NewProseChecker().WithFormat("html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := withRepeatedWords(t, base)
+	for _, src := range []string{
+		`<table><tr><td>A stray &quot;</td><td>now now</td><td>A stray &quot;</td></tr></table>`,
+		`<table><tr><th>"In<th>now now<th>out"</table>`,
+		`<p>A stray " before</p><p>now now</p><p>after"</p>`,
+		`<p>See the the&#109;e now now.</p>`,
+		`<p>See &#109;the the now now.</p>`,
+		`<p>See the the<em>me</em> now now.</p>`,
+		`<p>See <em>m</em>the the now now.</p>`,
+	} {
+		if got := c.Check(src); len(got) != 1 || got[0].Typo != "now now" {
+			t.Errorf("%q: %+v", src, got)
+		}
+	}
+}

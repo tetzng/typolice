@@ -51,6 +51,9 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive, error) {
 		case html.EndTagToken:
 			name, _ := z.TagName()
 			tag := string(name)
+			if m.reference != nil && depth == 0 && (tag == "br" || slices.Contains(optionalEnds["p"].siblings, tag)) {
+				m.reference("\n", start)
+			}
 			if foreignDepth > 0 && (tag == "svg" || tag == "math") {
 				foreignDepth--
 			} else if tag == "foreignobject" && objects > 0 {
@@ -78,6 +81,9 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive, error) {
 		case html.StartTagToken, html.SelfClosingTagToken:
 			name, more := z.TagName()
 			tag := string(name)
+			if m.reference != nil && depth == 0 && (tag == "br" || slices.Contains(optionalEnds["p"].siblings, tag)) {
+				m.reference("\n", start)
+			}
 			foreignRoot := tag == "svg" || tag == "math"
 			if foreign {
 				// SVG and MathML use CDATA, even in script, style and title.

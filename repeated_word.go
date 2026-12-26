@@ -34,6 +34,11 @@ func checkRepeatedLine(d *documentChecks, line string, offset int) {
 	var start, end int
 	var repeated bool
 	q := &d.repeatQuote
+	// A reference or an inline tag can split a word between two spans.
+	if q.tail && !prose.WordEnd(line, 0) {
+		q.pending = q.pending[:len(q.pending)-1]
+	}
+	q.tail = false
 	q.resolve(line)
 	for pos := 0; pos < len(line); {
 		i := pos
@@ -46,7 +51,7 @@ func checkRepeatedLine(d *documentChecks, line string, offset int) {
 				if i > 0 {
 					q.previous, _ = utf8.DecodeLastRuneInString(line[:i])
 				}
-				q.mark = r
+				q.mark, q.markAt = r, offset+i
 				if r == '\'' && abbreviatedDecade(d.source[prose.MarkEnd(d.source, offset+i, n):]) {
 					q.mark = 0
 				}
@@ -59,7 +64,7 @@ func checkRepeatedLine(d *documentChecks, line string, offset int) {
 		for pos < len(line) && isEnglishLetter(line[pos]) {
 			pos++
 		}
-		if !prose.WordStart(line, i) || !prose.WordEnd(line, pos) {
+		if !prose.WordStart(line, i) || !prose.WordEnd(line, pos) || i == 0 && !prose.WordEnd(string(q.previous), 0) {
 			continue
 		}
 		word := line[i:pos]
@@ -68,7 +73,9 @@ func checkRepeatedLine(d *documentChecks, line string, offset int) {
 			switch strings.ToLower(word) {
 			case "had", "that", "very", "so", "no", "bye":
 			default:
+				count := len(q.pending)
 				d.suggest(RuleRepeatedWord, offset+start, line[start:pos], strings.Clone(word), "the same word appears twice")
+				q.tail = pos == len(line) && len(q.pending) > count
 			}
 		}
 		start, end, repeated = i, pos, same
@@ -83,11 +90,18 @@ func isEnglishLetter(c byte) bool { return c >= 'A' && c <= 'Z' || c >= 'a' && c
 // A quote can cross protected spans on the same line. Only line breaks
 // matter in the gaps, so quotes in code, attributes and variables stay hidden.
 type lineQuote struct {
-	blocked        bool
+	blocked, tail  bool
+	markAt         int
 	previous, mark rune
-	open           map[rune][]int
+	open           map[rune][]quoteStart
 	start, end     int
 	pending        []review
+}
+
+// Opening marks can precede the same pending finding. Keep their
+// source positions so closing an outer pair also ends its inner pairs.
+type quoteStart struct {
+	at, pending int
 }
 
 func (d *documentChecks) enterField(start int) func() {
@@ -107,7 +121,7 @@ func (d *documentChecks) flushRepeats() {
 	q.previous = 0
 	d.extra = append(d.extra, q.pending...)
 	q.pending = nil
-	q.blocked = false
+	q.blocked, q.tail = false, false
 	clear(q.open)
 }
 
@@ -122,11 +136,12 @@ func (q *lineQuote) resolve(after string) {
 	q.previous, q.mark = r, 0
 	if stack := q.open[r]; len(stack) != 0 && canCloseQuote(r, before, after) {
 		top := len(stack) - 1
-		q.pending = q.pending[:stack[top]]
+		first := stack[top]
+		q.pending = q.pending[:first.pending]
 		q.open[r] = stack[:top]
 		for mark, starts := range q.open {
 			// A closed pair also discards any unmatched inner range.
-			for len(starts) != 0 && starts[len(starts)-1] > len(q.pending) {
+			for len(starts) != 0 && starts[len(starts)-1].at > first.at {
 				starts = starts[:len(starts)-1]
 			}
 			if len(starts) == 0 {
@@ -142,13 +157,13 @@ func (q *lineQuote) resolve(after string) {
 		return
 	}
 	if q.open == nil {
-		q.open = make(map[rune][]int)
+		q.open = make(map[rune][]quoteStart)
 	}
 	starts := q.open[closer]
 	if closer == r {
 		starts = starts[:0]
 	}
-	q.open[closer] = append(starts, len(q.pending))
+	q.open[closer] = append(starts, quoteStart{q.markAt, len(q.pending)})
 }
 
 func canCloseQuote(r, before rune, after string) bool {

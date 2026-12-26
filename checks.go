@@ -99,7 +99,7 @@ func (d *documentChecks) suggest(id RuleID, start int, raw, preferred, reason st
 	}
 	hit := prose.Match{Start: d.message.Original(start), End: d.message.Original(start + len(raw)), Preferred: preferred}
 	item := review{hit, id, reason}
-	if id == RuleRepeatedWord && len(d.repeatQuote.open) != 0 {
+	if id == RuleRepeatedWord {
 		d.repeatQuote.pending = append(d.repeatQuote.pending, item)
 		return
 	}
