@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"golang.org/x/net/html"
 )
@@ -18,7 +19,10 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive) {
 	beforeBody := true
 	headHits, headDirectives := -1, 0
 	depth, foreignDepth, offset := 0, 0, 0
+	objects := 0
 	for {
+		foreign := foreignDepth > objects
+		z.AllowCDATA(foreign)
 		kind := z.Next()
 		start := offset
 		offset += len(z.Raw())
@@ -30,7 +34,13 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive) {
 				if beforeBody && strings.Trim(source[start:offset], " \t\r\n\f") != "" {
 					beforeBody = false
 				}
-				hits = m.scanHTMLText(source[start:offset], start, hits)
+				raw, context := source[start:offset], htmlText
+				if foreign && strings.HasPrefix(raw, "<![CDATA[") {
+					start += len("<![CDATA[")
+					raw = strings.TrimSuffix(source[start:offset], "]]>")
+					context = htmlCDATA
+				}
+				hits = m.scanHTMLText(raw, start, context, hits)
 			}
 		case html.CommentToken:
 			if depth == 0 && optional == "" && (!beforeBody || headHits < 0) {
@@ -43,6 +53,8 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive) {
 			tag := string(name)
 			if foreignDepth > 0 && (tag == "svg" || tag == "math") {
 				foreignDepth--
+			} else if tag == "foreignobject" && objects > 0 {
+				objects--
 			}
 			switch {
 			case depth > 0:
@@ -64,13 +76,15 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive) {
 			name, more := z.TagName()
 			tag := string(name)
 			foreignRoot := tag == "svg" || tag == "math"
-			if kind == html.SelfClosingTagToken && (foreignRoot || foreignDepth > 0) && !voidElement(tag) {
+			if kind == html.SelfClosingTagToken && (foreignRoot || foreign) && !voidElement(tag) {
 				// An empty SVG title or script has no raw text to consume.
 				z.NextIsNotRawText()
 				continue
 			}
 			if foreignRoot {
 				foreignDepth++
+			} else if foreign && tag == "foreignobject" {
+				objects++
 			}
 			if depth > 0 {
 				if tag == blocked {
@@ -117,7 +131,7 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive) {
 			case "img", "area", "input":
 				if image && !hidden {
 					if left, right := altRange(source[start:offset], len(tag)+1); left < right {
-						hits = m.scanHTMLText(source[start+left:start+right], start+left, hits)
+						hits = m.scanHTMLText(source[start+left:start+right], start+left, htmlAttribute, hits)
 					}
 				}
 			default:
@@ -186,11 +200,40 @@ func altRange(raw string, start int) (int, int) {
 	return 0, 0
 }
 
-var reference = regexp.MustCompile(`^&(?:[A-Za-z][A-Za-z0-9]*;|#(?:[xX][0-9A-Fa-f]+|[0-9]+);?)`)
+type htmlContext uint8
 
-func (m *Matcher) scanHTMLText(raw string, start int, hits []Match) []Match {
+const (
+	htmlText htmlContext = iota + 1
+	htmlAttribute
+	htmlCDATA
+)
+
+var reference = regexp.MustCompile(`^&(?:[A-Za-z][A-Za-z0-9]*|#(?:[xX][0-9A-Fa-f]+|[0-9]+));?`)
+
+func (context htmlContext) referenceLength(text string) int {
+	if context == htmlCDATA {
+		return 0
+	}
+	name := reference.FindString(text)
+	if name == "" || strings.HasSuffix(name, ";") || name[1] == '#' {
+		return len(name)
+	}
+	// Legacy names without a semicolon contain up to six letters or
+	// digits and decode to one rune. Attributes disallow partial names.
+	for n := min(len(name), 1+6); n >= 3; n-- {
+		if context == htmlAttribute && (n < len(name) || n < len(text) && text[n] == '=') {
+			break
+		}
+		if utf8.RuneCountInString(html.UnescapeString(name[:n])) == 1 {
+			return n
+		}
+	}
+	return 0
+}
+
+func (m *Matcher) scanHTMLText(raw string, start int, context htmlContext, hits []Match) []Match {
 	text, edits := m.comparison.transform(raw, true)
-	doc := document{Matcher: m, source: raw, edits: edits, html: true}
+	doc := document{Matcher: m, source: raw, edits: edits, html: context}
 	first := len(hits)
 	hits = doc.scanInline(text, 0, hits, nil)
 	for i := first; i < len(hits); i++ {

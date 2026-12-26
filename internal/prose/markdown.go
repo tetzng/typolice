@@ -179,11 +179,11 @@ func (m *document) scanInline(text string, start int, hits []Match, directives *
 		left, right := i, i
 		switch {
 		case text[i] == '&':
-			if m.html {
-				right += len(reference.FindString(text[i:]))
+			if m.html != 0 {
+				right += m.html.referenceLength(text[i:])
 			}
 		case text[i] == '<':
-			if m.html {
+			if m.html != 0 {
 				i++
 				continue
 			}

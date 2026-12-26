@@ -116,6 +116,27 @@ func TestHTMLOmittedEndTags(t *testing.T) {
 	}
 }
 
+func TestHTMLCharacterData(t *testing.T) {
+	c, err := typolice.NewProseChecker(map[string][]string{"Copyright": {"copy"}}).WithFormat("html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ prefix, typo, suffix string }{
+		{`<svg><text><![CDATA[`, "Github", `]]></text></svg>`},
+		{`<svg><text><![CDATA[&`, "copy", `;]]></text></svg><p>&copy</p>`},
+		{`<math><mi><![CDATA[`, "Github", `]]></mi></math><![CDATA[Github]]>`},
+		{`<svg><foreignObject><![CDATA[Github]]><p>`, "Github", `</p></foreignObject></svg>`},
+		{`<p>&copy &copy; &#169 &#xa9</p><img alt="&copy `, "Github", `">`},
+		{`<p>&copy`, "Github", `</p>`},
+		{`<img alt="&`, "copy", `=value">`},
+	} {
+		got := c.Diagnostics(tc.prefix + tc.typo + tc.suffix)
+		if len(got) != 1 || got[0].Typo != tc.typo || got[0].Start != len(tc.prefix) || got[0].End != len(tc.prefix)+len(tc.typo) || got[0].SafeToFix {
+			t.Errorf("%q: got %+v", tc.prefix, got)
+		}
+	}
+}
+
 func TestFormatErrors(t *testing.T) {
 	if _, err := typolice.NewChecker().WithFormat("html"); err == nil {
 		t.Error("literal checker accepted HTML")

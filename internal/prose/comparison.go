@@ -87,7 +87,7 @@ type document struct {
 	*Matcher
 	source string
 	edits  changes
-	html   bool
+	html   htmlContext
 }
 
 func (d *document) original(start, end int) string {

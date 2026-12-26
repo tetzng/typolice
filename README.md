@@ -378,6 +378,8 @@ Inline prose protections still apply to URLs, commands, and code spans.
 
 Each match stays within one text token or label. Tags and character references
 such as `&amp;` interrupt a name. Locations refer to the original HTML bytes.
+Typolice treats CDATA inside SVG and MathML as text. In regular HTML it
+skips character references, including legacy forms such as `&copy`.
 Typolice recognizes common omitted end tags. For example, in
 `<ul><li hidden>Github<li>Github</ul>`, it checks only the second item.
 The tokenizer does not evaluate CSS or run scripts. A missing required end
