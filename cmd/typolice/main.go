@@ -30,7 +30,7 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-const usage = "Usage: typolice [--config PATH] [--prose] [--explain] [--locations] [--redact] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
+const usage = "Usage: typolice [--config PATH] [--prose] [--explain] [--locations] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
 
 func positiveLimit(dst *int) func(string) error {
 	return func(value string) error {
@@ -53,6 +53,16 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var limits resultLimits
 	flagSet.Func("max-results", "Show the first `N` suggestions across inputs and count all matches", positiveLimit(&limits.maxResults))
 	flagSet.Func("stop-after", "Stop after `N` suggestions across inputs and mark the count incomplete", positiveLimit(&limits.stopAfter))
+	var failOn typolice.Confidence
+	flagSet.Func("fail-on", "Exit 2 for high-confidence suggestions (high) or any suggestion (review)", func(value string) error {
+		level := typolice.Confidence(value)
+		if level != typolice.HighConfidence && level != typolice.NeedsReview {
+			return errors.New("expected high or review")
+		}
+		failOn = level
+		return nil
+	})
+	jsonl := flagSet.Bool("jsonl", false, "Write one JSON object per suggestion")
 	var inspect string
 	flagSet.Func("inspect", "Show the winning dictionary and rule for one whole `alias`", func(value string) error {
 		if inspect != "" || strings.TrimSpace(value) == "" {
@@ -109,6 +119,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return fail("%v\n", err)
 	}
 
+	if inspect != "" && (*jsonl || failOn != "") {
+		return fail("use --inspect without --jsonl or --fail-on\n")
+	}
 	if inspect != "" && (limits.maxResults != 0 || limits.stopAfter != 0) {
 		return fail("use --inspect without result limits\n")
 	}
@@ -177,6 +190,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	mode := plain
 	switch {
+	case *jsonl && *redact:
+		mode = redactedJSON
+	case *jsonl:
+		mode = jsonLines
 	case *redact:
 		mode = redacted
 	case *locations:
@@ -185,7 +202,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		mode = explained
 	}
 	outputError := func(message string, err error) int {
-		if mode == redacted {
+		if *redact {
 			return fail("error writing output\n")
 		}
 		return fail("%s: %v\n", message, err)
@@ -213,11 +230,15 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		if skipStdin || numFiles > len(fileValues) {
 			return 0
 		}
+		if *jsonl {
+			return fail("%s\n", usage)
+		}
 		_, _ = fmt.Fprintln(stdout, usage)
 		return 1
 	}
 
-	multiple := len(reports) > 1
+	multiple := len(reports) > 1 && !*jsonl
+	status := 0
 
 	for idx, report := range reports {
 		if multiple {
@@ -226,7 +247,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			}
 		}
 
-		if err := report.write(stdout); err != nil {
+		if (failOn == typolice.HighConfidence && report.high) || (failOn == typolice.NeedsReview && report.total > 0) {
+			status = 2
+		}
+		if err := report.write(stdout, stderr); err != nil {
 			return outputError("error writing output", err)
 		}
 
@@ -237,7 +261,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 	}
 
-	return 0
+	return status
 }
 
 func positionalText(fs *flag.FlagSet, args []string) ([]string, error) {

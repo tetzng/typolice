@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -16,7 +17,15 @@ const (
 	explained
 	located
 	redacted
+	jsonLines
+	redactedJSON
 )
+
+func (mode outputMode) redacts() bool { return mode == redacted || mode == redactedJSON }
+
+func (mode outputMode) locations() bool { return mode == located || mode == jsonLines }
+
+func (mode outputMode) offsets() bool { return mode.redacts() || mode == jsonLines }
 
 type resultLimits struct {
 	maxResults, stopAfter, seen int
@@ -29,6 +38,7 @@ func (l resultLimits) show() bool { return l.maxResults == 0 || l.seen <= l.maxR
 type report struct {
 	total      int
 	incomplete bool
+	high       bool
 	label      string
 	mode       outputMode
 	issues     []typolice.SuppressionIssue
@@ -42,7 +52,7 @@ func (mode outputMode) makeReport(checker *typolice.Checker, label string, r io.
 	previous := 0
 	store := func(d typolice.Diagnostic) {
 		start := d.Start
-		if mode == redacted {
+		if mode.redacts() {
 			d = typolice.Diagnostic{RuleID: d.RuleID, Confidence: d.Confidence}
 		} else {
 			d.Start, d.End = 0, 0
@@ -54,7 +64,7 @@ func (mode outputMode) makeReport(checker *typolice.Checker, label string, r io.
 			seen[d] = id
 		}
 		out.order = binary.AppendUvarint(out.order, id)
-		if mode == redacted {
+		if mode.offsets() {
 			out.order = binary.AppendVarint(out.order, int64(start-previous))
 			previous = start
 		}
@@ -63,9 +73,10 @@ func (mode outputMode) makeReport(checker *typolice.Checker, label string, r io.
 	visit := func(d typolice.Diagnostic, pos typolice.Position) error {
 		limits.seen++
 		out.total++
+		out.high = out.high || d.Confidence == typolice.HighConfidence
 		if limits.show() {
 			store(d)
-			if mode == located {
+			if mode.locations() {
 				out.order = binary.AppendVarint(out.order, int64(pos.Line))
 				out.order = binary.AppendVarint(out.order, int64(pos.Column))
 			}
@@ -77,7 +88,7 @@ func (mode outputMode) makeReport(checker *typolice.Checker, label string, r io.
 	}
 	var nonBlank bool
 	var err error
-	if mode == located {
+	if mode.locations() {
 		nonBlank, out.issues, err = checker.ScanLocated(r, visit)
 	} else {
 		nonBlank, out.issues, err = checker.Scan(r, func(d typolice.Diagnostic) error {
@@ -91,31 +102,45 @@ func (mode outputMode) makeReport(checker *typolice.Checker, label string, r io.
 	return out, nonBlank, err
 }
 
-func (r report) write(w io.Writer) error {
+func (r report) write(w, stderr io.Writer) error {
+	var encoder *json.Encoder
+	notices := w
+	if r.mode == jsonLines || r.mode == redactedJSON {
+		encoder = json.NewEncoder(w)
+		notices = stderr
+	}
 	for _, issue := range r.issues {
-		if _, err := fmt.Fprintf(w, "Line %d: %s\n", issue.Line, issue.Message); err != nil {
+		if _, err := fmt.Fprintf(notices, "Line %d: %s\n", issue.Line, issue.Message); err != nil {
 			return err
 		}
 	}
 	count := 0
-	position := int64(1)
+	var start int64
 	for remaining := r.order; len(remaining) > 0; count++ {
 		id, n := binary.Uvarint(remaining)
 		remaining = remaining[n:]
 		d := &r.values[id]
-		var err error
-		switch r.mode {
-		case redacted:
+		if r.mode.offsets() {
 			delta, size := binary.Varint(remaining)
 			remaining = remaining[size:]
-			position += delta
-			err = printRedacted(w, d, position)
-		case located:
+			start += delta
+		}
+		var pos typolice.Position
+		if r.mode.locations() {
 			line, size := binary.Varint(remaining)
 			remaining = remaining[size:]
 			column, size := binary.Varint(remaining)
 			remaining = remaining[size:]
-			err = printLocation(w, r.label, typolice.Position{Line: int(line), Column: int(column)}, *d)
+			pos = typolice.Position{Line: int(line), Column: int(column)}
+		}
+		var err error
+		switch r.mode {
+		case jsonLines, redactedJSON:
+			err = encoder.Encode(r.record(d, start, pos))
+		case redacted:
+			err = printRedacted(w, d, start+1)
+		case located:
+			err = printLocation(w, r.label, pos, *d)
 		case explained:
 			err = printDiagnostic(w, d)
 		default:
@@ -132,8 +157,11 @@ func (r report) write(w io.Writer) error {
 	if r.incomplete {
 		note += " (incomplete)"
 	}
+	if encoder != nil && note == "" {
+		return nil
+	}
 	if r.mode != plain {
-		_, err := fmt.Fprintf(w, "Total suggestions: %d%s\n", r.total, note)
+		_, err := fmt.Fprintf(notices, "Total suggestions: %d%s\n", r.total, note)
 		return err
 	}
 	if r.total == 0 {
