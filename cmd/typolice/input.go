@@ -8,10 +8,12 @@ import (
 	"strings"
 
 	"github.com/tetzng/typolice"
+	"github.com/tetzng/typolice/internal/files"
 )
 
 type inputs struct {
 	texts, args, files []string
+	selection          *files.Selection
 	stdin              io.Reader
 	stdinFilename      string
 	limits             resultLimits
@@ -53,16 +55,31 @@ func (in inputs) check(checker *typolice.Checker, mode outputMode) ([]report, er
 			return reports, nil
 		}
 	}
-	for i, path := range in.files {
-		label := mode.pathLabel(fmt.Sprintf("file[%d]", i+1), path)
+	index := 0
+	for _, path := range in.files {
 		before := len(reports)
-		file, err := os.Open(path) // #nosec G304 -- The caller selects the input file with --file.
+		var file io.ReadCloser
+		var err error
+		if in.selection != nil {
+			file, err = in.selection.Open(path)
+			if err == nil && file == nil {
+				if in.summary != nil {
+					in.summary.selected--
+					in.summary.excluded++
+				}
+				continue
+			}
+		} else {
+			file, err = os.Open(path) // #nosec G304 -- The caller selects the input file with --file.
+		}
+		index++
 		if err == nil {
+			label := mode.pathLabel(fmt.Sprintf("file[%d]", index), path)
 			err = errors.Join(check(label, file, false), file.Close())
 		}
 		if err != nil {
 			if mode.redacts() {
-				return reports[:before], fmt.Errorf("error reading file[%d]", i+1)
+				return reports[:before], fmt.Errorf("error reading file[%d]", index)
 			}
 			return reports[:before], fmt.Errorf("error reading file %s: %w", path, err)
 		}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/tetzng/typolice"
 	"github.com/tetzng/typolice/internal/dictionary"
+	"github.com/tetzng/typolice/internal/files"
 )
 
 type multiValue []string
@@ -30,7 +31,7 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-const usage = "Usage: typolice [--config PATH] [--prose] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
+const usage = "Usage: typolice [--config PATH] [--prose] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
 
 func positiveLimit(dst *int) func(string) error {
 	return func(value string) error {
@@ -48,7 +49,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	flagSet.SetOutput(io.Discard) // Parse errors can include private argument values.
 
 	var textValues multiValue
-	var fileValues multiValue
+	var fileValues, globs, exclude multiValue
 	var dictionaryPaths multiValue
 	var limits resultLimits
 	flagSet.Func("max-results", "Show the first `N` suggestions across inputs and count all matches", positiveLimit(&limits.maxResults))
@@ -97,6 +98,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	})
 
 	flagSet.Var(&textValues, "text", "Inline text to inspect (repeatable)")
+	flagSet.Var(&globs, "glob", "Select files by a working-directory glob such as docs/**/*.md (repeatable)")
+	flagSet.Var(&exclude, "exclude", "Skip matching files and directories with --glob (repeatable)")
 	flagSet.Var(&fileValues, "file", "File path to inspect (repeatable)")
 	flagSet.Var(&dictionaryPaths, "dictionary", "Path to JSON file with typo overrides (repeatable)")
 	flagSet.Var(&dictionaryPaths, "dict", "Alias for --dictionary")
@@ -122,6 +125,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	if *summary && (*jsonl || inspect != "") {
 		return fail("use --summary without --jsonl or --inspect\n")
+	}
+	if len(exclude) > 0 && len(globs) == 0 {
+		return fail("use --exclude with --glob\n")
+	}
+	if len(globs) > 0 && (inspect != "" || *readStdin || stdinFilename != "" || len(textValues)+len(fileValues)+len(remainingArgs) != 0) {
+		return fail("use --glob without --inspect, text, --file, or stdin\n")
 	}
 	if inspect != "" && (*jsonl || failOn != "") {
 		return fail("use --inspect without --jsonl or --fail-on\n")
@@ -223,11 +232,30 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fileValues = slices.DeleteFunc(fileValues, cfg.excludes)
 	skipStdin := cfg.excludes(stdinFilename)
 	in := inputs{texts: textValues, args: remainingArgs, files: fileValues, stdinFilename: stdinFilename, limits: limits}
+	if len(globs) > 0 {
+		root, err := os.OpenRoot(".")
+		if err != nil {
+			return fail("cannot open working directory\n")
+		}
+		defer func() { _ = root.Close() }()
+		selected, err := files.Select(root, globs, exclude, cfg.excludes)
+		if err != nil {
+			if *redact {
+				return fail("error selecting files\n")
+			}
+			return fail("error selecting files: %v\n", err)
+		}
+		in.files = selected.Paths()
+		in.selection = selected
+	}
 	if (*readStdin || stdinFilename != "") && !skipStdin {
 		in.stdin = stdin
 	}
 	if *summary {
 		in.summary = &scanSummary{excluded: numFiles - len(fileValues), redact: *redact, index: make(map[typolice.Diagnostic]int)}
+		if in.selection != nil {
+			in.summary.excluded += in.selection.Excluded
+		}
 		if skipStdin {
 			in.summary.excluded++
 		}
@@ -255,6 +283,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return status
 	}
 	if len(reports) == 0 {
+		if len(globs) > 0 {
+			return fail("no text files matched --glob\n")
+		}
 		if skipStdin || numFiles > len(fileValues) {
 			return 0
 		}
