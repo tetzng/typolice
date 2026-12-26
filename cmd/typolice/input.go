@@ -50,7 +50,7 @@ func (in inputs) check(checker *typolice.Checker, mode outputMode) ([]report, er
 			err = errors.Join(check(label, file, false), file.Close())
 		}
 		if err != nil {
-			if mode == redacted {
+			if mode.redacts() {
 				return nil, fmt.Errorf("error reading file[%d]", i+1)
 			}
 			return nil, fmt.Errorf("error reading file %s: %w", path, err)
@@ -65,7 +65,7 @@ func (in inputs) check(checker *typolice.Checker, mode outputMode) ([]report, er
 			label = mode.pathLabel(label, in.stdinFilename)
 		}
 		if err := check(label, in.stdin, len(reports) != 0); err != nil {
-			if mode == redacted {
+			if mode.redacts() {
 				return nil, errors.New("error reading stdin")
 			}
 			return nil, fmt.Errorf("error reading stdin: %w", err)
@@ -76,8 +76,10 @@ func (in inputs) check(checker *typolice.Checker, mode outputMode) ([]report, er
 
 func (mode outputMode) pathLabel(label, path string) string {
 	switch mode {
-	case redacted:
+	case redacted, redactedJSON:
 		return label
+	case jsonLines:
+		return path
 	case located:
 		return displayPath(path)
 	default:

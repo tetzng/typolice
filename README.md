@@ -99,6 +99,36 @@ The markers `⟨space⟩`, `⟨U+3000⟩`, and `⟨NBSP⟩` distinguish ordinary
 Custom aliases can also contain `⟨tab⟩`, `⟨CR⟩`, and `⟨LF⟩`.
 Only the display uses these markers. The original text and byte offsets stay intact.
 
+### Check text in CI
+
+Use `--jsonl` to write one JSON object per suggestion to standard output.
+A clean check prints nothing. Errors, suppression warnings, and notices about result limits go to standard error.
+
+```bash
+$ printf 'Title\r\n🍎 Chat　GPT' | typolice --prose --jsonl --stdin-filename README.md
+{"source":"README.md","start_byte":12,"end_byte":22,"line":2,"column":3,"typo":"Chat　GPT","preferred":"ChatGPT","rule":"spelling","severity":"high"}
+```
+
+`source` gives the file path, virtual path, or input label.
+The byte range starts at zero and excludes `end_byte`.
+`line` and `column` use the same units as `--locations`.
+`typo` keeps the original whitespace. `severity` uses the configured confidence level.
+With `--redact`, each object contains only an input label, `start_byte`, `rule`, and `severity`.
+
+Use `--fail-on=high` to fail on high-confidence suggestions.
+Use `--fail-on=review` to fail on any suggestion.
+Both flags work with human-readable output and JSON Lines.
+
+| Status | Meaning |
+| --- | --- |
+| 0 | The check succeeded and no suggestion met the selected threshold, or you omitted `--fail-on`. |
+| 1 | The command failed, for example because it could not read a file or dictionary. |
+| 2 | At least one suggestion met the `--fail-on` threshold. |
+
+`--max-results` hides suggestions without changing the exit status.
+With `--stop-after`, only suggestions found before the scan stops affect the status.
+You cannot combine `--inspect` with `--jsonl` or `--fail-on`.
+
 ### Keep text out of logs
 
 Use `--redact` to hide matches, replacements, input paths, and raw I/O errors.
@@ -244,7 +274,7 @@ Total suggestions: 4
 
 Use `--abbreviations=false` to keep `GCP`. An explicit custom alias still wins.
 Custom rules and ambiguous names such as `Open AI` need review by default.
-Suggestions leave the input unchanged and exit with status 0.
+Suggestions leave the input unchanged. By default, typolice exits with status 0 even when it finds typos.
 
 In Go, call `checker.Diagnostics(text)` to get each `Finding` with its `RuleID`, `Confidence`, `SafeToFix`, and `Reason`.
 Only high-confidence prose matches qualify for a fix. Literal matches can overlap or fall inside identifiers.
