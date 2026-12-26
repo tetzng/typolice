@@ -1,0 +1,39 @@
+name: Check documentation
+on: pull_request
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GOTOOLCHAIN: local
+      GOWORK: "off"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: project
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tetzng/typolice
+          ref: 3c47cc3c8589fc8c634e6bfd7e320cfa4a426f37 # v0.1.0
+          path: tool
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Build typolice
+        working-directory: tool
+        shell: bash
+        run: go build -o "$RUNNER_TEMP/typolice" ./cmd/typolice
+      - name: Check Markdown
+        working-directory: project
+        shell: bash
+        run: |
+          "$RUNNER_TEMP/typolice" --prose --glob 'docs/**/*.md' --redact --fail-on=high

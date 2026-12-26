@@ -71,6 +71,9 @@ def main():
     paths = sorted(ROOT.glob("*.md")) + sorted((ROOT / "docs").rglob("*.md"))
     pages = {p: p.read_text(encoding="utf-8") for p in paths}
     check_links(pages)
+    workflow = (ROOT / ".github/workflows/typolice.yml").read_text(encoding="utf-8")
+    if ("yaml", workflow) not in FENCE.findall(pages[ROOT / "docs/integrations.md"]):
+        raise SystemExit("Keep the Actions example in sync with .github/workflows/typolice.yml")
     with tempfile.TemporaryDirectory() as folder:
         scratch = Path(folder)
         readme = ROOT / "README.md"
