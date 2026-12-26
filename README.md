@@ -103,6 +103,7 @@ typolice --prose --glob 'docs/**/*.md' --emit-baseline > known.typolice
 typolice --prose --glob 'docs/**/*.md' --baseline known.typolice --locations --fail-on=review
 ```
 
+Both baseline commands check a repeated `--file` path once, in first-seen order.
 Only new suggestions count toward summaries, limits, and `--fail-on`.
 Each saved occurrence covers one match with the same path, spelling,
 replacement, rule, and confidence. Typolice matches unchanged lines first,

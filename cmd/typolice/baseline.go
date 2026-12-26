@@ -30,6 +30,20 @@ type baseline struct {
 	total     int
 }
 
+// Each path has one pool of counts, even when --file selects it twice.
+func baselinePaths(paths []string) []string {
+	seen := make(map[string]bool, len(paths))
+	unique := paths[:0]
+	for _, path := range paths {
+		key := filepath.ToSlash(path)
+		if !seen[key] {
+			seen[key] = true
+			unique = append(unique, path)
+		}
+	}
+	return unique
+}
+
 func (b *baseline) add(key string, n int) error {
 	if n > maxBaselineHits-b.total {
 		return errors.New("baseline exceeds 1048576 suggestions")

@@ -16,6 +16,28 @@ func saveBaseline(t *testing.T, args ...string) string {
 	return projectFile(t, ".", "known", data)
 }
 
+func TestBaselineRepeatedPath(t *testing.T) {
+	t.Chdir(t.TempDir())
+	projectFile(t, ".", "a.md", "old Github\n")
+	projectFile(t, ".", "b.md", "no findings\n")
+	paths := []string{"--file", "a.md", "--file", "b.md", "--file", "a.md"}
+	once, code := executeCLI(t, append([]string{"--emit-baseline"}, paths[:4]...), "")
+	repeated, status := executeCLI(t, append([]string{"--emit-baseline"}, paths...), "")
+	if code != 0 || status != 0 || once != repeated {
+		t.Errorf("single %d %q, repeated %d %q", code, once, status, repeated)
+	}
+	base := projectFile(t, ".", "known", repeated)
+	projectFile(t, ".", "a.md", "new Github\nold Github\n")
+	for _, extra := range []string{"--summary", "--locations", "--stop-after=1"} {
+		args := []string{"--baseline", base, "--fail-on=high", extra}
+		want, code := executeCLI(t, append(args, paths[:4]...), "")
+		got, status := executeCLI(t, append(args, paths...), "")
+		if code != 2 || status != 2 || got != want || (extra == "--locations" && !strings.Contains(got, "a.md:1:5:")) {
+			t.Errorf("%s: single %d %q, repeated %d %q", extra, code, want, status, got)
+		}
+	}
+}
+
 func TestBaselineEdits(t *testing.T) {
 	t.Chdir(t.TempDir())
 	projectFile(t, ".", "a.md", "old Github\nold Github\n")

@@ -164,6 +164,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		if *emitBaseline && (baselinePath != "" || *summary || *jsonl || *explain || *locations || failOn != "" || limits.maxResults != 0 || limits.stopAfter != 0) {
 			return fail("use --emit-baseline without --baseline, report formats, --fail-on or result limits\n")
 		}
+		fileValues = baselinePaths(fileValues)
 		known = &baseline{emit: *emitBaseline, counts: make(map[string]int)}
 		if baselinePath != "" {
 			if err := known.load(baselinePath); err != nil {
