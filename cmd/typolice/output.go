@@ -11,26 +11,37 @@ import (
 	"github.com/tetzng/typolice/internal/prose"
 )
 
+type outputMode int
+
+const (
+	plain outputMode = iota
+	explained
+	redacted
+)
+
 type report struct {
 	label string
 	write func(io.Writer) error
 }
 
-func makeReport(checker *typolice.Checker, explain bool, label, text string) report {
-	if !explain && !strings.Contains(text, prose.DirectivePrefix) {
+func (mode outputMode) makeReport(checker *typolice.Checker, label, text string) report {
+	if mode == plain && !strings.Contains(text, prose.DirectivePrefix) {
 		results := compact(checker.Check(text))
 		return report{label, func(w io.Writer) error { return printResults(w, results) }}
 	}
 	matches, issues := checker.CheckDocument(text)
 	var write func(io.Writer) error
-	if explain {
+	switch mode {
+	case redacted:
+		write = redactDiagnostics(matches)
+	case explained:
 		for i := range matches {
 			// The printed explanation does not include the match location.
 			matches[i].Start, matches[i].End = 0, 0
 		}
 		diagnostics := compact(matches)
 		write = func(w io.Writer) error { return printDiagnostics(w, diagnostics) }
-	} else {
+	default:
 		results := make([]typolice.CheckResult, len(matches))
 		for i, d := range matches {
 			results[i] = typolice.CheckResult{Typo: d.Typo, Preferred: d.Preferred}
@@ -88,6 +99,37 @@ func printResults(out io.Writer, results iter.Seq[typolice.CheckResult]) error {
 	}
 	_, err := fmt.Fprintf(out, "Total typos found:  %d\n", count)
 	return err
+}
+
+func printRedacted(out io.Writer, d *typolice.Diagnostic, position int64) error {
+	_, err := fmt.Fprintf(out, "[%s %s] byte %d\n", d.Confidence, d.RuleID, position)
+	return err
+}
+
+func redactDiagnostics(matches []typolice.Diagnostic) func(io.Writer) error {
+	// Store byte deltas separately so repeated findings share one entry.
+	count := len(matches)
+	deltas := make([]byte, 0, count)
+	previous := 0
+	for i, d := range matches {
+		deltas = binary.AppendVarint(deltas, int64(d.Start-previous))
+		previous = d.Start
+		matches[i] = typolice.Diagnostic{RuleID: d.RuleID, Confidence: d.Confidence}
+	}
+	diagnostics := compact(matches)
+	return func(w io.Writer) error {
+		remaining, position := deltas, int64(1)
+		for d := range diagnostics {
+			delta, n := binary.Varint(remaining)
+			remaining = remaining[n:]
+			position += delta
+			if err := printRedacted(w, &d, position); err != nil {
+				return err
+			}
+		}
+		_, err := fmt.Fprintf(w, "Total suggestions: %d\n", count)
+		return err
+	}
 }
 
 func printDiagnostic(out io.Writer, d *typolice.Diagnostic) error {
