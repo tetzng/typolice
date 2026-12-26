@@ -167,3 +167,31 @@ func TestRepeatedWordFieldScopes(t *testing.T) {
 		}
 	}
 }
+
+func TestRepeatedWordQuoteMarks(t *testing.T) {
+	base := typolice.NewProseChecker()
+	const inches = `Drive 2" screws into the the base.`
+	if got := withRepeatedWords(t, base).Check(inches); len(got) != 1 || got[0].Typo != "the the" {
+		t.Fatalf("measurement: %+v", got)
+	}
+
+	h, err := base.WithFormat("html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := withRepeatedWords(t, h)
+	for _, src := range []string{
+		`<p>&quot;the the&quot; now now.</p>`,
+		`<p>&#34;the the&#x22; now now.</p>`,
+		`<p>&ldquo;the the&rdquo; now now.</p>`,
+		`<p>&apos;don&apos;t the the&apos; now now.</p>`,
+		`<p>Drive 2&quot; screws into now now.</p>`,
+		`<p>Don't &amp; don&rsquo;t now now.</p>`,
+		`<img alt="&quot;the the&quot; now now.">`,
+	} {
+		got := c.Findings(src)
+		if len(got) != 1 || got[0].Typo != "now now" || got[0].Start != strings.Index(src, "now now") {
+			t.Errorf("%q: %+v", src, got)
+		}
+	}
+}

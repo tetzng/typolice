@@ -234,6 +234,22 @@ func (context htmlContext) referenceLength(text string) int {
 	return 0
 }
 
+// A reference remains a word boundary. Expose quotation marks to context
+// checks in isolation so they cannot join names or change source ranges.
+func (m *document) visitHTMLQuote(text string, left, right int) {
+	mark := html.UnescapeString(text[left:right])
+	switch mark {
+	case "'", "’":
+		if !WordStart(text, left) && !WordEnd(text, right) {
+			return // Contraction.
+		}
+	case "\"", "“", "”", "‘":
+	default:
+		return
+	}
+	m.visit(mark, m.offset+m.edits.original(left), nil)
+}
+
 func (m *Matcher) scanHTMLText(raw string, start int, context htmlContext, hits []Match) []Match {
 	if context == htmlAttribute && m.enterField != nil {
 		defer m.enterField(start)()

@@ -28,7 +28,10 @@ func checkRepeatedLine(d *documentChecks, line string, offset int) {
 		if !isEnglishLetter(line[i]) {
 			r, n := utf8.DecodeRuneInString(line[i:])
 			pos += n
-			if closer := quoteEnds[r]; closer != 0 && (r != '\'' || prose.WordStart(line, i)) {
+			if (r == '\'' || r == '"') && !prose.WordStart(d.source, offset+i) {
+				continue // Apostrophe or measurement, e.g. don't or 2".
+			}
+			if closer := quoteEnds[r]; closer != 0 {
 				d.repeatQuote.closer = closer
 				pos = d.repeatQuote.skip(line, pos)
 			}
