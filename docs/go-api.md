@@ -141,6 +141,22 @@ Use `ScanLocated` for a one-based `Position` with each diagnostic. LF
 starts a new line. Each code point or invalid UTF-8 byte counts as one
 column.
 
+## Stream prose before EOF
+
+Use `ScanStream` with the same callback as `ScanLocated` for plain text
+or Markdown. Each blank line or code block ends a paragraph. An open
+`ignore-start` range delays diagnostics until the closing paragraph ends
+or the input ends. A later directive can invalidate the range.
+
+Memory use depends on the longest unfinished paragraph or suppression
+range and the number of suppression issues. A single paragraph or an
+unclosed range can span the entire input. If a read or callback fails,
+the scan stops. You may already have received some diagnostics.
+
+Literal mode uses the same bounded windows as `ScanLocated`.
+For structured formats or optional checks, use `ScanLocated`.
+`ScanStream` rejects those modes before it reads the input.
+
 ## Preview corrections
 
 Call `checker.Preview(text)` on plain UTF-8 prose. Check the error before

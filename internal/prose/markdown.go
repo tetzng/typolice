@@ -16,40 +16,22 @@ func (matcher *Matcher) scanDocument(source string, offsetBase int) ([]Match, []
 	m := document{Matcher: matcher, source: source, edits: edits, offset: offsetBase}
 	var directives []Directive
 	var hits []Match
-	var fence string
-	var listIndent int
+	var fence codeFence
 	start, offset := 0, 0
 	for line := range strings.SplitAfterSeq(text, "\n") {
-		body, indent := trimIndent(line, 0)
-		body = strings.TrimRight(body, " \t\r\n")
 		end := offset + len(line)
-		if fence != "" && body != "" && indent < listIndent {
-			fence = ""
-		}
-		switch {
-		case fence != "":
-			if indent < listIndent+4 && strings.HasPrefix(body, fence) && runLength(body) == len(body) {
-				fence = ""
+		switch kind := fence.line(line); kind {
+		case codeLine, fenceLine:
+			if start < offset {
+				hits = m.scanInline(text[:offset], start, hits, &directives)
+			}
+			if kind == fenceLine {
+				m.fenceBoundary = m.offset + m.edits.original(end)
 			}
 			start = end
-		case indent >= 4:
-			hits = m.scanInline(text[:offset], start, hits, &directives)
-			start = end
-		case body == "":
+		case blankLine:
 			hits = m.scanInline(text[:end], start, hits, &directives)
 			start = end
-		default:
-			body, column := listContent(body, indent)
-			if !strings.HasPrefix(body, "```") && !strings.HasPrefix(body, "~~~") {
-				break
-			}
-			n := runLength(body)
-			if body[0] == '~' || !strings.Contains(body[n:], "`") {
-				fence, listIndent = body[:n], column
-				hits = m.scanInline(text[:offset], start, hits, &directives)
-				m.fenceBoundary = m.offset + m.edits.original(end)
-				start = end
-			}
 		}
 		offset = end
 	}
@@ -60,6 +42,49 @@ func (matcher *Matcher) scanDocument(source string, offsetBase int) ([]Match, []
 		}
 	}
 	return hits, directives
+}
+
+type codeFence struct {
+	marker     byte
+	width      int
+	listIndent int
+}
+
+type lineKind int
+
+const (
+	proseLine lineKind = iota
+	blankLine
+	codeLine
+	fenceLine
+)
+
+func (f *codeFence) line(line string) lineKind {
+	body, indent := trimIndent(line, 0)
+	body = strings.TrimRight(body, " \t\r\n")
+	if f.marker != 0 && body != "" && indent < f.listIndent {
+		f.marker = 0
+	}
+	switch {
+	case f.marker != 0:
+		if indent < f.listIndent+4 && len(body) >= f.width && body[0] == f.marker && runLength(body) == len(body) {
+			f.marker = 0
+		}
+		return codeLine
+	case indent >= 4:
+		return codeLine
+	case body == "":
+		return blankLine
+	}
+	body, column := listContent(body, indent)
+	if strings.HasPrefix(body, "```") || strings.HasPrefix(body, "~~~") {
+		n := runLength(body)
+		if body[0] == '~' || !strings.Contains(body[n:], "`") {
+			f.marker, f.width, f.listIndent = body[0], n, column
+			return fenceLine
+		}
+	}
+	return proseLine
 }
 
 func trimIndent(s string, column int) (string, int) {
