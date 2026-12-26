@@ -99,6 +99,28 @@ func validateDictionaries(dictionaries []map[string][]string, rules *projectRule
 	return nil
 }
 
+// Keep incoming chains from active built-ins, but drop literal aliases that
+// the required spaces exclude from prose (such as VSCode).
+func (p Project) activeVariants(dict map[string][]string, matcher *prose.Matcher) map[string][]string {
+	out := maps.Clone(dict)
+	for name := range p.RequiredSpaces {
+		if aliases, ok := dict[name]; ok {
+			out[name] = slices.DeleteFunc(slices.Clone(aliases), func(alias string) bool {
+				return proseTarget(matcher, alias) != name
+			})
+		}
+	}
+	return out
+}
+
+func proseTarget(matcher *prose.Matcher, alias string) string {
+	hits := matcher.Scan(alias)
+	if len(hits) == 1 && hits[0].Start == 0 && hits[0].End == len(alias) {
+		return hits[0].Preferred
+	}
+	return ""
+}
+
 const proseRule = -1
 
 func addProseRules(resolved map[string]*rule, matcher *prose.Matcher) {
@@ -109,9 +131,8 @@ func addProseRules(resolved map[string]*rule, matcher *prose.Matcher) {
 		}
 	}
 	for name := range names {
-		hits := matcher.Scan(name)
-		if len(hits) == 1 && hits[0].Start == 0 && hits[0].End == len(name) {
-			resolved[name] = &rule{preferred: hits[0].Preferred, file: proseRule}
+		if target := proseTarget(matcher, name); target != "" {
+			resolved[name] = &rule{preferred: target, file: proseRule}
 		}
 	}
 }

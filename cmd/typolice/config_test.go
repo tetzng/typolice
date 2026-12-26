@@ -166,3 +166,55 @@ func TestProseAbbreviationOverlap(t *testing.T) {
 		t.Errorf("project rule off: exit %d, got %q", code, got)
 	}
 }
+
+func TestProjectProseSpaces(t *testing.T) {
+	t.Chdir(t.TempDir())
+	cfg := projectFile(t, ".", "project.json", `{"requiredSpaces":{"Amazon EC2 Auto Scaling":[1],"VS Code":[1]},"allowTabs":true,"rules":{"spelling":"high"}}`)
+	dict := projectFile(t, ".", "team.json", `{"Team":["VSCode"]}`)
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--inspect", "AmazonEC2AutoScaling"}, "prose: no whole-alias match\n"},
+		{[]string{"--inspect", "Amazon EC2AutoScaling"}, "prose: aws\n" + `[high spelling] "Amazon EC2AutoScaling" -> "Amazon EC2 Auto Scaling" (spacing)` + "\n"},
+		{[]string{"--inspect", "Git\tHub"}, "prose: general\n" + `[review spelling] "Git\tHub" -> "GitHub" (preserve tabs)` + "\n"},
+		{[]string{"--dict", dict, "--inspect", "VSCode"}, "prose: --dictionary 1\n" + `[review custom] "VSCode" -> "Team" (custom dictionary entry)` + "\n"},
+		{[]string{"--explain", "Git\tHub VSCode"}, `[review spelling] "Git\tHub" -> "GitHub" (preserve tabs)` + "\nTotal suggestions: 1\n"},
+	} {
+		got := captureCLI(append([]string{"--config", cfg, "--prose"}, tc.args...), "")
+		if got.status != 0 || got.stderr != "" || got.stdout != tc.want {
+			t.Errorf("%q: %+v, want %q", tc.args, got, tc.want)
+		}
+	}
+	path := projectFile(t, ".", "sample.md", "Git\tHub VSCode Github\r\n")
+	got := captureCLI([]string{"--prose", "--config", cfg, "--diff", "--file", path}, "")
+	want := "--- sample.md\n+++ sample.md\n@@ -1,1 +1,1 @@\n-Git\tHub VSCode Github\r\n+Git\tHub VSCode GitHub\r\n"
+	if got.status != 0 || got.stderr != "" || got.stdout != want {
+		t.Errorf("diff: %+v, want %q", got, want)
+	}
+}
+
+func TestRejectInvalidProseSpaces(t *testing.T) {
+	dir := t.TempDir()
+	for _, body := range []string{
+		`{"allowTabs":null}`, `{"allowTabs":"true"}`, `{"allowTabs":1}`,
+		`{"requiredSpaces":null}`, `{"requiredSpaces":{"private":[1]}}`,
+		`{"requiredSpaces":{"VS Code":[1],"VS Code":[1]}}`, `{"requiredSpaces":{"GitHub":[1]}}`,
+		`{"requiredSpaces":{"VS Code":[0]}}`, `{"requiredSpaces":{"Mac OS X":[1,1]}}`,
+		`{"requiredSpaces":{"VS Code":[2]}}`, `{"requiredSpaces":{"VS Code":[null]}}`,
+		`{"requiredSpaces":{"VS Code":null}}`, `{"requiredSpaces":{"VS Code":[]}}`,
+		`{"requiredSpaces":{"VS Code":[1.5]}}`, `{"builtins":[],"requiredSpaces":{"VS Code":[1]}}`,
+	} {
+		path := projectFile(t, dir, "private.json", body)
+		got := captureCLI([]string{"--prose", "--config", path, "Github"}, "")
+		if got.status != 1 || got.stdout != "" || got.stderr == "" || strings.Contains(got.stderr, "private") {
+			t.Errorf("%s: %+v", body, got)
+		}
+	}
+	for _, body := range []string{`{"allowTabs":true}`, `{"requiredSpaces":{"VS Code":[1]}}`} {
+		path := projectFile(t, dir, "project.json", body)
+		if got := captureCLI([]string{"--config", path, "Github"}, ""); got.status != 1 || !strings.Contains(got.stderr, "prose") {
+			t.Errorf("literal mode: %+v", got)
+		}
+	}
+}

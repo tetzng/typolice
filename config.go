@@ -14,10 +14,12 @@ import (
 // Rules assigns "off", "review", or "high" to individual rule IDs.
 type Project struct {
 	SkipGeneral, SkipAWS bool
-	FoldWidth, NFC       bool   // Compare fullwidth ASCII letters and digits or canonical equivalents in prose.
-	CheckGlyphs          bool   // Review invisible and lookalike characters in built-in prose names.
-	Glossary             string // Optional "developer" glossary in prose mode.
-	AsOf                 string // Document date (YYYY-MM-DD) for Glossary. Defaults to the bundled snapshot.
+	FoldWidth, NFC       bool             // Compare fullwidth ASCII letters and digits or canonical equivalents in prose.
+	CheckGlyphs          bool             // Review invisible and lookalike characters in built-in prose names.
+	AllowTabs            bool             // Treat tabs inside built-in prose names as spaces for review only.
+	RequiredSpaces       map[string][]int // One-based spaces to require in each preferred prose name.
+	Glossary             string           // Optional "developer" glossary in prose mode.
+	AsOf                 string           // Document date (YYYY-MM-DD) for Glossary. Defaults to the bundled snapshot.
 	Dictionaries         []map[string][]string
 	JAUsage              map[string][]string // Exact examples for the optional ja-usage prose check.
 	Allow                map[string]string
@@ -49,7 +51,10 @@ func (p Project) NewChecker(proseMode bool, explicit ...map[string][]string) (*C
 	if p.CheckGlyphs && !proseMode {
 		return nil, errors.New("glyph checks require prose mode")
 	}
-	comparison := prose.Comparison{FoldWidth: p.FoldWidth, NFC: p.NFC, CheckGlyphs: p.CheckGlyphs}
+	if !proseMode && (p.AllowTabs || len(p.RequiredSpaces) > 0) {
+		return nil, errors.New("allowTabs and requiredSpaces require prose mode")
+	}
+	comparison := prose.Comparison{FoldWidth: p.FoldWidth, NFC: p.NFC, CheckGlyphs: p.CheckGlyphs, AllowTabs: p.AllowTabs}
 	overlays := explicit
 	if len(p.Dictionaries) > 0 || p.FoldWidth || p.NFC {
 		overlays = slices.Concat(p.Dictionaries, explicit)
@@ -87,7 +92,7 @@ func (p Project) NewChecker(proseMode bool, explicit ...map[string][]string) (*C
 	}
 	var m *prose.Matcher
 	if proseMode {
-		if p.SkipAWS || p.SkipGeneral || p.Glossary != "" {
+		if p.SkipAWS || p.SkipGeneral || p.Glossary != "" || len(p.RequiredSpaces) > 0 {
 			var err error
 			m, err = p.compileProse()
 			if err != nil {
@@ -99,6 +104,10 @@ func (p Project) NewChecker(proseMode bool, explicit ...map[string][]string) (*C
 		if comparison != (prose.Comparison{}) {
 			m = m.WithComparison(comparison)
 		}
+	}
+	if len(p.RequiredSpaces) > 0 && (len(overlays) > 0 || len(p.JAUsage) > 0) {
+		aws = p.activeVariants(aws, m)
+		general = p.activeVariants(general, m)
 	}
 	if len(overlays) > 0 {
 		dicts := append([]map[string][]string{aws, general}, overlays...)

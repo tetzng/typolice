@@ -258,6 +258,9 @@ func (c *Checker) CheckSource(text string) ([]Diagnostic, []SuppressionIssue, er
 func (c *Checker) diagnose(f Finding, alias, review string) Diagnostic {
 	key := c.aliasKey(alias)
 	id := c.rules.ruleID(key, f.Preferred, c.custom[key])
+	if c.rules != nil && c.rules.comparison.AllowTabs && strings.Contains(alias, "\t") {
+		return Diagnostic{Finding: f, RuleID: id, Confidence: NeedsReview, Reason: "preserve tabs"}
+	}
 	if id == RuleGlyph {
 		return Diagnostic{
 			Finding: f, RuleID: id, Confidence: NeedsReview,
@@ -301,7 +304,7 @@ func (r *projectRules) ruleID(alias, preferred string, custom bool) RuleID {
 		return RuleAbbreviation
 	case alias == "Google Cloud Platform":
 		return RuleRename
-	case preferred == "OpenAI" && strings.ContainsAny(alias, " \u00a0\u3000"):
+	case preferred == "OpenAI" && strings.ContainsAny(alias, " \t\u00a0\u3000"):
 		return RuleAmbiguous
 	}
 	prefix, _, _ := strings.Cut(preferred, " ")
