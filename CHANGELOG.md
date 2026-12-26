@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Review lowercase duplicates before internal capitals with `near-spelling`.
 - Skip partial matches ending in a long vowel inside katakana compounds in `ja-usage`.
 - Extend the optional developer glossary with six names that require review.
 - Check line comments in code fragments with `--prose --format line-comments`.

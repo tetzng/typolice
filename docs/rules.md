@@ -227,7 +227,10 @@ Total suggestions: 3
 ```
 
 The check uses active built-in names of 6 to 32 ASCII letters, including names from the selected glossary.
-It preserves case and requires a lowercase letter and a capital after the first character.
+The name must keep its case. In a development build, a doubled letter can
+include a lowercase copy immediately before a capital that follows a lowercase
+letter, as in `JavasScript`. A suggestion still requires a lowercase letter
+and a capital after the first character.
 This reduces false alarms in ordinary prose but misses some typos, such as `Gitub`.
 Dictionary matches take precedence. If more than one name fits, the check stays silent.
 Every suggestion requires review and never qualifies for an automatic fix.

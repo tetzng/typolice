@@ -106,3 +106,23 @@ func TestNearSpellingProject(t *testing.T) {
 		t.Errorf("changed existing matches: %+v", got)
 	}
 }
+
+func TestNearSpellingAtInternalCapital(t *testing.T) {
+	const text = "JavasScript GithHub"
+	if got := typolice.NewProseChecker().Check(text); len(got) != 0 {
+		t.Fatalf("disabled: %+v", got)
+	}
+	c := nearChecker(t, typolice.Project{})
+	got := c.Diagnostics(text)
+	if len(got) != 2 || got[0].Preferred != "JavaScript" || got[1].Preferred != "GitHub" {
+		t.Fatalf("repeated letters: %+v", got)
+	}
+	for _, d := range got {
+		if d.Reason != "doubled letter" || d.Confidence != typolice.NeedsReview || d.SafeToFix {
+			t.Errorf("unexpected suggestion: %+v", d)
+		}
+	}
+	if got := c.Check("JavaScript javascriptx JAVAsScript JavasScript2 xGithHub `JavasScript`"); len(got) != 0 {
+		t.Fatalf("unexpected suggestion: %+v", got)
+	}
+}
