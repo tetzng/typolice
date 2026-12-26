@@ -192,6 +192,10 @@ rehearsal and approval.
 
 Check that the release notes and [migration guide](migration.md) match
 the candidate's version, toolchain, commands and package list.
+Use absolute links in the release notes. GitHub resolves relative links
+from the repository root on the release page, even for a file in `docs/`.
+Check the links on the published page and the version in the bundled
+README's install command.
 
 ## Recover from a failure
 
