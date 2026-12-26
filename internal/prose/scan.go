@@ -30,7 +30,7 @@ func (m *Matcher) Scan(text string) []Match {
 func (m *document) scanText(text string, i int, hits []Match) []Match {
 	if m.visit != nil && i < len(text) {
 		if span := m.original(i, len(text)); span != "" {
-			m.visit(span, m.offset+m.edits.original(i), nil)
+			m.visit(span, m.offset+m.edits.original(i), nil, m.field())
 		}
 	}
 	start := i

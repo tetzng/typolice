@@ -138,7 +138,12 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive, error) {
 				}
 			}
 			switch tag {
-			case "code", "pre", "script", "style", "template", "noscript", "iframe", "noembed", "noframes", "title", "textarea", "xmp", "plaintext":
+			case "code":
+				// Visible inline code affects word boundaries but never generates findings.
+				if m.observeHTML == nil || hidden {
+					blocked, depth = tag, 1
+				}
+			case "pre", "script", "style", "template", "noscript", "iframe", "noembed", "noframes", "title", "textarea", "xmp", "plaintext":
 				blocked, depth = tag, 1
 			case "img", "area", "input":
 				if image && !hidden {
@@ -253,6 +258,12 @@ func (m *document) visitHTMLContext(text string, left, right int) {
 }
 
 func (m *Matcher) scanHTMLText(raw string, start int, context htmlContext, hits []Match) []Match {
+	if m.observeHTML != nil {
+		if context != htmlAttribute {
+			m.observeHTML(raw, start, context)
+		}
+		return hits
+	}
 	if context == htmlAttribute && m.enterField != nil {
 		defer m.enterField(start)()
 	}

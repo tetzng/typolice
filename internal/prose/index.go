@@ -12,14 +12,15 @@ import (
 
 // Matcher holds a read-only index safe for concurrent scans.
 type Matcher struct {
-	visit      func(string, int, *Message)
-	enterField func(int) func()
-	resetHead  func()
-	reference  func(string, int)
-	comparison Comparison
-	root       node
-	literal    node
-	skip       func(alias, key, preferred string, literal bool) bool
+	observeHTML func(string, int, htmlContext)
+	visit       func(string, int, *Message, Field)
+	enterField  func(int) func()
+	resetHead   func()
+	reference   func(string, int)
+	comparison  Comparison
+	root        node
+	literal     node
+	skip        func(alias, key, preferred string, literal bool) bool
 }
 
 type node struct {
@@ -159,11 +160,22 @@ func (n *node) ensure(key byte) *node {
 	return child
 }
 
+// Field bounds the original prose, comment, HTML token or decoded JSON value.
+// An inline exclusion splits a span without creating a new field.
+type Field struct {
+	Start, End int
+	html       htmlContext
+}
+
+func (m *document) field() Field {
+	return Field{m.offset, m.offset + len(m.source), m.html}
+}
+
 // WithSpan visits unprotected text and its offset. JSON offsets refer to the decoded message.
 // enterField isolates an HTML label or Go comment and returns a function to restore its surroundings.
 // resetHead discards checks performed before an explicit closing head tag.
 // reference supplies decoded HTML references and block breaks to context checks.
-func (m Matcher) WithSpan(visit func(string, int, *Message), enterField func(int) func(), resetHead func(), reference func(string, int)) *Matcher {
+func (m Matcher) WithSpan(visit func(string, int, *Message, Field), enterField func(int) func(), resetHead func(), reference func(string, int)) *Matcher {
 	m.visit = visit
 	m.enterField = enterField
 	m.resetHead = resetHead

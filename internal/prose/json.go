@@ -95,14 +95,14 @@ func (msg *Message) End() int {
 func (m *Matcher) forMessage(cursor jsonCursor, start int) *Matcher {
 	msg := &Message{start: start, cursor: cursor}
 	variables := translationVariable.FindAllStringIndex(cursor.value, -1)
-	return m.WithSpan(func(span string, offset int, _ *Message) {
+	return m.WithSpan(func(span string, offset int, _ *Message, field Field) {
 		// Each check can revisit this span, but never an earlier one.
 		msg.previous = msg.cursor
 		end := offset + len(span)
 		for len(variables) > 0 && variables[0][0] < end {
 			v := variables[0]
 			if v[0] > offset {
-				m.visit(cursor.value[offset:v[0]], offset, msg)
+				m.visit(cursor.value[offset:v[0]], offset, msg, field)
 			}
 			if v[1] > end {
 				return
@@ -111,7 +111,7 @@ func (m *Matcher) forMessage(cursor jsonCursor, start int) *Matcher {
 			variables = variables[1:]
 		}
 		if offset < end {
-			m.visit(cursor.value[offset:end], offset, msg)
+			m.visit(cursor.value[offset:end], offset, msg, field)
 		}
 	}, nil, nil, nil)
 }
