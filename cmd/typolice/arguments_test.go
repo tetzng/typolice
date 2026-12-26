@@ -77,6 +77,40 @@ func TestRunNamedStdinMatchesFile(t *testing.T) {
 	}
 }
 
+func TestNamedStdinAutoProse(t *testing.T) {
+	const content = "git hub and `Github`"
+	for _, tc := range []struct {
+		path, want string
+	}{
+		{"docs/guide.MD", "--prose"}, {"draft.Markdown", "--prose"},
+		{"notes.md.txt", "--prose=false"}, {"dir.md/README", "--prose=false"},
+	} {
+		args := []string{"--jsonl", "--stdin-filename", tc.path}
+		want := captureCLI(append(args, tc.want), content)
+		got := captureCLI(append([]string{"--prose=auto"}, args...), content)
+		if got != want || got.status != 0 || got.stdout == "" {
+			t.Errorf("%q: %+v, want %+v", tc.path, got, want)
+		}
+	}
+	args := []string{"--stdin-filename", "README.md"}
+	if got := captureCLI(append(args, "--prose=auto", "--prose=false"), content); got != captureCLI(args, content) {
+		t.Errorf("explicit literal mode: %+v", got)
+	}
+}
+
+func TestAutoProseRejectsAmbiguousInputs(t *testing.T) {
+	for _, other := range [][]string{
+		{"--stdin"}, {"--stdin-filename=a.md", "--file=b"},
+		{"--text=text", "--stdin-filename=a.md"}, {"--stdin-filename=a.md", "text"},
+		{"--stdin-filename=a.md", "--format=go"},
+	} {
+		got := captureCLI(append([]string{"--prose=auto", "--config=private"}, other...), "")
+		if got.status != 1 || !strings.Contains(got.stderr, "use --prose=auto") {
+			t.Errorf("%q: %+v", other, got)
+		}
+	}
+}
+
 func TestRunRejectsIncompatibleFlagsBeforeLoading(t *testing.T) {
 	t.Chdir(t.TempDir())
 	for _, tc := range []struct {

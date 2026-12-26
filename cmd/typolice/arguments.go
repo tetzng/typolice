@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -28,6 +29,7 @@ type arguments struct {
 	textValues, fileValues, globs, exclude multiValue
 	remainingArgs                          []string
 	readStdin                              bool
+	autoProse                              bool
 	stdinFilename                          string
 	changed                                bool
 
@@ -73,6 +75,10 @@ func parseArguments(args []string, stderr io.Writer) *arguments {
 		return nil
 	}
 	a.remainingArgs = text
+	if a.autoProse {
+		ext := filepath.Ext(a.stdinFilename)
+		a.prose = strings.EqualFold(ext, ".md") || strings.EqualFold(ext, ".markdown")
+	}
 	a.flagCount = fs.NFlag()
 	fs.Visit(func(f *flag.Flag) {
 		if f.Name == "abbreviations" {
@@ -100,7 +106,15 @@ func (a *arguments) registerFlags(fs *flag.FlagSet) {
 	fs.Func("inspect-overlaps", "Show partial dictionary overlaps in prose `text`", singleNonBlank(&a.inspectOverlaps))
 	fs.Func("inspect", "Show the winning dictionary and rule for one whole `alias`", singleNonBlank(&a.inspect))
 	fs.Func("config", "Apply one project JSON file at this `path`", singleNonBlank(&a.configPath))
-	fs.BoolVar(&a.prose, "prose", false, "Match built-in names at word boundaries with flexible case and spacing")
+	fs.BoolFunc("prose", "Match built-in names at word boundaries with flexible case and spacing. Use --prose=auto for a Markdown --stdin-filename", func(value string) error {
+		a.autoProse = value == "auto"
+		if a.autoProse {
+			return nil
+		}
+		var err error
+		a.prose, err = strconv.ParseBool(value)
+		return err
+	})
 	fs.Func("check", checkUsage, func(value string) error {
 		a.checks = append(a.checks, typolice.RuleID(value))
 		return nil

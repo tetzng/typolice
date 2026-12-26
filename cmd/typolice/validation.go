@@ -20,6 +20,10 @@ func (a *arguments) validate() error {
 		}
 	}
 
+	if a.autoProse && (a.stdinFilename == "" || hasText || len(a.fileValues)+len(a.globs) > 0 || a.format != "") {
+		return errors.New("use --prose=auto with --stdin-filename as the only input and without --format")
+	}
+
 	if a.expected != nil && !a.fix {
 		return errors.New("use --expect-sha256 with --fix")
 	}

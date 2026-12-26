@@ -2,7 +2,7 @@
 
 Use `typolice [flags] [--] [text ...]`. Without `--prose`, typolice matches
 literal substrings, including overlapping aliases and parts of identifiers.
-Use `--prose` for prose and Markdown. File extensions never select a mode.
+Use `--prose` for prose and Markdown. File extensions have no effect by default.
 
 Use `typolice --help` to list the flags and available checks.
 Run `typolice --version` alone to print the version set at build time.
@@ -27,6 +27,19 @@ printf 'Github' | typolice --prose --stdin-filename README.md
 `--stdin-filename PATH` implies `--stdin`. The path labels the input and
 participates in project exclusions. Typolice never opens that path.
 For a set of files, choose [repository patterns](#check-files-in-a-repository).
+
+In a development build, use `--prose=auto` with a single named standard
+input. For example, an editor can pass the current buffer name without
+reading the file from disk.
+
+```sh
+printf 'git hub and `Github`' | typolice --prose=auto --stdin-filename draft.md
+```
+
+The final extension `.md` or `.markdown` selects prose mode regardless of
+case. Other names select literal matching. Project exclusions still apply.
+Use `--prose` or `--prose=false` to force a mode. Omit `--format` with
+`--prose=auto`.
 
 ## Choose checks
 

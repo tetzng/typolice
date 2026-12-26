@@ -74,6 +74,11 @@ func TestProjectExclusions(t *testing.T) {
 	dir := t.TempDir()
 	cfg := projectFile(t, dir, "project.json", `{"exclude":["skip.md"]}`)
 	path := filepath.Join(dir, "skip.md")
+	var out, stderr bytes.Buffer
+	auto := []string{"--config", cfg, "--prose=auto", "--stdin-filename", path}
+	if code := run(auto, iotest.ErrReader(errors.New("unexpected read")), &out, &stderr); code != 0 || out.Len()+stderr.Len() != 0 {
+		t.Errorf("excluded Markdown input: %d %q %q", code, out.String(), stderr.String())
+	}
 	for _, other := range [][]string{nil, {"--text", "Github"}} {
 		var out, stderr bytes.Buffer
 		args := append([]string{"--config", cfg, "--file", path, "--stdin-filename", path}, other...)
