@@ -50,7 +50,10 @@ func (p Project) NewChecker(proseMode bool, explicit ...map[string][]string) (*C
 		return nil, errors.New("glyph checks require prose mode")
 	}
 	comparison := prose.Comparison{FoldWidth: p.FoldWidth, NFC: p.NFC, CheckGlyphs: p.CheckGlyphs}
-	overlays := slices.Concat(p.Dictionaries, explicit)
+	overlays := explicit
+	if len(p.Dictionaries) > 0 || p.FoldWidth || p.NFC {
+		overlays = slices.Concat(p.Dictionaries, explicit)
+	}
 	if p.FoldWidth || p.NFC {
 		if !proseMode {
 			return nil, errors.New("width folding and NFC require prose mode")
@@ -68,9 +71,12 @@ func (p Project) NewChecker(proseMode bool, explicit ...map[string][]string) (*C
 			overlays[i] = keys
 		}
 	}
-	rules := &projectRules{
-		allow: maps.Clone(p.Allow), levels: maps.Clone(p.Rules),
-		explicit: customAliases(overlays[len(p.Dictionaries):]), comparison: comparison,
+	var rules *projectRules
+	if len(p.Allow) > 0 || len(p.Rules) > 0 || len(p.JAUsage) > 0 || comparison != (prose.Comparison{}) {
+		rules = &projectRules{
+			allow: maps.Clone(p.Allow), levels: maps.Clone(p.Rules),
+			explicit: customAliases(overlays[len(p.Dictionaries):]), comparison: comparison,
+		}
 	}
 	aws, general := baseAWSVariants, baseFormatVariants
 	if p.SkipAWS {
@@ -79,7 +85,6 @@ func (p Project) NewChecker(proseMode bool, explicit ...map[string][]string) (*C
 	if p.SkipGeneral {
 		general = nil
 	}
-	dicts := append([]map[string][]string{aws, general}, overlays...)
 	var m *prose.Matcher
 	if proseMode {
 		if p.SkipAWS || p.SkipGeneral || p.Glossary != "" {
@@ -91,9 +96,12 @@ func (p Project) NewChecker(proseMode bool, explicit ...map[string][]string) (*C
 		} else {
 			m = builtInProse()
 		}
-		m = m.WithComparison(comparison)
+		if comparison != (prose.Comparison{}) {
+			m = m.WithComparison(comparison)
+		}
 	}
 	if len(overlays) > 0 {
+		dicts := append([]map[string][]string{aws, general}, overlays...)
 		if err := validateDictionaries(dicts, rules, m); err != nil {
 			return nil, err
 		}
@@ -116,19 +124,28 @@ func (p Project) NewChecker(proseMode bool, explicit ...map[string][]string) (*C
 		}
 	}
 	if proseMode {
-		return &Checker{prose: m.WithOverlays(overlays...), custom: customAliases(overlays), rules: rules}, nil
+		if len(overlays) > 0 {
+			m = m.WithOverlays(overlays...)
+		}
+		return &Checker{prose: m, custom: customAliases(overlays), rules: rules}, nil
+	}
+	if rules == nil && !p.SkipAWS && !p.SkipGeneral {
+		return NewChecker(overlays...), nil
 	}
 	c := compileChecker(aws, general, overlays)
 	c.rules = rules
 	return c, nil
 }
 
-func (r *projectRules) skip(alias, key, preferred string, custom bool) bool {
+func (r *projectRules) suppression(alias, key, preferred string, custom bool) string {
 	if r == nil || r.explicit[key] {
-		return false
+		return ""
 	}
 	if r.allow[alias] == preferred {
-		return true
+		return "project allow"
 	}
-	return r.levels[r.ruleID(key, preferred, custom)] == "off"
+	if r.levels[r.ruleID(key, preferred, custom)] == "off" {
+		return "rule off"
+	}
+	return ""
 }

@@ -10,21 +10,10 @@ import (
 	prosematch "github.com/tetzng/typolice/internal/prose"
 )
 
-func wholeAlias(c *typolice.Checker, alias string) (typolice.Diagnostic, bool) {
-	for _, d := range c.Diagnostics(alias) {
-		if d.Start == 0 && d.End == len(alias) {
-			return d, true
-		}
-	}
-	return typolice.Diagnostic{}, false
-}
-
-func (output outputMode) inspectAlias(out io.Writer, alias string, checker *typolice.Checker,
-	project typolice.Project, explicit []map[string][]string, prose, abbreviations bool,
-) error {
+func (output outputMode) inspectAlias(out io.Writer, alias string, loaded *loadedChecker, prose bool) error {
+	project := loaded.config.project
 	var sources []string
 	var disabled string
-	var winner typolice.Diagnostic
 	for _, group := range []struct {
 		name string
 		only typolice.Project
@@ -43,11 +32,10 @@ func (output outputMode) inspectAlias(out io.Writer, alias string, checker *typo
 		if err != nil {
 			return err
 		}
-		if d, found := wholeAlias(builtin, alias); found {
+		if d, _ := builtin.InspectAlias(alias); d.RuleID != "" {
 			if group.skip {
 				disabled = group.name
 			} else {
-				winner = d
 				sources = append(sources, group.name)
 			}
 		}
@@ -56,9 +44,8 @@ func (output outputMode) inspectAlias(out io.Writer, alias string, checker *typo
 	key := comparison.Key(alias)
 	add := func(label string, dictionaries []map[string][]string) {
 		for i, dict := range dictionaries {
-			for preferred, aliases := range dict {
+			for _, aliases := range dict {
 				if slices.ContainsFunc(aliases, func(a string) bool { return comparison.Key(a) == key }) {
-					winner = typolice.Diagnostic{Finding: typolice.Finding{Preferred: preferred}, RuleID: typolice.RuleCustom}
 					sources = append(sources, fmt.Sprintf("%s %d", label, i+1))
 					break
 				}
@@ -66,7 +53,7 @@ func (output outputMode) inspectAlias(out io.Writer, alias string, checker *typo
 		}
 	}
 	add("project", project.Dictionaries)
-	add("--dictionary", explicit)
+	add("--dictionary", loaded.overlays)
 
 	mode := "literal"
 	if prose {
@@ -86,35 +73,19 @@ func (output outputMode) inspectAlias(out io.Writer, alias string, checker *typo
 	if _, err := fmt.Fprintf(out, "%s: %s\n", mode, strings.Join(sources, " < ")); err != nil {
 		return err
 	}
-	if d, found := wholeAlias(checker, alias); found {
+	d, reason := loaded.checker.InspectAlias(alias)
+	if d.RuleID == "" {
+		_, err := fmt.Fprintln(out, "No whole-alias match.")
+		return err
+	}
+	if reason == "" {
 		if output == redacted {
 			return printRedacted(out, &d, 1)
 		}
 		return printDiagnostic(out, &d)
 	}
-
-	d := winner
-	found := d.Preferred != alias
-	if found && prose && d.RuleID == typolice.RuleCustom {
-		// A dictionary entry can be inside a protected path or code span.
-		probe := typolice.Project{SkipAWS: true, SkipGeneral: true, FoldWidth: project.FoldWidth, NFC: project.NFC}
-		raw, err := probe.NewChecker(true, map[string][]string{d.Preferred: {alias}})
-		if err != nil {
-			return err
-		}
-		_, found = wholeAlias(raw, alias)
-	}
-	var reason string
-	switch {
-	case found && !abbreviations && d.RuleID == typolice.RuleAbbreviation:
+	if reason == "abbreviations disabled" {
 		reason = "--abbreviations=false"
-	case found && project.Allow[alias] == d.Preferred:
-		reason = "project allow"
-	case found && project.Rules[d.RuleID] == "off":
-		reason = "rule off"
-	default:
-		_, err := fmt.Fprintln(out, "No whole-alias match.")
-		return err
 	}
 	if output == redacted {
 		_, err := fmt.Fprintf(out, "[suppressed %s] (%s)\n", d.RuleID, reason)

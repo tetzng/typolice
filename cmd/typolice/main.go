@@ -62,7 +62,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	if a.inspect != "" {
-		if err := mode.inspectAlias(stdout, a.inspect, loaded.checker, loaded.config.project, loaded.overlays, a.prose, a.abbreviations); err != nil {
+		if err := mode.inspectAlias(stdout, a.inspect, loaded, a.prose); err != nil {
 			return outputError("error inspecting alias", err)
 		}
 		return 0

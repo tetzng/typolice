@@ -50,7 +50,7 @@ func validateDictionaries(dictionaries []map[string][]string, rules *projectRule
 			active.allow = nil
 		}
 		for alias, r := range resolved {
-			if active.skip(alias, active.comparison.Key(alias), r.preferred, r.file >= 2) {
+			if active.suppression(alias, active.comparison.Key(alias), r.preferred, r.file >= 2) != "" {
 				delete(resolved, alias)
 			}
 		}
@@ -64,7 +64,7 @@ func validateDictionaries(dictionaries []map[string][]string, rules *projectRule
 				r.next = target
 			}
 			// A normalized alias can equal its own preferred spelling.
-			if r.next != nil && (r.next.preferred == r.preferred || rules.skip(r.preferred, key, r.next.preferred, r.next.file >= 2)) {
+			if r.next != nil && (r.next.preferred == r.preferred || rules.suppression(r.preferred, key, r.next.preferred, r.next.file >= 2) != "") {
 				r.next = nil
 			}
 		}

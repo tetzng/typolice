@@ -95,7 +95,7 @@ func (c *Checker) skip(alias, preferred string) bool {
 	if !c.skipAbbreviations && c.rules == nil {
 		return false
 	}
-	return c.acceptsAbbreviation(alias) || c.rules.skip(alias, alias, preferred, c.custom[alias])
+	return c.acceptsAbbreviation(alias) || c.rules.suppression(alias, alias, preferred, c.custom[alias]) != ""
 }
 
 const utf8BOM = "\ufeff"
@@ -114,7 +114,7 @@ func (doc *document) proseMatches(text string) ([]prose.Match, []SuppressionIssu
 				return false
 			}
 			custom := c.custom[key]
-			return !literal && custom || c.rules.skip(alias, key, preferred, custom)
+			return !literal && custom || c.rules.suppression(alias, key, preferred, custom) != ""
 		})
 	}
 	var checks *documentChecks
@@ -168,6 +168,41 @@ func customAliases(overlays []map[string][]string) map[string]bool {
 		}
 	}
 	return custom
+}
+
+// InspectAlias reports the dictionary correction that spans the entire alias.
+// It ignores input formats and optional document checks. A missing match,
+// including a disabled dictionary or protected text, returns zero values.
+// A suppressed match returns its finding and rule ID with a nonempty reason
+// and is never safe to fix. An active match returns the diagnostic and "".
+func (c *Checker) InspectAlias(alias string) (Diagnostic, string) {
+	// Reuse the compiled dictionaries before project exemptions can expose
+	// a shorter match in place of the whole alias.
+	probe := *c
+	probe.scanSource, probe.checks = nil, nil
+	probe.skipAbbreviations = false
+	probe.rules = nil
+	for _, f := range probe.Findings(alias) {
+		if f.Start != 0 || f.End != len(alias) {
+			continue
+		}
+		key := c.aliasKey(alias)
+		custom := c.custom[key]
+		reason := c.rules.suppression(alias, key, f.Preferred, custom)
+		if c.acceptsAbbreviation(key) {
+			reason = "abbreviations disabled"
+		}
+		if reason != "" {
+			return Diagnostic{Finding: f, RuleID: c.rules.ruleID(key, f.Preferred, custom)}, reason
+		}
+		var review string
+		if c.prose != nil {
+			line, _, _ := strings.Cut(alias, "\n")
+			review = prose.ReviewReason(line)
+		}
+		return c.diagnose(f, alias, review), ""
+	}
+	return Diagnostic{}, ""
 }
 
 // Diagnostics returns one explanation per finding, in the same order as Findings.
