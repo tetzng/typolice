@@ -11,28 +11,35 @@ func (m *Matcher) ScanDocument(text string) ([]Match, []Directive) {
 	var directives []Directive
 	var hits []Match
 	var fence string
+	var listIndent int
 	start, offset := 0, 0
 	for line := range strings.SplitAfterSeq(text, "\n") {
-		body := strings.TrimLeft(line, " ")
-		indented := len(line)-len(body) >= 4 || strings.HasPrefix(body, "\t")
+		body, indent := trimIndent(line, 0)
 		body = strings.TrimRight(body, " \t\r\n")
 		end := offset + len(line)
+		if fence != "" && body != "" && indent < listIndent {
+			fence = ""
+		}
 		switch {
 		case fence != "":
-			if !indented && strings.HasPrefix(body, fence) && runLength(body) == len(body) {
+			if indent < listIndent+4 && strings.HasPrefix(body, fence) && runLength(body) == len(body) {
 				fence = ""
 			}
 			start = end
-		case indented:
+		case indent >= 4:
 			hits = m.scanInline(text[:offset], start, hits, &directives)
 			start = end
 		case body == "":
 			hits = m.scanInline(text[:end], start, hits, &directives)
 			start = end
-		case strings.HasPrefix(body, "```") || strings.HasPrefix(body, "~~~"):
+		default:
+			body, column := listContent(body, indent)
+			if !strings.HasPrefix(body, "```") && !strings.HasPrefix(body, "~~~") {
+				break
+			}
 			n := runLength(body)
 			if body[0] == '~' || !strings.Contains(body[n:], "`") {
-				fence = body[:n]
+				fence, listIndent = body[:n], column
 				hits = m.scanInline(text[:offset], start, hits, &directives)
 				start = end
 			}
@@ -43,6 +50,40 @@ func (m *Matcher) ScanDocument(text string) ([]Match, []Directive) {
 	return hits, directives
 }
 
+func trimIndent(s string, column int) (string, int) {
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case ' ':
+			column++
+		case '\t':
+			column += 4 - column%4
+		default:
+			return s[i:], column
+		}
+	}
+	return "", column
+}
+
+func listContent(s string, indent int) (string, int) {
+	i := 0
+	if digit(s[0]) {
+		for i < len(s) && digit(s[i]) {
+			i++
+		}
+		if i > 9 || i == len(s) || (s[i] != '.' && s[i] != ')') {
+			return s, 0
+		}
+	} else if s[0] != '-' && s[0] != '+' && s[0] != '*' {
+		return s, 0
+	}
+	i++
+	content, column := trimIndent(s[i:], indent+i)
+	if padding := column - (indent + i); padding < 1 || padding > 4 {
+		return s, 0
+	}
+	return content, column
+}
+
 func runLength(s string) int {
 	n := 1
 	for n < len(s) && s[n] == s[0] {
@@ -51,14 +92,22 @@ func runLength(s string) int {
 	return n
 }
 
-func ticks(s string) iter.Seq2[int, int] {
+func ticks(s string, start int) iter.Seq2[int, int] {
 	return func(yield func(int, int) bool) {
-		for pos := 0; pos < len(s); {
-			n := strings.IndexByte(s[pos:], '`')
+		for pos := start; pos < len(s); {
+			n := strings.IndexAny(s[pos:], "`<")
 			if n < 0 {
 				return
 			}
 			pos += n
+			if s[pos] == '<' {
+				if d, ok := directive(s, pos); ok {
+					pos = d.End
+				} else {
+					pos++
+				}
+				continue
+			}
 			width := runLength(s[pos:])
 			if !yield(pos, width) {
 				return
@@ -100,8 +149,8 @@ func (m *Matcher) scanInline(text string, start int, hits []Match, directives *[
 		}
 		if text[i] == '`' {
 			if len(last) == 0 {
-				for pos, size := range ticks(text[i:]) {
-					last[size] = i + pos
+				for pos, size := range ticks(text, i) {
+					last[size] = pos
 				}
 			}
 			width := runLength(text[i:])
@@ -111,9 +160,9 @@ func (m *Matcher) scanInline(text string, start int, hits []Match, directives *[
 			}
 			hits = m.scanText(text[:i], start, hits)
 			i += width
-			for pos, size := range ticks(text[i:]) {
+			for pos, size := range ticks(text, i) {
 				if size == width {
-					i += pos + size
+					i = pos + size
 					break
 				}
 			}
