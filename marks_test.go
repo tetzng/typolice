@@ -238,3 +238,21 @@ func TestMathDelimitersInLinks(t *testing.T) {
 		}
 	}
 }
+
+func TestJSONDisplayMath(t *testing.T) {
+	c, err := markChecker(t).WithFormat("json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{
+		`{"msg":"例、$name $$x=（．\ny=次．$$。"}`,
+		`{"msg":"例、$$x=（．\ny=次．$$。"}`,
+		`{"msg":"例、$$x_{i}=（．\r\ny=次．$$を使う。"}`,
+		`{"msg":"例、$name $$x=（．\ny=次．$$。"}`,
+		`{"msg":"例、$$x=（．\n$other\n次．$$。"}`,
+		`{"msg":"例、\u0024\u0024x=（．\ny=次．\u0024\u0024。"}`,
+		`{"msg":"例、${name} です。$$x=（．\ny=次．$$。 $other"}`,
+	} {
+		checkFindings(t, c, s, nil)
+	}
+}

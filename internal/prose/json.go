@@ -137,6 +137,11 @@ func mathVariables(text string, variables [][]int) {
 		if text[v[0]] == '{' && v[0] > 0 && text[v[0]-1] == '$' {
 			v[0]--
 		}
+		// A double dollar delimits display math, including across newlines.
+		if text[v[0]] == '$' && v[0] > 0 && text[v[0]-1] == '$' {
+			v[0]++
+			continue
+		}
 		if text[v[0]] != '$' || text[v[0]+1] == '{' {
 			continue
 		}
@@ -147,7 +152,12 @@ func mathVariables(text string, variables [][]int) {
 				break
 			}
 		}
-		if end := strings.IndexAny(text[v[1]:stop], "$\n"); end >= 0 && text[v[1]+end] == '$' && !strings.HasPrefix(text[v[1]+end:], "${") {
+		end := strings.IndexAny(text[v[1]:stop], "$\n")
+		if end < 0 {
+			continue
+		}
+		tail := text[v[1]+end:]
+		if tail[0] == '$' && !strings.HasPrefix(tail, "${") && !strings.HasPrefix(tail, "$$") {
 			v[0]++
 		}
 	}
