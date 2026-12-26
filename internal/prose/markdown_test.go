@@ -60,3 +60,16 @@ func TestSplitEmphasis(t *testing.T) {
 		}
 	}
 }
+
+func TestUnpairedStarsKeepWordBoundaries(t *testing.T) {
+	m := matcher(t)
+	for _, text := range []string{"Gitlab*1 2*GITHUB", "Gitlab**1 2**GITHUB", "Gitlab*1** 2*GITHUB"} {
+		want := []prose.Match{
+			{Start: 0, End: 6, Preferred: "GitLab"},
+			{Start: len(text) - 6, End: len(text), Preferred: "GitHub"},
+		}
+		if got := m.Scan(text); !slices.Equal(got, want) {
+			t.Errorf("%q got %v want %v", text, got, want)
+		}
+	}
+}
