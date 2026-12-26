@@ -236,7 +236,7 @@ func (context htmlContext) referenceLength(text string) int {
 
 func (m *Matcher) scanHTMLText(raw string, start int, context htmlContext, hits []Match) []Match {
 	text, edits := m.comparison.transform(raw, true)
-	doc := document{Matcher: m, source: raw, edits: edits, html: context}
+	doc := document{Matcher: m, source: raw, edits: edits, offset: start, html: context}
 	first := len(hits)
 	hits = doc.scanInline(text, 0, hits, nil)
 	for i := first; i < len(hits); i++ {

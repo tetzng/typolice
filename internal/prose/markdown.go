@@ -8,8 +8,12 @@ import (
 
 // ScanDocument returns matches and standalone directives in reading order.
 func (matcher *Matcher) ScanDocument(source string) ([]Match, []Directive) {
+	return matcher.scanDocument(source, 0)
+}
+
+func (matcher *Matcher) scanDocument(source string, offsetBase int) ([]Match, []Directive) {
 	text, edits := matcher.comparison.transform(source, true)
-	m := document{Matcher: matcher, source: source, edits: edits}
+	m := document{Matcher: matcher, source: source, edits: edits, offset: offsetBase}
 	var directives []Directive
 	var hits []Match
 	var fence string

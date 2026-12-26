@@ -40,7 +40,7 @@ func (m *Matcher) ScanGo(source string) ([]Match, []Directive, error) {
 			if goDirective.MatchString(body) {
 				continue
 			}
-			found, scopes := m.ScanDocument(body)
+			found, scopes := m.scanDocument(body, start)
 			for _, h := range found {
 				h.Start += start
 				h.End += start

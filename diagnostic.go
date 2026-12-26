@@ -12,18 +12,20 @@ type RuleID string
 
 // Rule IDs stay the same across spelling variants and input modes.
 const (
-	RuleSpelling     RuleID = "spelling"
-	RuleAWSPrefix    RuleID = "aws-prefix"
-	RuleAbbreviation RuleID = "abbreviation"
-	RuleRename       RuleID = "rename"
-	RuleAmbiguous    RuleID = "ambiguous"
-	RuleCustom       RuleID = "custom"
-	RuleGlyph        RuleID = "glyph"
+	RuleSpelling          RuleID = "spelling"
+	RuleAWSPrefix         RuleID = "aws-prefix"
+	RuleAbbreviation      RuleID = "abbreviation"
+	RuleRename            RuleID = "rename"
+	RuleAmbiguous         RuleID = "ambiguous"
+	RuleCustom            RuleID = "custom"
+	RuleGlyph             RuleID = "glyph"
+	RuleAcronym           RuleID = "acronym"
+	RuleAcronymRedundancy RuleID = "acronym-redundancy"
 )
 
 func (id RuleID) valid() bool {
 	switch id {
-	case RuleSpelling, RuleAWSPrefix, RuleAbbreviation, RuleRename, RuleAmbiguous, RuleCustom, RuleGlyph:
+	case RuleSpelling, RuleAWSPrefix, RuleAbbreviation, RuleRename, RuleAmbiguous, RuleCustom, RuleGlyph, RuleAcronym, RuleAcronymRedundancy:
 		return true
 	}
 	return false
@@ -77,7 +79,8 @@ func (c *Checker) skip(alias, preferred string) bool {
 	return c.acceptsAbbreviation(alias) || c.rules.skip(alias, alias, preferred, c.custom[alias])
 }
 
-func (c *Checker) proseMatches(text string) ([]prose.Match, []SuppressionIssue, error) {
+func (doc *document) proseMatches(text string) ([]prose.Match, []SuppressionIssue, error) {
+	c := doc.Checker
 	m := c.prose
 	if c.rules != nil {
 		m = m.WithFilter(func(alias, key, preferred string, literal bool) bool {
@@ -87,6 +90,11 @@ func (c *Checker) proseMatches(text string) ([]prose.Match, []SuppressionIssue, 
 			custom := c.custom[key]
 			return !literal && custom || c.rules.skip(alias, key, preferred, custom)
 		})
+	}
+	var checks *documentChecks
+	if len(c.checks) > 0 {
+		checks = &documentChecks{Checker: c}
+		m = m.WithSpan(checks.visit)
 	}
 	var hits []prose.Match
 	var directives []prose.Directive
@@ -104,7 +112,10 @@ func (c *Checker) proseMatches(text string) ([]prose.Match, []SuppressionIssue, 
 			return c.acceptsAbbreviation(c.aliasKey(h.Alias(text)))
 		})
 	}
-	hits, issues := c.suppress(text, hits, directives)
+	if checks != nil {
+		hits, doc.reviews = checks.merge(text, hits)
+	}
+	hits, issues := doc.suppress(text, hits, directives)
 	return hits, issues, nil
 }
 
@@ -144,12 +155,17 @@ func (c *Checker) checkDocument(text string) ([]Diagnostic, []SuppressionIssue, 
 		}
 		return out, nil, nil
 	}
-	hits, issues, err := c.proseMatches(text)
+	doc := document{Checker: c}
+	hits, issues, err := doc.proseMatches(text)
 	out := make([]Diagnostic, len(hits))
 	var lineEnd int
 	var review string
 	for i, h := range hits {
 		f := proseFinding(text, h)
+		if r := doc.reviewAt(f.Start); r != nil {
+			out[i] = Diagnostic{Finding: f, RuleID: r.id, Confidence: NeedsReview, Reason: r.reason}
+			continue
+		}
 		if c.scanSource == nil && f.Start >= lineEnd {
 			start := lineEnd + strings.LastIndexByte(text[lineEnd:f.Start], '\n') + 1
 			line, _, _ := strings.Cut(text[start:], "\n")

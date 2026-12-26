@@ -38,6 +38,7 @@ func (l resultLimits) show() bool { return l.maxResults == 0 || l.seen <= l.maxR
 
 type report struct {
 	total      int
+	style      int
 	incomplete bool
 	high       bool
 	label      string
@@ -78,6 +79,9 @@ func (in *inputs) makeReport(checker *typolice.Checker, mode outputMode, label, 
 		}
 		limits.seen++
 		out.total++
+		if d.RuleID == typolice.RuleAcronymRedundancy {
+			out.style++
+		}
 		out.high = out.high || d.Confidence == typolice.HighConfidence
 		if summary != nil {
 			summary.add(d, label, pos, limits.maxResults)
@@ -157,7 +161,11 @@ func (r report) write(w, stderr io.Writer) error {
 		case explained:
 			err = printDiagnostic(w, d)
 		default:
-			_, err = fmt.Fprintf(w, "Typo: %s, Preferred: %s\n", d.Typo, d.Preferred)
+			format := "Typo: %s, Preferred: %s\n"
+			if d.RuleID == typolice.RuleAcronymRedundancy {
+				format = "Style: %s, Preferred: %s\n"
+			}
+			_, err = fmt.Fprintf(w, format, d.Typo, d.Preferred)
 		}
 		if err != nil {
 			return err
@@ -175,6 +183,10 @@ func (r report) write(w, stderr io.Writer) error {
 	}
 	if r.mode != plain {
 		_, err := fmt.Fprintf(notices, "Total suggestions: %d%s\n", r.total, note)
+		return err
+	}
+	if r.style > 0 {
+		_, err := fmt.Fprintf(w, "Total suggestions: %d (typos: %d, style: %d)%s\n", r.total, r.total-r.style, r.style, note)
 		return err
 	}
 	if r.total == 0 {
