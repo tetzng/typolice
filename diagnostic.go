@@ -116,33 +116,37 @@ func (c *Checker) CheckDocument(text string) ([]Diagnostic, []SuppressionIssue) 
 	var lineEnd int
 	var review string
 	for i, f := range findings {
-		id, confidence, reason := c.explain(f)
-		if c.prose != nil {
-			if f.Start >= lineEnd {
-				start := lineEnd + strings.LastIndexByte(text[lineEnd:f.Start], '\n') + 1
-				line, _, _ := strings.Cut(text[start:], "\n")
-				lineEnd = start + len(line) + 1
-				review = prose.ReviewReason(line)
-			}
-			switch {
-			case id != RuleCustom && strings.Contains(f.Typo, "*"):
-				confidence, reason = NeedsReview, "preserve Markdown emphasis"
-			case review != "":
-				confidence, reason = NeedsReview, review
-			}
+		if c.prose != nil && f.Start >= lineEnd {
+			start := lineEnd + strings.LastIndexByte(text[lineEnd:f.Start], '\n') + 1
+			line, _, _ := strings.Cut(text[start:], "\n")
+			lineEnd = start + len(line) + 1
+			review = prose.ReviewReason(line)
 		}
-		safe := c.prose != nil && confidence == HighConfidence
-		if c.rules != nil && !c.rules.explicit[f.Typo] {
-			if level := c.rules.levels[id]; level != "" {
-				confidence = Confidence(level)
-			}
-		}
-		out[i] = Diagnostic{
-			Finding: f, RuleID: id, Confidence: confidence, Reason: reason,
-			SafeToFix: safe && confidence == HighConfidence,
-		}
+		out[i] = c.diagnose(f, review)
 	}
 	return out, issues
+}
+
+func (c *Checker) diagnose(f Finding, review string) Diagnostic {
+	id, confidence, reason := c.explain(f)
+	if c.prose != nil {
+		switch {
+		case id != RuleCustom && strings.Contains(f.Typo, "*"):
+			confidence, reason = NeedsReview, "preserve Markdown emphasis"
+		case review != "":
+			confidence, reason = NeedsReview, review
+		}
+	}
+	safe := c.prose != nil && confidence == HighConfidence
+	if c.rules != nil && !c.rules.explicit[f.Typo] {
+		if level := c.rules.levels[id]; level != "" {
+			confidence = Confidence(level)
+		}
+	}
+	return Diagnostic{
+		Finding: f, RuleID: id, Confidence: confidence, Reason: reason,
+		SafeToFix: safe && confidence == HighConfidence,
+	}
 }
 
 func ruleID(alias, preferred string, custom bool) RuleID {

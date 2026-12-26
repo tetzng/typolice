@@ -29,14 +29,16 @@ type trieEdge struct {
 
 func compileChecker(aws, general map[string][]string, overlays []map[string][]string) *Checker {
 	trie := []trieNode{{}}
+	var maxAlias int
 	for _, dict := range append([]map[string][]string{aws, general}, overlays...) {
 		for preferred, aliases := range dict {
 			for _, alias := range aliases {
 				trie = insertAlias(trie, alias, preferred)
+				maxAlias = max(maxAlias, len(alias))
 			}
 		}
 	}
-	return &Checker{matcher: compileIndex(trie), custom: customAliases(overlays)}
+	return &Checker{matcher: compileIndex(trie), maxAlias: maxAlias, custom: customAliases(overlays)}
 }
 
 func insertAlias(trie []trieNode, alias, preferred string) []trieNode {
@@ -116,10 +118,21 @@ func (c *Checker) occurrences(text string) []occurrence {
 	if c.matcher == nil {
 		c = builtInChecker()
 	}
-	var hits []occurrence
+	return c.literalHits(nil, []byte(text), len(text))
+}
+
+func (h occurrence) finding(offset int) Finding {
+	start := offset + h.position
+	return Finding{start, start + len(h.result.Typo), h.result.Typo, h.result.Preferred}
+}
+
+func (c *Checker) literalHits(hits []occurrence, text []byte, end int) []occurrence {
 	idx := c.matcher
 	n := 0
-	for i := len(text) - 1; i >= 0; i-- {
+	for i := len(text) - 1; i >= end; i-- {
+		n = idx.advance(n, text[i])
+	}
+	for i := end - 1; i >= 0; i-- {
 		n = idx.advance(n, text[i])
 		for match := n; match != 0; match = idx.states[match].shorter {
 			r := idx.states[match].result
