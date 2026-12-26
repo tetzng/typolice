@@ -1,7 +1,7 @@
 # Rehearse a release
 
 Run these commands in a trusted checkout with an empty or absent `dist/`.
-Use Go 1.25.2 or newer with Git metadata enabled, GoReleaser 2.12.7,
+Use Go 1.26.0 or newer with Git metadata enabled, GoReleaser 2.12.7,
 Syft 1.38.2, and Python 3.9 or newer.
 The [SBOM configuration](https://goreleaser.com/customization/sbom/) uses Syft.
 Keep credentials out of the rehearsal. For offline use, cache Go dependencies

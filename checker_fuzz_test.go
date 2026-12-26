@@ -25,6 +25,11 @@ func FuzzProseDocument(f *testing.F) {
 	if err != nil {
 		f.Fatal(err)
 	}
+	html, err := normalized.WithFormat("html")
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Add(`<img alt="&amp; Github"><p>Chat GPT</p><code>TeamX`)
 	f.Add("🍎\xffＧｉｔＨｕｂ Cafe\u0301 [TeamＸ](TeamＸ)")
 	f.Add("Git\xffHub [TeamX](https://example.org/Github")
 	f.Add("Chat" + strings.Repeat(" ", 2048) + "GPT\n```sh\nGithub")
@@ -33,7 +38,7 @@ func FuzzProseDocument(f *testing.F) {
 		if len(text) > 4096 {
 			t.Skip()
 		}
-		for _, checker := range []*typolice.Checker{ordinary, normalized} {
+		for _, checker := range []*typolice.Checker{ordinary, normalized, html} {
 			doc, _ := checker.CheckDocument(text)
 			findings, results := checker.Findings(text), checker.Check(text)
 			if len(doc) != len(findings) || len(doc) != len(results) || !slices.Equal(doc, checker.Diagnostics(text)) {

@@ -19,10 +19,11 @@ func (m *Matcher) Scan(text string) []Match {
 }
 
 func (m *document) scanText(text string, i int, hits []Match) []Match {
+	start := i
 	for i < len(text) {
 		var best Match
 		var correct bool
-		if text[i] < utf8.RuneSelf && (i == 0 || !wordBefore(text[:i])) {
+		if text[i] < utf8.RuneSelf && (m.html != 0 && i == start || i == 0 || !wordBefore(text[:i])) {
 			best, correct = m.longest(text, i)
 		}
 		if len(m.literal.edges) > 0 {

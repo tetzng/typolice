@@ -3,6 +3,7 @@ package typolice
 
 import (
 	_ "embed"
+	"errors"
 	"strings"
 	"sync"
 
@@ -58,6 +59,7 @@ type Checker struct {
 	matcher           *literalIndex
 	maxAlias          int
 	prose             *prose.Matcher
+	scanSource        func(*prose.Matcher, string) ([]prose.Match, []prose.Directive)
 	custom            map[string]bool
 	skipAbbreviations bool
 	rules             *projectRules
@@ -106,6 +108,23 @@ func NewProseChecker(overlays ...map[string][]string) *Checker {
 		m = m.WithOverlays(overlays...)
 	}
 	return &Checker{prose: m, custom: customAliases(overlays)}
+}
+
+// WithFormat returns a prose checker for the specified input format.
+// HTML ("html") checks text and alternative labels at their source offsets.
+// Structured inputs never qualify for automatic fixes.
+func (c *Checker) WithFormat(format string) (*Checker, error) {
+	if c.prose == nil {
+		return nil, errors.New("input formats require prose mode")
+	}
+	out := *c
+	switch format {
+	case "html":
+		out.scanSource = (*prose.Matcher).ScanHTML
+	default:
+		return nil, errors.New("unknown input format")
+	}
+	return &out, nil
 }
 
 // Check reports spelling variants in the order they appear in text.

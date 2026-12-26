@@ -9,7 +9,7 @@ import (
 // ScanDocument returns matches and standalone directives in reading order.
 func (matcher *Matcher) ScanDocument(source string) ([]Match, []Directive) {
 	text, edits := matcher.comparison.transform(source, true)
-	m := document{matcher, source, edits}
+	m := document{Matcher: matcher, source: source, edits: edits}
 	var directives []Directive
 	var hits []Match
 	var fence string
@@ -135,7 +135,7 @@ func escaped(text string, i int) bool {
 const markup = 1
 
 var commandSecondByteOrMarkup = [256]byte{
-	'<': markup, '/': markup, '\\': markup, '@': markup, '.': markup, '[': markup, ']': markup, '\r': markup, '\n': markup, '`': markup,
+	'&': markup, '<': markup, '/': markup, '\\': markup, '@': markup, '.': markup, '[': markup, ']': markup, '\r': markup, '\n': markup, '`': markup,
 	'$': ' ', '%': ' ', 'a': 'w', 'n': 'p', 'i': 'm', 'f': 'r', 'r': 'e', 'c': 'a', 'e': 'c', 'p': 'r',
 }
 
@@ -178,7 +178,15 @@ func (m *document) scanInline(text string, start int, hits []Match, directives *
 		}
 		left, right := i, i
 		switch {
+		case text[i] == '&':
+			if m.html != 0 {
+				right += m.html.referenceLength(text[i:])
+			}
 		case text[i] == '<':
+			if m.html != 0 {
+				i++
+				continue
+			}
 			if d, ok := directive(text, i); ok {
 				right = d.End
 				if len(m.edits) > 0 {

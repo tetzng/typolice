@@ -32,7 +32,7 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-const usage = "Usage: typolice [--config PATH] [--prose [--fold-width] [--nfc] [--check-glyphs]] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--emit-baseline | --baseline PATH] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
+const usage = "Usage: typolice [--config PATH] [--prose [--format html] [--fold-width] [--nfc] [--check-glyphs]] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--emit-baseline | --baseline PATH] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
 
 func positiveLimit(dst *int) func(string) error {
 	return func(value string) error {
@@ -83,6 +83,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return nil
 	})
 	prose := flagSet.Bool("prose", false, "Match built-in names at word boundaries with flexible case and spacing")
+	var format string
+	flagSet.Func("format", "Check structured input in --prose (html)", func(value string) error {
+		if format != "" || value == "" {
+			return errors.New("expected one input format")
+		}
+		format = value
+		return nil
+	})
 	foldWidth := flagSet.Bool("fold-width", false, "Compare fullwidth ASCII letters and digits in --prose")
 	checkGlyphs := flagSet.Bool("check-glyphs", false, "Review invisible and lookalike characters in built-in names with --prose")
 	nfc := flagSet.Bool("nfc", false, "Compare canonical Unicode spellings in --prose")
@@ -137,6 +145,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return fail("%v\n", err)
 	}
 
+	if format != "" && (!*prose || inspect != "") {
+		return fail("use --format with --prose and without --inspect\n")
+	}
 	if (*foldWidth || *nfc || *checkGlyphs) && !*prose {
 		return fail("use --fold-width, --nfc and --check-glyphs only with --prose\n")
 	}
@@ -238,6 +249,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			}
 		}
 		checker = newChecker(overlays...)
+	}
+	if format != "" {
+		checker, err = checker.WithFormat(format)
+		if err != nil {
+			return fail("%v\n", err)
+		}
 	}
 	if !*abbreviations {
 		checker = checker.WithoutAbbreviations()
