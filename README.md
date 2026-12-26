@@ -1,76 +1,167 @@
 # typolice
 
-typolice is a tool to find typos in text.
+Find misspelled product names and inconsistent terms in technical writing.
+For example, typolice recognizes `gIt hUb` as a spelling of `GitHub`. You
+can keep the original text, review each suggestion, or preview a small set
+of corrections.
 
-## Installation
+```console
+$ typolice --prose "Deploy with github and Chat GPT."
+Typo: github, Preferred: GitHub
+Typo: Chat GPT, Preferred: ChatGPT
+Total typos found:  2
+```
 
-The examples below use the development version. From a checkout with Go 1.26.0
-or newer, install the command and check which build is on your path.
+## Install the development version
 
-```bash
+These examples use the current source tree. The last published version
+checked, **v0.0.2**, treats its first argument as text, even if you pass
+`--version`. Installing with `@latest` can still give you that version.
+
+From a [source checkout](https://github.com/tetzng/typolice) with Go 1.26.0
+or newer, put your Go binary directory on your `PATH` and run
+
+```sh
 go install ./cmd/typolice
 typolice --version
 ```
 
-Release builds print the injected version. Other builds report the Go module
-version when available, or `dev` when built without version information.
+An unstamped build without module version information prints `typolice dev`.
+See [Installation](docs/installation.md) for a build without installation,
+how to check your path, and how to identify an older release.
 
-The last release checked with `go install github.com/tetzng/typolice/cmd/typolice@latest`
-was v0.0.2. It reads only the first argument as text and does not support
-these flags, including `--version`. Run `go version -m "$(command -v typolice)"`
-to identify that installation.
+## Check a sentence
 
-## Usage
-```bash
-$ typolice --text "AWS S3 is an object storage service."
-Typo: AWS S3, Preferred: Amazon S3
-Total typos found:  1
+Start with `--prose` for writing. It checks whole names, tolerates
+differences in letter case and spacing, and skips Markdown code and URLs.
+Add `--explain` to see why a spelling was flagged.
 
-$ echo "Chat GPT is mentioned." | typolice --stdin
-Typo: Chat GPT, Preferred: ChatGPT
-Total typos found:  1
+```console
+$ typolice --prose --explain "AWS S3, gIt hUb, an open AI model"
+[high aws-prefix] "AWS S3" -> "Amazon S3" (S3 uses the Amazon prefix)
+[high spelling] "gIt hUb" -> "GitHub" (letter case and extra space)
+[review ambiguous] "open AI" -> "OpenAI" (check whether this refers to the company)
+Total suggestions: 3
+```
 
-$ cat custom.json
+The last phrase may describe a model, so check the context before changing
+it. A clean sentence produces a shorter report.
+
+```console
+$ typolice --prose "Use GitHub with ChatGPT."
+No typos found.
+```
+
+Without `--prose`, typolice looks for literal dictionary entries anywhere
+in the input. This mode can match inside identifiers. It reads files and
+standard input in chunks. Prose mode needs the full document in memory.
+
+## Try a file
+
+Save this line as `note.md` in a scratch directory.
+
+```markdown
+See Github, Chat GPT and `Github`.
+```
+
+Pass a path with `--file`. Positional arguments are always text. Put
+options before them, or use `--` before text that looks like a flag.
+
+```console
+$ typolice --prose --file note.md --locations
+note.md:1:5: [high spelling] "Github" -> "GitHub" (letter case)
+note.md:1:13: [high spelling] "Chat⟨space⟩GPT" -> "ChatGPT" (extra space)
+Total suggestions: 2
+```
+
+Use `--diff` to preview corrections without writing to disk. The example
+keeps the spelling inside inline code.
+
+```console
+$ typolice --prose --diff --file note.md
+--- note.md
++++ note.md
+@@ -1,1 +1,1 @@
+-See Github, Chat GPT and `Github`.
++See GitHub, ChatGPT and `Github`.
+```
+
+Review the diff in a private terminal. It includes source text. Before
+using `--fix`, read the [file safety limits](docs/cli.md#apply-corrections-to-one-file).
+For a larger project, see [file selection](docs/cli.md#check-files-in-a-repository)
+and [checking changed lines](docs/cli.md#check-changed-lines).
+
+## Add a project term
+
+Save a preferred spelling and its aliases as `team.json`.
+
+```json
 {
   "My Service": ["MyService"]
 }
-$ typolice --dictionary custom.json --text "MyService ships soon."
+```
+
+```console
+$ typolice --prose --dictionary team.json "MyService ships soon."
 Typo: MyService, Preferred: My Service
 Total typos found:  1
 ```
 
-Put flags before positional text. You can repeat `--text` and `--file` to check several inputs.
-For example, use `typolice --text "VSCode" "Chat GPT"`.
-After the first positional argument, typolice rejects double-dash options and known single-dash flags.
-Use `--` to treat all following arguments as text, as in `typolice "Chat GPT" -- "--text"`.
+Custom aliases match literally. For a shared dictionary or an exception,
+use a [project configuration](docs/configuration.md). Load it explicitly
+with `--config`. See [Dictionaries](docs/dictionaries.md) for glossary
+imports, precedence and limits.
 
-To check an unsaved document, pipe its contents to `typolice --prose --stdin-filename README.md`.
-The virtual path labels standard input when you check multiple inputs.
-Typolice never opens that path. You can omit `--stdin`.
-Use `--prose` for Markdown even when the name ends in `.md`.
+## Choose optional checks
 
-## Reference
+Enable checks individually to match your style guide. For example, check
+repeated English words or spacing between Japanese and Latin text.
 
-- [CLI flags, file selection, reports, and fixes](docs/cli.md)
-- [Project settings and suppressions](docs/configuration.md)
-- [Rules, examples, and ways to avoid false positives](docs/rules.md)
-- [Custom dictionaries and glossary imports](docs/dictionaries.md)
+```console
+$ typolice --prose --check repeated-word --explain "We use the the library."
+[review repeated-word] "the the" -> "the" (the same word appears twice)
+Total suggestions: 1
 
-## Integrations and development
+$ typolice --prose --check ja-space --explain "GitHubを使う"
+[review ja-space] "GitHub" -> "GitHub " (Japanese and Latin word spacing)
+Total suggestions: 1
+```
 
-- [GitHub Actions, JSON Lines, and editor integration](docs/integrations.md)
-- [Go API](docs/go-api.md)
-- [Architecture and correction safety](docs/architecture.md)
-- [Development and dictionary review](CONTRIBUTING.md)
+The [rule catalog](docs/rules.md) covers false positives, developer names,
+width variants, units and Japanese usage. For HTML, Go comments or JSON
+translations, select a [structured input format](docs/cli.md#check-html).
+
+## Use in CI
+
+A normal check exits with status 0 even if it finds suggestions.
+Add `--fail-on high` to fail on high-confidence findings. Use
+`--fail-on review` to include review suggestions. Both use status 2.
+Status 1 indicates an error or a usage problem.
+
+For machine-readable results, use JSON Lines. Add `--redact` to hide
+input paths and text in reports. A clean run emits no JSON records.
+
+```console
+$ typolice --prose --redact --jsonl --file note.md
+{"source":"file[1]","start_byte":4,"rule":"spelling","severity":"high"}
+{"source":"file[1]","start_byte":12,"rule":"spelling","severity":"high"}
+```
+
+## Guides
+
+- [Quickstart](docs/quickstart.md) walks through a project check.
+- [CLI reference](docs/cli.md) covers all flags, reports and exit codes.
+- [Integrations](docs/integrations.md) includes a GitHub Actions workflow and an editor example.
+- [Go API](docs/go-api.md) shows how to reuse a checker and handle errors.
+- [Architecture](docs/architecture.md) describes matching and correction safety.
+- [Performance](docs/performance.md) records measurements and tradeoffs.
+- [Contributing](CONTRIBUTING.md) explains local checks and dictionary updates.
+- [Security](SECURITY.md) describes how to report a vulnerability privately.
+- [Release guide](docs/release.md) explains how to verify packages.
 
 ## License
 
-typolice uses the [MIT license](LICENSE). Include [third-party notices](THIRD_PARTY_NOTICES.txt) with binary distributions.
+typolice is available under the [MIT license](LICENSE).
+Include the [third-party notices](THIRD_PARTY_NOTICES.txt) with binary distributions.
 
-When you update dependencies, run `go mod download` and `make licenses`.
-Review the license terms and any additional notices before updating `THIRD_PARTY_NOTICES.txt`.
-The check compares the Go license and the root `LICENSE` of each module used to build the CLI with the bundled text.
-
-## Author
-
-tetzng
+Created by tetzng.

@@ -89,3 +89,8 @@ fix. For a new rule, include a match and a similar input that should
 stay clean. Update the [rule guide](docs/rules.md) and any affected
 [CLI](docs/cli.md) or [Go API](docs/go-api.md) examples. List the checks
 you ran and any checks you skipped.
+
+When dependencies change, run `go mod download` and `make licenses`.
+Review license terms and additional notices before updating
+`THIRD_PARTY_NOTICES.txt`. The check compares the Go license and each
+linked module's root license with the bundled text.
