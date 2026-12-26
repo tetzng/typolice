@@ -297,10 +297,11 @@ For comparison, the built-in dictionaries contain 1,123 aliases totaling 21,431 
 The longest alias takes 43 bytes. The built-in dictionaries use 38,448 bytes of JSON.
 These limits apply only to CLI overrides. They exclude built-in dictionaries and maps passed to `RunWithOverlays`.
 
-The matcher reserves one trie node per alias byte, plus the root.
-Each node has two tables of 256 pointers and takes 4,168 bytes on 64-bit Go.
-The 24 KiB limit adds at most 98 MiB of trie nodes per matcher.
-The matcher also copies each new prefix. The individual length limit bounds the cost of those copies.
+The literal matcher scans bytes from the end of the input with a reverse
+Aho-Corasick trie. It allocates one node per distinct nonempty alias suffix,
+plus the root. Each node holds a table of 256 pointers and two more pointers.
+On 64-bit Go, the 24 KiB alias budget adds at most 48.375 MiB of node data.
+This excludes allocator overhead, temporary construction data, and results.
 
 ## Development
 
@@ -319,7 +320,7 @@ Use `make lint-actions` to check only GitHub Actions and Dependabot configuratio
 
 Run `make fuzz` to compare overlapping matches with a byte-by-byte search and check prose match ranges.
 `make check` runs each target for three seconds. To run the overlap check longer, use
-`go test -fuzz=FuzzFindAllOccurrences -fuzztime=1m .`.
+`go test -fuzz=FuzzLiteralFindings -fuzztime=1m .`.
 
 Run `make bench` to measure matcher construction, search, complete checks, and CLI runs over one or ten files.
 The CLI benchmark includes process startup. Its allocation counts cover the test harness only.

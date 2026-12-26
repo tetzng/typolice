@@ -3,11 +3,9 @@ package typolice
 
 import (
 	_ "embed"
-	"sort"
 	"strings"
 	"sync"
 
-	"github.com/cloudflare/ahocorasick"
 	"github.com/tetzng/typolice/internal/dictionary"
 	"github.com/tetzng/typolice/internal/prose"
 )
@@ -57,8 +55,7 @@ type Finding struct {
 // Checker checks text against a fixed set of dictionaries. Its zero value uses
 // the built-in dictionaries. Multiple goroutines may use a Checker concurrently.
 type Checker struct {
-	matcher           *ahocorasick.Matcher
-	corrections       []CheckResult
+	matcher           *literalNode
 	prose             *prose.Matcher
 	custom            map[string]bool
 	skipAbbreviations bool
@@ -110,27 +107,6 @@ func NewProseChecker(overlays ...map[string][]string) *Checker {
 	return &Checker{prose: m, custom: customAliases(overlays)}
 }
 
-func compileChecker(aws, general map[string][]string, overlays []map[string][]string) *Checker {
-	dictionaries := append([]map[string][]string{aws, general}, overlays...)
-	index := make(map[string]int)
-	var patterns []string
-	var corrections []CheckResult
-	for _, dict := range dictionaries {
-		for preferred, typos := range dict {
-			for _, typo := range typos {
-				if i, seen := index[typo]; seen {
-					corrections[i].Preferred = preferred
-					continue
-				}
-				index[typo] = len(patterns)
-				patterns = append(patterns, typo)
-				corrections = append(corrections, CheckResult{Typo: typo, Preferred: preferred})
-			}
-		}
-	}
-	return &Checker{matcher: ahocorasick.NewStringMatcher(patterns), corrections: corrections, custom: customAliases(overlays)}
-}
-
 // Check reports spelling variants in the order they appear in text.
 func (c *Checker) Check(text string) []CheckResult {
 	if c.prose != nil {
@@ -179,67 +155,10 @@ func (c *Checker) findings(text string) ([]Finding, []SuppressionIssue) {
 	return findings, nil
 }
 
-type occurrence struct {
-	position int
-	result   *CheckResult
-}
-
-func (c *Checker) occurrences(text string) []occurrence {
-	if c.matcher == nil {
-		c = builtInChecker()
-	}
-	matches := c.matcher.MatchThreadSafe([]byte(text))
-
-	var occurrences []occurrence
-	for _, matchIdx := range matches {
-		correction := &c.corrections[matchIdx]
-		if c.skip(correction.Typo, correction.Preferred) {
-			continue
-		}
-		for _, pos := range findAllOccurrences(text, correction.Typo) {
-			occurrences = append(occurrences, occurrence{
-				position: pos,
-				result:   correction,
-			})
-		}
-	}
-
-	sort.SliceStable(occurrences, func(i, j int) bool {
-		if occurrences[i].position == occurrences[j].position {
-			return occurrences[i].result.Typo < occurrences[j].result.Typo
-		}
-
-		return occurrences[i].position < occurrences[j].position
-	})
-
-	return occurrences
-}
-
 func mustLoadMap(name string, data []byte) map[string][]string {
 	m, err := dictionary.Decode(data)
 	if err != nil {
 		panic("typolice: failed to load " + name + ": " + err.Error())
 	}
 	return m
-}
-
-func findAllOccurrences(text, substr string) []int {
-	if substr == "" {
-		return nil
-	}
-
-	var positions []int
-	searchStart := 0
-	for {
-		idx := strings.Index(text[searchStart:], substr)
-		if idx == -1 {
-			break
-		}
-
-		actualIdx := searchStart + idx
-		positions = append(positions, actualIdx)
-		searchStart = actualIdx + 1
-	}
-
-	return positions
 }

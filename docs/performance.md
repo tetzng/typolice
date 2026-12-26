@@ -1,6 +1,6 @@
 # Literal search comparison
 
-Choose reverse Aho-Corasick for the next implementation. It reports all
+The literal checker uses reverse Aho-Corasick. It reports all
 occurrences in one pass, even when many aliases share a prefix. Scanning
 backward yields descending start offsets and the longest match first at
 each offset. Reversing the results gives the required start and spelling
@@ -15,7 +15,9 @@ and later dictionary overrides. Large benchmarks check each result set
 against `Checker.Findings`. These test-only engines use literal substrings.
 Prose matching has separate rules.
 
-The table shows median milliseconds with ranges and median allocations per
+The table records the original comparison. `Checker` was the previous
+implementation. In new runs, `Checker` runs the algorithm labeled `ReverseAC`
+below. The table shows median milliseconds with ranges and median allocations per
 scan. Each 1 MiB input repeats either `AWS S3\n` or the 1,123 sorted aliases
 separated by newlines. The scans returned 149,796 and 55,368 hits respectively.
 
