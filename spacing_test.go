@@ -110,3 +110,27 @@ func TestJapaneseSpacingBoundaries(t *testing.T) {
 		}
 	}
 }
+
+func TestSpacingAvoidsDictionaryAliases(t *testing.T) {
+	for _, tc := range []struct {
+		id          typolice.RuleID
+		text, alias string
+	}{
+		{typolice.RuleCounterSpace, "受付3件", "3 件"},
+		{typolice.RuleCounterCompact, "受付3 件", "3件"},
+		{typolice.RuleJAPunctuation, "例、 確認 。", "。"},
+		{typolice.RuleCounterSpace, "受付3件", "３ 件"},
+	} {
+		base, err := (typolice.Project{FoldWidth: true}).NewChecker(true, map[string][]string{"Local": {tc.alias}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := base.WithChecks(tc.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := c.Diagnostics(tc.text); !slices.Equal(got, base.Diagnostics(tc.text)) {
+			t.Errorf("%s: %+v", tc.text, got)
+		}
+	}
+}

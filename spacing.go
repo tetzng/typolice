@@ -47,7 +47,7 @@ func japaneseSpacing(id RuleID) func(*documentChecks, string, int) {
 			}
 			raw := span[left:right]
 			if raw != preferred {
-				d.suggest(id, offset+left, raw, preferred, "Japanese and Latin word spacing")
+				d.suggestSpacing(id, offset+left, raw, preferred, "Japanese and Latin word spacing")
 			}
 		}
 	}
@@ -87,7 +87,7 @@ func checkJapanesePunctuation(d *documentChecks, span string, offset int) {
 				continue
 			}
 		}
-		d.suggest(RuleJAPunctuation, offset+start, raw, strings.Trim(raw, " "), "Japanese punctuation spacing")
+		d.suggestSpacing(RuleJAPunctuation, offset+start, raw, strings.Trim(raw, " "), "Japanese punctuation spacing")
 	}
 }
 
@@ -122,7 +122,14 @@ func counterSpacing(id RuleID) func(*documentChecks, string, int) {
 			default:
 				continue
 			}
-			d.suggest(id, offset+start, raw, preferred, "Japanese counter spacing")
+			d.suggestSpacing(id, offset+start, raw, preferred, "Japanese counter spacing")
 		}
 	}
+}
+
+func (d *documentChecks) suggestSpacing(id RuleID, start int, raw, preferred, reason string) {
+	if d.custom[d.aliasKey(raw)] || d.custom[d.aliasKey(preferred)] {
+		return
+	}
+	d.suggest(id, start, raw, preferred, reason)
 }
