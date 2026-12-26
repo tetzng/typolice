@@ -100,7 +100,7 @@ func (c *Checker) scanProse(r io.Reader, visit func(Diagnostic) error, pos *Posi
 		return false, nil, err
 	}
 	text := b.String()
-	diagnostics, issues, err := c.checkDocument(text)
+	diagnostics, issues, err := c.CheckSource(text)
 	if err != nil {
 		return false, nil, err
 	}

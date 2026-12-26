@@ -27,7 +27,9 @@ func init() {
 	baseAWSVariants = mustLoadMap("data/aws_service_names.json", awsServiceNamesJSON)
 }
 
-// Run checks text against the built-in dictionaries.
+// Run checks literal spellings in the built-in dictionaries. It returns
+// each occurrence in source order, including repeated and overlapping matches.
+// Use [NewProseChecker] for word boundaries and flexible case and spacing.
 func Run(text string) []CheckResult {
 	return RunWithOverlays(text)
 }
@@ -129,8 +131,9 @@ func NewProseChecker(overlays ...map[string][]string) *Checker {
 // WithFormat returns a prose checker for the specified input format.
 // HTML ("html") checks text and alternative labels at their source offsets.
 // Go ("go") checks comments. JSON ("json") checks translation string values.
-// Use Scan or ScanLocated to detect parse errors. Other methods return no
-// findings for malformed Go or JSON input.
+// [Checker.CheckSource], [Checker.Scan] and [Checker.ScanLocated] return
+// parse errors. The convenience methods that omit errors return no findings
+// for malformed Go or JSON input.
 // Structured inputs never qualify for automatic fixes.
 func (c *Checker) WithFormat(format string) (*Checker, error) {
 	if c.prose == nil {

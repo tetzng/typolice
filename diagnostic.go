@@ -211,13 +211,17 @@ func (c *Checker) Diagnostics(text string) []Diagnostic {
 	return out
 }
 
-// CheckDocument returns Diagnostics and any invalid or unused prose directives.
+// CheckDocument returns diagnostics and any invalid or unused prose directives.
+// Use [Checker.CheckSource] to distinguish invalid input from a clean document.
 func (c *Checker) CheckDocument(text string) ([]Diagnostic, []SuppressionIssue) {
-	out, issues, _ := c.checkDocument(text)
+	out, issues, _ := c.CheckSource(text)
 	return out, issues
 }
 
-func (c *Checker) checkDocument(text string) ([]Diagnostic, []SuppressionIssue, error) {
+// CheckSource checks a complete document and reports structured input errors.
+// No partial diagnostics are returned when Go or JSON parsing fails.
+// To stop at the first failure from a reader or a callback, use [Checker.Scan].
+func (c *Checker) CheckSource(text string) ([]Diagnostic, []SuppressionIssue, error) {
 	if c.prose == nil {
 		findings := c.Findings(text)
 		out := make([]Diagnostic, len(findings))
