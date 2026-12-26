@@ -40,6 +40,7 @@ func TestRejectMalformedPatch(t *testing.T) {
 		old + "+++ b/../private\n" + addition,
 		old + "+++ \"b/..\\057private\"\n" + addition,
 		old + "+++ /private\n" + addition,
+		old + "+++ \"b/name\\000private\"\n" + addition,
 		old + "+++ b/dir\\private\n" + addition,
 		header + "@@ -1 +1,999999999999999999999 @@\n",
 		header + "@@ -1 +1,99999999 @@\n-a\n+b\n",
@@ -51,6 +52,21 @@ func TestRejectMalformedPatch(t *testing.T) {
 	} {
 		if _, err := diff.Read(strings.NewReader(patch), []string{"a.md"}); err == nil || strings.Contains(err.Error(), "private") {
 			t.Errorf("input %q: %v", patch, err)
+		}
+	}
+}
+
+func TestGitFilenames(t *testing.T) {
+	for name, path := range map[string]string{
+		"log:entry.md":      "b/log:entry.md",
+		`docs/name\part.md`: `"b/docs/name\\part.md"`,
+	} {
+		patch := "diff --git a/old.md " + path + "\n--- a/old.md\n+++ " + path + "\n@@ -1 +1 @@\n-old\n+Github\n"
+		for _, selected := range []string{name, "other.md"} {
+			changes, err := diff.Read(strings.NewReader(patch), []string{selected})
+			if err != nil || len(changes) != 1 || changes[selected].Overlaps(1, "Github") != (selected == name) {
+				t.Errorf("path %q, selection %q: %v, %v", name, selected, changes, err)
+			}
 		}
 	}
 }

@@ -173,9 +173,12 @@ func parsePath(path, prefix string) (string, bool) {
 			return "", false
 		}
 		path = value
+	} else if strings.ContainsRune(path, '\\') {
+		// Git quotes paths containing literal backslashes.
+		return "", false
 	}
 	name, ok := strings.CutPrefix(path, prefix)
-	return name, ok && name != "." && fs.ValidPath(name) && !strings.ContainsAny(name, "\\\x00:")
+	return name, ok && name != "." && fs.ValidPath(name) && !strings.ContainsRune(name, '\x00')
 }
 
 func parseRange(field string, sign byte) (int, int, bool) {
