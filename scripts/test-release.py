@@ -1,4 +1,4 @@
-"""Exercise the checker on temporary copies of a trusted snapshot."""
+"""Exercise the checker on temporary copies of trusted GoReleaser output."""
 
 import hashlib
 import json
@@ -66,6 +66,40 @@ class ReleaseTest(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0, result.stdout)
             self.assertIn(error, result.stderr)
             self.assertNotIn("Ran typolice", result.stdout)
+
+    def test_version(self):
+        for tag in ("", "v1", "v01.2.3", "v1.2.3-rc.0", "v1.2.3+metadata", "HEAD"):
+            with self.subTest(tag=tag):
+                self.check("--version", tag, error="Expected vX.Y.Z")
+        path = self.dist / "metadata.json"
+        metadata = json.loads(path.read_text())
+        tag = "v0.1.0" if metadata["tag"] != "v0.1.0" else "v0.1.0-rc.1"
+        self.check("--version", tag, error="Wrong release tag or version")
+        path.write_text(json.dumps({**metadata, "commit": "0" * 40}))
+        self.check(error="Build is from a different commit")
+
+    def test_tagged_build(self):
+        metadata = json.loads((self.dist / "metadata.json").read_text())
+        tag = metadata["tag"]
+        if tag != "v" + metadata["version"]:
+            self.skipTest("Requires a tagged release build")
+        checkout = self.root / "checkout"
+        subprocess.run(["git", "clone", "--quiet", "--local", "--no-hardlinks", ".", checkout], check=True)
+        self.root = checkout
+        self.dist = self.dist.rename(checkout / "dist")
+        self.check("--version", tag, "--sign-local")
+        self.check("--version", tag, "--verify-local")
+        extra = checkout / "untracked"
+        extra.touch()
+        self.check("--version", tag, error="Expected a clean Git checkout")
+        extra.unlink()
+        other = tag.split("-")[0] + "-rc.999999"
+        path = self.dist / "metadata.json"
+        path.write_text(json.dumps({**metadata, "tag": other, "version": other[1:]}))
+        self.check("--version", other, error=f"Expected tag {other} at HEAD")
+        path.write_text(json.dumps(metadata))
+        (checkout / "README.md").write_text("changed")
+        self.check("--version", tag, error="Expected a clean Git checkout")
 
     def test_signature(self):
         self.check("--sign-local")
