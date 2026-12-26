@@ -80,3 +80,22 @@ func TestInspectRejectsInvalidUsage(t *testing.T) {
 		}
 	}
 }
+
+func TestInspectProtectedAlias(t *testing.T) {
+	dir := t.TempDir()
+	projectFile(t, dir, "dict.json", `{"Coffee":["foo/bar","Café"]}`)
+	cfg := projectFile(t, dir, "config.json", `{"dictionaries":["dict.json"],"allow":{"Coffee":["foo/bar","Cafe\u0301"]}}`)
+	for _, tc := range []struct {
+		alias, want string
+		flags       []string
+	}{
+		{"foo/bar", "No whole-alias match.", nil},
+		{"foo/bar", "No whole-alias match.", []string{"--nfc"}},
+		{"Cafe\u0301", "[suppressed custom] \"Cafe\u0301\" (project allow)", []string{"--nfc"}},
+	} {
+		got, code := executeCLI(t, append(tc.flags, "--prose", "--config", cfg, "--inspect", tc.alias), "")
+		if code != 0 || got != "prose: project 1\n"+tc.want+"\n" {
+			t.Errorf("inspect %q with %v: exit %d, got %q", tc.alias, tc.flags, code, got)
+		}
+	}
+}

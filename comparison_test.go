@@ -126,6 +126,30 @@ func TestComparisonDictionaryValidation(t *testing.T) {
 	}
 }
 
+func TestComparisonAllowedSpellingsInChain(t *testing.T) {
+	for _, tc := range []struct{ key, raw string }{
+		{"Café", "Cafe\u0301"},
+		{"Coffee", "Ｃoffee"},
+	} {
+		p := typolice.Project{
+			NFC: true, FoldWidth: true,
+			Dictionaries: []map[string][]string{{tc.raw: {"term"}, "Drink": {tc.key}}},
+			Allow:        map[string]string{tc.key: "Drink"},
+		}
+		if _, err := p.NewChecker(true); err == nil || !strings.Contains(err.Error(), "dictionary chain") {
+			t.Errorf("allowing %q hid a chain through %q: %v", tc.key, tc.raw, err)
+		}
+		p.Allow = map[string]string{tc.raw: "Drink"}
+		c, err := p.NewChecker(true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := c.Check("term " + tc.raw + " " + tc.key); len(got) != 2 || got[0].Preferred != tc.raw || got[1].Typo != tc.key {
+			t.Errorf("wrong exemptions: %+v", got)
+		}
+	}
+}
+
 func TestNFCWholeSegments(t *testing.T) {
 	// U+0344 expands to two combining marks. Neither mark alone has a source range.
 	c, err := (typolice.Project{NFC: true}).NewChecker(true, map[string][]string{
