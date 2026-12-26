@@ -159,11 +159,32 @@ Typo: Chat GPT, Preferred: ChatGPT
 Total typos found:  2
 ```
 
-The CLI waits for the required reads to succeed before printing results. It stores
+By default, the CLI waits for the required reads to succeed before printing results. It stores
 each distinct suggestion once per input and a variable-length ID per hit.
 With `--redact`, it also stores the distance between consecutive hits.
 Memory use still grows with the number of matches. With `--prose`, the
 checker reads each document in full because Markdown can span lines.
+
+### Stream standard input
+
+In a development build, use `--stream --jsonl` with a single `--stdin`
+or `--stdin-filename`. For example, pipe Markdown paragraphs into the CLI.
+
+```sh
+printf 'Github\n\nGitlab\n' | typolice --prose --jsonl --stream --stdin
+```
+
+The CLI writes each available suggestion without retaining earlier ones.
+Literal matching reads ahead in chunks. Prose matching waits for a safe
+break, such as a blank line outside a code fence or suppression range.
+Each physical line must fit in memory, even inside a code block. A long
+paragraph or open range can still take substantial memory.
+Omit `--format` and `--check` with this option.
+
+Check the exit status before using the results. A read or write error
+returns 1 and can leave partial output. Discard that output. Warnings
+and result limits still go to standard error. Use `--redact` to hide
+input text and paths.
 
 ## Reports and exit status
 

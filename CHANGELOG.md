@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Stream standard input results with `--stream --jsonl`.
 - Receive completed Markdown blocks incrementally with `Checker.ScanStream`.
 - Select Markdown for named standard input with `--prose=auto`.
 - Inspect skipped partial overlaps with `--prose --inspect-overlaps TEXT`.

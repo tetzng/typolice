@@ -54,6 +54,7 @@ func (l resultLimits) show() bool { return l.maxResults == 0 || l.seen <= l.maxR
 
 type report struct {
 	total      int
+	emitted    int
 	style      int
 	incomplete bool
 	high       bool
@@ -63,6 +64,8 @@ type report struct {
 	values     []typolice.Diagnostic
 	order      []byte
 }
+
+var errStreamWrite = errors.New("error writing output")
 
 func (in *inputs) makeReport(checker *typolice.Checker, mode outputMode, label, path string, r io.Reader) (report, bool, error) {
 	limits, summary, lines := &in.limits, in.summary, in.changes[path]
@@ -89,6 +92,10 @@ func (in *inputs) makeReport(checker *typolice.Checker, mode outputMode, label, 
 		}
 	}
 	stop := errors.New("reached suggestion limit")
+	var stream *json.Encoder
+	if in.stream != nil {
+		stream = json.NewEncoder(in.stream)
+	}
 	visit := func(d typolice.Diagnostic, pos typolice.Position) error {
 		if lines != nil && !lines.Overlaps(pos.Line, d.Typo) {
 			return nil
@@ -99,9 +106,15 @@ func (in *inputs) makeReport(checker *typolice.Checker, mode outputMode, label, 
 			out.style++
 		}
 		out.high = out.high || d.Confidence == typolice.HighConfidence
-		if summary != nil {
+		switch {
+		case summary != nil:
 			summary.add(d, label, pos, limits.maxResults)
-		} else if limits.show() {
+		case stream != nil && limits.show():
+			if err := stream.Encode(out.record(&d, int64(d.Start), pos)); err != nil {
+				return errStreamWrite
+			}
+			out.emitted++
+		case limits.show():
 			store(d)
 			if mode.locations() {
 				out.order = binary.AppendVarint(out.order, int64(pos.Line))
@@ -116,6 +129,8 @@ func (in *inputs) makeReport(checker *typolice.Checker, mode outputMode, label, 
 	var nonBlank bool
 	var err error
 	switch {
+	case stream != nil:
+		nonBlank, out.issues, err = checker.ScanStream(r, visit)
 	case in.baseline != nil:
 		nonBlank, out.issues, err = in.baseline.scan(checker, path, r, visit)
 	case mode.locations() || lines != nil:
@@ -147,7 +162,7 @@ func (r report) write(w, stderr io.Writer) error {
 			return err
 		}
 	}
-	count := 0
+	count := r.emitted
 	var start int64
 	for remaining := r.order; len(remaining) > 0; count++ {
 		id, n := binary.Uvarint(remaining)

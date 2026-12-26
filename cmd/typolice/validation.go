@@ -11,6 +11,15 @@ func (a *arguments) validate() error {
 	hasLimits := a.limits.maxResults != 0 || a.limits.stopAfter != 0
 	hasReport := a.summary || a.jsonl || a.explain || a.locations || a.failOn != "" || hasLimits
 
+	if a.stream {
+		if !a.jsonl || !hasStdin || hasText || len(a.fileValues)+len(a.globs) > 0 {
+			return errors.New("use --stream with --jsonl and standard input only")
+		}
+		if a.format != "" || len(a.checks) > 0 {
+			return errors.New("use --stream without --format or --check")
+		}
+	}
+
 	if a.inspectOverlaps != "" {
 		if !a.prose || a.inspect != "" || a.format != "" || len(a.checks) > 0 {
 			return errors.New("use --inspect-overlaps with --prose and without --inspect, --format or --check")
