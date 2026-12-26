@@ -77,7 +77,7 @@ func (c *Checker) skip(alias, preferred string) bool {
 	return c.acceptsAbbreviation(alias) || c.rules.skip(alias, alias, preferred, c.custom[alias])
 }
 
-func (c *Checker) proseMatches(text string) ([]prose.Match, []SuppressionIssue) {
+func (c *Checker) proseMatches(text string) ([]prose.Match, []SuppressionIssue, error) {
 	m := c.prose
 	if c.rules != nil {
 		m = m.WithFilter(func(alias, key, preferred string, literal bool) bool {
@@ -88,17 +88,24 @@ func (c *Checker) proseMatches(text string) ([]prose.Match, []SuppressionIssue) 
 			return !literal && custom || c.rules.skip(alias, key, preferred, custom)
 		})
 	}
-	scan := c.scanSource
-	if scan == nil {
-		scan = (*prose.Matcher).ScanDocument
+	var hits []prose.Match
+	var directives []prose.Directive
+	if c.scanSource == nil {
+		hits, directives = m.ScanDocument(text)
+	} else {
+		var err error
+		hits, directives, err = c.scanSource(m, text)
+		if err != nil {
+			return nil, nil, err
+		}
 	}
-	hits, directives := scan(m, text)
 	if c.skipAbbreviations {
 		hits = slices.DeleteFunc(hits, func(h prose.Match) bool {
 			return c.acceptsAbbreviation(c.aliasKey(text[h.Start:h.End]))
 		})
 	}
-	return c.suppress(text, hits, directives)
+	hits, issues := c.suppress(text, hits, directives)
+	return hits, issues, nil
 }
 
 func customAliases(overlays []map[string][]string) map[string]bool {
@@ -124,7 +131,12 @@ func (c *Checker) Diagnostics(text string) []Diagnostic {
 
 // CheckDocument returns Diagnostics and any invalid or unused prose directives.
 func (c *Checker) CheckDocument(text string) ([]Diagnostic, []SuppressionIssue) {
-	findings, issues := c.findings(text)
+	out, issues, _ := c.checkDocument(text)
+	return out, issues
+}
+
+func (c *Checker) checkDocument(text string) ([]Diagnostic, []SuppressionIssue, error) {
+	findings, issues, err := c.findings(text)
 	out := make([]Diagnostic, len(findings))
 	var lineEnd int
 	var review string
@@ -137,7 +149,7 @@ func (c *Checker) CheckDocument(text string) ([]Diagnostic, []SuppressionIssue) 
 		}
 		out[i] = c.diagnose(f, review)
 	}
-	return out, issues
+	return out, issues, err
 }
 
 func (c *Checker) diagnose(f Finding, review string) Diagnostic {

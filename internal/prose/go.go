@@ -1,0 +1,77 @@
+package prose
+
+import (
+	"errors"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+var goDirective = regexp.MustCompile(`^(?:(?:line|extern|export)[ \t]|[a-z0-9]+:[a-z0-9]|[ \t]*(?:\+build\b|go:|nolint\b|lint:|#cgo\b|Code generated .* DO NOT EDIT\.))`)
+
+// ScanGo checks one comment at a time. Comment.Text drops carriage returns,
+// so only the start offset comes from the syntax tree.
+func (m *Matcher) ScanGo(source string) ([]Match, []Directive, error) {
+	files := token.NewFileSet()
+	file, err := parser.ParseFile(files, "", source, parser.ParseComments|parser.SkipObjectResolution)
+	if err != nil {
+		return nil, nil, errors.New("invalid Go source")
+	}
+	preambles := cgoPreambles(file)
+	var hits []Match
+	var directives []Directive
+	for _, group := range file.Comments {
+		if preambles[group] {
+			continue
+		}
+		for _, comment := range group.List {
+			start := files.PositionFor(comment.Pos(), false).Offset + 2
+			body := source[start:]
+			if source[start-1] == '/' {
+				if end := strings.IndexByte(body, '\n'); end >= 0 {
+					body = body[:end+1]
+				}
+			} else {
+				body, _, _ = strings.Cut(body, "*/")
+			}
+			if goDirective.MatchString(body) {
+				continue
+			}
+			found, scopes := m.ScanDocument(body)
+			for _, h := range found {
+				h.Start += start
+				h.End += start
+				hits = append(hits, h)
+			}
+			for _, d := range scopes {
+				d.Start += start
+				d.End += start
+				directives = append(directives, d)
+			}
+		}
+	}
+	return hits, directives, nil
+}
+
+func cgoPreambles(file *ast.File) map[*ast.CommentGroup]bool {
+	preambles := make(map[*ast.CommentGroup]bool)
+	for _, decl := range file.Decls {
+		group, ok := decl.(*ast.GenDecl)
+		if !ok || group.Tok != token.IMPORT {
+			break
+		}
+		for _, spec := range group.Specs {
+			imp := spec.(*ast.ImportSpec)
+			if path, _ := strconv.Unquote(imp.Path.Value); path == "C" {
+				preambles[imp.Doc] = true
+				if len(group.Specs) == 1 {
+					preambles[group.Doc] = true
+				}
+			}
+		}
+	}
+	return preambles
+}

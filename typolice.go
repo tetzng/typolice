@@ -59,7 +59,7 @@ type Checker struct {
 	matcher           *literalIndex
 	maxAlias          int
 	prose             *prose.Matcher
-	scanSource        func(*prose.Matcher, string) ([]prose.Match, []prose.Directive)
+	scanSource        func(*prose.Matcher, string) ([]prose.Match, []prose.Directive, error)
 	custom            map[string]bool
 	skipAbbreviations bool
 	rules             *projectRules
@@ -112,6 +112,8 @@ func NewProseChecker(overlays ...map[string][]string) *Checker {
 
 // WithFormat returns a prose checker for the specified input format.
 // HTML ("html") checks text and alternative labels at their source offsets.
+// Go ("go") checks comments. Use Scan or ScanLocated to detect parse errors.
+// Other methods return no findings for malformed Go source.
 // Structured inputs never qualify for automatic fixes.
 func (c *Checker) WithFormat(format string) (*Checker, error) {
 	if c.prose == nil {
@@ -119,6 +121,8 @@ func (c *Checker) WithFormat(format string) (*Checker, error) {
 	}
 	out := *c
 	switch format {
+	case "go":
+		out.scanSource = (*prose.Matcher).ScanGo
 	case "html":
 		out.scanSource = (*prose.Matcher).ScanHTML
 	default:
@@ -130,7 +134,7 @@ func (c *Checker) WithFormat(format string) (*Checker, error) {
 // Check reports spelling variants in the order they appear in text.
 func (c *Checker) Check(text string) []CheckResult {
 	if c.prose != nil {
-		hits, _ := c.proseMatches(text)
+		hits, _, _ := c.proseMatches(text)
 		results := make([]CheckResult, len(hits))
 		for i, h := range hits {
 			results[i] = CheckResult{strings.Clone(text[h.Start:h.End]), h.Preferred}
@@ -149,25 +153,25 @@ func (c *Checker) Check(text string) []CheckResult {
 // The default mode includes overlaps and sorts by start offset, then by typo.
 // Prose mode returns non-overlapping matches in reading order.
 func (c *Checker) Findings(text string) []Finding {
-	findings, _ := c.findings(text)
+	findings, _, _ := c.findings(text)
 	return findings
 }
 
-func (c *Checker) findings(text string) ([]Finding, []SuppressionIssue) {
+func (c *Checker) findings(text string) ([]Finding, []SuppressionIssue, error) {
 	if c.prose != nil {
-		hits, issues := c.proseMatches(text)
+		hits, issues, err := c.proseMatches(text)
 		findings := make([]Finding, len(hits))
 		for i, h := range hits {
 			findings[i] = Finding{h.Start, h.End, strings.Clone(text[h.Start:h.End]), h.Preferred}
 		}
-		return findings, issues
+		return findings, issues, err
 	}
 	occurrences := c.occurrences(text)
 	findings := make([]Finding, len(occurrences))
 	for i, occ := range occurrences {
 		findings[i] = occ.finding(0)
 	}
-	return findings, nil
+	return findings, nil, nil
 }
 
 func mustLoadMap(name string, data []byte) map[string][]string {

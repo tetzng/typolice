@@ -11,7 +11,7 @@ import (
 
 // ScanHTML visits source ranges before the tokenizer decodes references or
 // normalizes newlines. An unclosed protected element hides its remaining text.
-func (m *Matcher) ScanHTML(source string) ([]Match, []Directive) {
+func (m *Matcher) ScanHTML(source string) ([]Match, []Directive, error) {
 	z := html.NewTokenizer(strings.NewReader(source))
 	var hits []Match
 	var directives []Directive
@@ -28,7 +28,7 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive) {
 		offset += len(z.Raw())
 		switch kind {
 		case html.ErrorToken:
-			return hits, directives
+			return hits, directives, nil
 		case html.TextToken:
 			if depth == 0 && optional == "" {
 				if beforeBody && strings.Trim(source[start:offset], " \t\r\n\f") != "" {

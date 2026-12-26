@@ -14,7 +14,7 @@ import (
 // Scan visits the diagnostics from CheckDocument in order and returns any
 // suppression issues. Nonblank input contains at least one non-space character
 // or an invalid UTF-8 byte.
-// A read or callback error stops the scan. Earlier callbacks may have run.
+// A read, parse, or callback error stops the scan. Earlier callbacks may have run.
 // Literal checks use bounded windows. Prose checks need the whole document.
 func (c *Checker) Scan(r io.Reader, visit func(Diagnostic) error) (nonBlank bool, issues []SuppressionIssue, err error) {
 	return c.scan(r, visit, nil)
@@ -100,7 +100,10 @@ func (c *Checker) scanProse(r io.Reader, visit func(Diagnostic) error, pos *Posi
 		return false, nil, err
 	}
 	text := b.String()
-	diagnostics, issues := c.CheckDocument(text)
+	diagnostics, issues, err := c.checkDocument(text)
+	if err != nil {
+		return false, nil, err
+	}
 	previous := 0
 	var data []byte
 	if pos != nil {
