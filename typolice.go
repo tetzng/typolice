@@ -134,7 +134,7 @@ func compileChecker(aws, general map[string][]string, overlays []map[string][]st
 // Check reports spelling variants in the order they appear in text.
 func (c *Checker) Check(text string) []CheckResult {
 	if c.prose != nil {
-		hits := c.proseMatches(text)
+		hits, _ := c.proseMatches(text)
 		results := make([]CheckResult, len(hits))
 		for i, h := range hits {
 			results[i] = CheckResult{strings.Clone(text[h.Start:h.End]), h.Preferred}
@@ -153,13 +153,18 @@ func (c *Checker) Check(text string) []CheckResult {
 // The default mode includes overlaps and sorts by start offset, then by typo.
 // Prose mode returns non-overlapping matches in reading order.
 func (c *Checker) Findings(text string) []Finding {
+	findings, _ := c.findings(text)
+	return findings
+}
+
+func (c *Checker) findings(text string) ([]Finding, []SuppressionIssue) {
 	if c.prose != nil {
-		hits := c.proseMatches(text)
+		hits, issues := c.proseMatches(text)
 		findings := make([]Finding, len(hits))
 		for i, h := range hits {
 			findings[i] = Finding{h.Start, h.End, strings.Clone(text[h.Start:h.End]), h.Preferred}
 		}
-		return findings
+		return findings, issues
 	}
 	occurrences := c.occurrences(text)
 	findings := make([]Finding, len(occurrences))
@@ -171,7 +176,7 @@ func (c *Checker) Findings(text string) []Finding {
 			Preferred: occ.result.Preferred,
 		}
 	}
-	return findings
+	return findings, nil
 }
 
 type occurrence struct {

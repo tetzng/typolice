@@ -33,6 +33,23 @@ func TestMarkdown(t *testing.T) {
 	}
 }
 
+func TestListFenceBoundary(t *testing.T) {
+	m := matcher(t)
+	for _, text := range []string{
+		"- ```html\n  Github\n- Gitlab",
+		"- ```html\n  Github\n\nGitlab",
+		"- ```html\n\n  Github\n\t```\n  Gitlab",
+		"1.\t~~~\n\tGithub\n   Gitlab",
+		"```html\n\n- Github\n\t```\nGithub\n```\nGitlab",
+	} {
+		i := strings.Index(text, "Gitlab")
+		want := []prose.Match{{Start: i, End: i + 6, Preferred: "GitLab"}}
+		if got := m.Scan(text); !slices.Equal(got, want) {
+			t.Errorf("%q got %v want %v", text, got, want)
+		}
+	}
+}
+
 func TestMarkdownWithOverlays(t *testing.T) {
 	m := matcher(t).WithOverlays(map[string][]string{"Local": {"team", "a`team`", "b\n    team"}})
 	text := "a`team` b\n    team\n~~~\nteam\n~~~\nteam"

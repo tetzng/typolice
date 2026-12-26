@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"io"
 	"iter"
+	"strings"
 
 	"github.com/tetzng/typolice"
+	"github.com/tetzng/typolice/internal/prose"
 )
 
 type report struct {
@@ -15,17 +17,35 @@ type report struct {
 }
 
 func makeReport(checker *typolice.Checker, explain bool, label, text string) report {
+	if !explain && !strings.Contains(text, prose.DirectivePrefix) {
+		results := compact(checker.Check(text))
+		return report{label, func(w io.Writer) error { return printResults(w, results) }}
+	}
+	matches, issues := checker.CheckDocument(text)
+	var write func(io.Writer) error
 	if explain {
-		matches := checker.Diagnostics(text)
 		for i := range matches {
 			// The printed explanation does not include the match location.
 			matches[i].Start, matches[i].End = 0, 0
 		}
 		diagnostics := compact(matches)
-		return report{label, func(w io.Writer) error { return printDiagnostics(w, diagnostics) }}
+		write = func(w io.Writer) error { return printDiagnostics(w, diagnostics) }
+	} else {
+		results := make([]typolice.CheckResult, len(matches))
+		for i, d := range matches {
+			results[i] = typolice.CheckResult{Typo: d.Typo, Preferred: d.Preferred}
+		}
+		plain := compact(results)
+		write = func(w io.Writer) error { return printResults(w, plain) }
 	}
-	results := compact(checker.Check(text))
-	return report{label, func(w io.Writer) error { return printResults(w, results) }}
+	return report{label, func(w io.Writer) error {
+		for _, issue := range issues {
+			if _, err := fmt.Fprintf(w, "Line %d: %s\n", issue.Line, issue.Message); err != nil {
+				return err
+			}
+		}
+		return write(w)
+	}}
 }
 
 // Store each correction once per input. The first 128 distinct corrections

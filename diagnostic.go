@@ -20,6 +20,14 @@ const (
 	RuleCustom       RuleID = "custom"
 )
 
+func (id RuleID) valid() bool {
+	switch id {
+	case RuleSpelling, RuleAWSPrefix, RuleAbbreviation, RuleRename, RuleAmbiguous, RuleCustom:
+		return true
+	}
+	return false
+}
+
 // Confidence distinguishes likely errors from suggestions that need review.
 type Confidence string
 
@@ -61,7 +69,7 @@ func (c *Checker) skip(alias, preferred string) bool {
 	return c.acceptsAbbreviation(alias) || c.rules.skip(alias, preferred, c.custom[alias])
 }
 
-func (c *Checker) proseMatches(text string) []prose.Match {
+func (c *Checker) proseMatches(text string) ([]prose.Match, []SuppressionIssue) {
 	m := c.prose
 	if c.rules != nil {
 		m = m.WithFilter(func(alias, preferred string, literal bool) bool {
@@ -71,13 +79,13 @@ func (c *Checker) proseMatches(text string) []prose.Match {
 			return !literal && c.custom[alias] || c.rules.skip(alias, preferred, c.custom[alias])
 		})
 	}
-	hits := m.Scan(text)
+	hits, directives := m.ScanDocument(text)
 	if c.skipAbbreviations {
 		hits = slices.DeleteFunc(hits, func(h prose.Match) bool {
 			return c.acceptsAbbreviation(text[h.Start:h.End])
 		})
 	}
-	return hits
+	return c.suppress(text, hits, directives)
 }
 
 func customAliases(overlays []map[string][]string) map[string]bool {
@@ -97,7 +105,13 @@ func customAliases(overlays []map[string][]string) map[string]bool {
 
 // Diagnostics returns one explanation per finding, in the same order as Findings.
 func (c *Checker) Diagnostics(text string) []Diagnostic {
-	findings := c.Findings(text)
+	out, _ := c.CheckDocument(text)
+	return out
+}
+
+// CheckDocument returns Diagnostics and any invalid or unused prose directives.
+func (c *Checker) CheckDocument(text string) ([]Diagnostic, []SuppressionIssue) {
+	findings, issues := c.findings(text)
 	out := make([]Diagnostic, len(findings))
 	var lineEnd int
 	var review string
@@ -128,7 +142,7 @@ func (c *Checker) Diagnostics(text string) []Diagnostic {
 			SafeToFix: safe && confidence == HighConfidence,
 		}
 	}
-	return out
+	return out, issues
 }
 
 func ruleID(alias, preferred string, custom bool) RuleID {

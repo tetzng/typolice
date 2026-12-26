@@ -91,6 +91,35 @@ Use inline code for complex shell syntax or ambiguous arguments.
 It also skips package references such as `@scope/typescript`, `typescript@5`,
 `import ts from "typescript"`, `require("typescript")`, and `from openai import Client`.
 
+### Keep a spelling in an example
+
+With `--prose`, put each directive on its own line outside Markdown code.
+Name one [rule](#share-project-settings) and give a reason after ` -- `.
+
+```markdown
+<!-- typolice:ignore-next-line spelling -- show the original typo -->
+Chat GPT
+
+Chat GPT
+
+<!-- typolice:ignore-start spelling -- quote the old guide -->
+Github
+Gitlab
+<!-- typolice:ignore-end spelling -->
+```
+
+Typolice reports only the second `Chat GPT`. A blank line counts as the next line.
+Use the same rule ID at both ends of a range. Other rules still apply.
+An unknown rule, missing reason, nested directive, or missing or mismatched end
+leaves the affected text open to checks.
+
+After you correct the first example, the CLI prints `Line 1: unused suppression`.
+It reports invalid and unused directives separately from suggestions and omits the reasons.
+Literal mode treats comments as ordinary text.
+
+In Go, `checker.CheckDocument(text)` returns the same diagnostics as `checker.Diagnostics(text)`
+and a separate slice of `SuppressionIssue` values with one-based line numbers.
+
 ## Check several documents in Go
 
 Create one checker and reuse it across documents. The CLI does this for every invocation.
