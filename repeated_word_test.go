@@ -284,3 +284,17 @@ func TestRepeatedWordsAfterAbbreviatedYear(t *testing.T) {
 		}
 	}
 }
+
+func TestNestedRepeatedWordScopes(t *testing.T) {
+	c := withRepeatedWords(t, typolice.NewProseChecker())
+	for _, pair := range [][2]string{{"[", "]"}, {"「", "」"}, {"『", "』"}, {"“", "”"}, {"‘", "’"}} {
+		a, b := pair[0], pair[1]
+		for _, depth := range []int{2, 4, 64} {
+			src := "before before " + strings.Repeat(a+"one one ", depth) + "go go" + strings.Repeat(b+" then then ", depth-1) + b + " now now."
+			got := c.Findings(src)
+			if len(got) != 2 || got[0].Typo != "before before" || got[1].Typo != "now now" {
+				t.Errorf("pair %s%s depth %d: %d suggestions", a, b, depth, len(got))
+			}
+		}
+	}
+}

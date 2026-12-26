@@ -71,7 +71,7 @@ func isEnglishLetter(c byte) bool { return c >= 'A' && c <= 'Z' || c >= 'a' && c
 // matter in the gaps, so quotes in code, attributes and variables stay hidden.
 type lineQuote struct {
 	blocked    bool
-	open       map[rune]int
+	open       map[rune][]int
 	start, end int
 	pending    []review
 }
@@ -98,12 +98,19 @@ func (d *documentChecks) flushRepeats() {
 // Track each quote type independently. An unpaired apostrophe must not
 // prevent a later double-quoted phrase from getting its own boundaries.
 func (q *lineQuote) mark(r rune, source string, at, size int) {
-	if first, ok := q.open[r]; ok && canCloseQuote(r, source, at, size) {
-		q.pending = q.pending[:first]
-		delete(q.open, r)
-		for mark, start := range q.open {
-			if start > first {
+	if stack := q.open[r]; len(stack) != 0 && canCloseQuote(r, source, at, size) {
+		top := len(stack) - 1
+		q.pending = q.pending[:stack[top]]
+		q.open[r] = stack[:top]
+		for mark, starts := range q.open {
+			// A closed pair also discards any unmatched inner range.
+			for len(starts) != 0 && starts[len(starts)-1] > len(q.pending) {
+				starts = starts[:len(starts)-1]
+			}
+			if len(starts) == 0 {
 				delete(q.open, mark)
+			} else {
+				q.open[mark] = starts
 			}
 		}
 		return
@@ -116,9 +123,13 @@ func (q *lineQuote) mark(r rune, source string, at, size int) {
 		return
 	}
 	if q.open == nil {
-		q.open = make(map[rune]int)
+		q.open = make(map[rune][]int)
 	}
-	q.open[closer] = len(q.pending)
+	starts := q.open[closer]
+	if closer == r {
+		starts = starts[:0]
+	}
+	q.open[closer] = append(starts, len(q.pending))
 }
 
 func canCloseQuote(r rune, source string, at, size int) bool {
