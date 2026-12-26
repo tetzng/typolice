@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Select Markdown for named standard input with `--prose=auto`.
 - Inspect skipped partial overlaps with `--prose --inspect-overlaps TEXT`.
 - Select Go string literals with `--prose --format go-strings`.
 - Compare Unicode variants for selected custom names with `normalize`.
