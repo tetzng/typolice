@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/tetzng/typolice"
 )
 
 type proseExample struct {
@@ -18,13 +20,19 @@ type proseExample struct {
 		Range     []*int
 		Typo      string
 		Preferred string
+		Rule      typolice.RuleID
 	}
 }
 
 func TestProseExamples(t *testing.T) {
+	checker := typolice.NewProseChecker()
 	ids := make(map[string]bool)
 	texts := make(map[string]string)
-	for _, name := range []string{"tuning.json", "held-out.json"} {
+	for _, corpus := range []struct {
+		name    string
+		minDocs int
+	}{{"tuning.json", 14}, {"held-out.json", 18}} {
+		name := corpus.name
 		data, err := fs.ReadFile(os.DirFS("testdata/prose"), name)
 		if err != nil {
 			t.Fatal(err)
@@ -36,8 +44,8 @@ func TestProseExamples(t *testing.T) {
 		if err := json.Unmarshal(data, &examples); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if len(examples) == 0 {
-			t.Fatalf("%s: no examples", name)
+		if len(examples) < corpus.minDocs {
+			t.Fatalf("%s: got %d documents, want at least %d", name, len(examples), corpus.minDocs)
 		}
 		for i, ex := range examples {
 			if strings.TrimSpace(ex.ID) == "" || ids[ex.ID] {
@@ -59,8 +67,13 @@ func TestProseExamples(t *testing.T) {
 			}
 			texts[text] = ex.ID
 
+			got, issues := checker.CheckDocument(ex.Text)
+			if len(issues) != 0 || len(got) != len(ex.Expected) {
+				t.Errorf("%s: got %+v, issues %v, want %d suggestions", ex.ID, got, issues, len(ex.Expected))
+				continue
+			}
 			previousEnd := 0
-			for _, hit := range ex.Expected {
+			for j, hit := range ex.Expected {
 				if len(hit.Range) != 2 || hit.Range[0] == nil || hit.Range[1] == nil {
 					t.Fatalf("%s: expected two byte offsets for %q", ex.ID, hit.Typo)
 				}
@@ -70,6 +83,10 @@ func TestProseExamples(t *testing.T) {
 				}
 				if strings.TrimSpace(hit.Typo) == "" || strings.TrimSpace(hit.Preferred) == "" || hit.Preferred == hit.Typo {
 					t.Errorf("%s: invalid correction %q to %q", ex.ID, hit.Typo, hit.Preferred)
+				}
+				want := typolice.Finding{Start: start, End: end, Typo: hit.Typo, Preferred: hit.Preferred}
+				if got[j].Finding != want || got[j].RuleID != hit.Rule {
+					t.Errorf("%s suggestion %d: got %+v, want %s %+v", ex.ID, j, got[j], hit.Rule, want)
 				}
 				previousEnd = end
 			}

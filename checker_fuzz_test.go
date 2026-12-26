@@ -1,0 +1,46 @@
+package typolice_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/tetzng/typolice"
+)
+
+func TestProseInterruptedNames(t *testing.T) {
+	gap := strings.Repeat(" ", 65536)
+	text := "Git" + gap + "\xffHub Cha" + gap + "tGPT Chat" + gap + "\nGPT [Github](url"
+	start := strings.Index(text, "Github")
+	want := typolice.Finding{Start: start, End: start + 6, Typo: "Github", Preferred: "GitHub"}
+	if got := typolice.NewProseChecker().Findings(text); len(got) != 1 || got[0] != want {
+		t.Fatalf("got %d findings, want only %+v", len(got), want)
+	}
+}
+
+func FuzzProseDocument(f *testing.F) {
+	checker := typolice.NewProseChecker(map[string][]string{"Team": {"TeamX"}})
+	f.Add("Git\xffHub [TeamX](https://example.org/Github")
+	f.Add("Chat" + strings.Repeat(" ", 2048) + "GPT\n```sh\nGithub")
+	f.Add("<!-- typolice:ignore-next-line spelling -- example -->\r\nGithub AWS S3\nGit**hub**")
+	f.Fuzz(func(t *testing.T, text string) {
+		if len(text) > 4096 {
+			t.Skip()
+		}
+		doc, _ := checker.CheckDocument(text)
+		findings, results := checker.Findings(text), checker.Check(text)
+		if len(doc) != len(findings) || len(doc) != len(results) || !slices.Equal(doc, checker.Diagnostics(text)) {
+			t.Fatal("inconsistent document results")
+		}
+		end := 0
+		for i, d := range doc {
+			if d.Start < end || d.Start >= d.End || d.End > len(text) || text[d.Start:d.End] != d.Typo {
+				t.Fatalf("invalid range: %+v", d)
+			}
+			if d.Finding != findings[i] || d.Typo != results[i].Typo || d.Preferred != results[i].Preferred {
+				t.Fatalf("suggestion %d: %+v, finding %+v, result %+v", i, d, findings[i], results[i])
+			}
+			end = d.End
+		}
+	})
+}
