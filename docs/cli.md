@@ -181,10 +181,12 @@ Each physical line must fit in memory, even inside a code block. A long
 paragraph or open range can still take substantial memory.
 Omit `--format` and `--check` with this option.
 
-Check the exit status before using the results. A read or write error
-returns 1 and can leave partial output. Discard that output. Warnings
-and result limits still go to standard error. Use `--redact` to hide
-input text and paths.
+Check how the process ended before using the results. Discard partial
+output if typolice reports a read or write error (status 1) or exits
+on a signal. On Unix, closing the read end of the pipe can terminate
+typolice with `SIGPIPE` before it can report an error. Warnings and
+result limits still go to standard error. Use `--redact` to hide input
+text and paths.
 
 ## Reports and exit status
 
