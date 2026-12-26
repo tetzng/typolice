@@ -66,6 +66,10 @@ type documentChecks struct {
 	extra       []review
 }
 
+func (d *documentChecks) resetHead() {
+	*d = documentChecks{Checker: d.Checker, source: d.source}
+}
+
 type definition struct {
 	name       string
 	start, end int

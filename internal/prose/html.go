@@ -69,6 +69,9 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive, error) {
 				// An explicit close discards stray text inside the head.
 				beforeBody = false
 				hits = hits[:headHits]
+				if m.resetHead != nil {
+					m.resetHead()
+				}
 				directives = directives[:headDirectives]
 				headHits = -1
 			}
@@ -272,4 +275,19 @@ func MarkEnd(source string, start, size int) int {
 		return start + htmlText.referenceLength(source[start:])
 	}
 	return start + size
+}
+
+// MarkStart tests the word boundary before a quote. A numeric reference
+// can stand for a digit or letter, as in a measurement written as &#50;&quot;.
+func MarkStart(source string, at int) bool {
+	if at > 0 && source[at-1] == ';' {
+		before := strings.TrimRight(source[:at-1], "0123456789abcdefABCDEFxX")
+		if strings.HasSuffix(before, "&#") {
+			decoded := html.UnescapeString(source[len(before)-2 : at])
+			if utf8.RuneCountInString(decoded) == 1 {
+				return !wordBefore(decoded)
+			}
+		}
+	}
+	return WordStart(source, at)
 }

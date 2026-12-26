@@ -242,3 +242,26 @@ func TestRepeatedWordsAfterUnpairedMark(t *testing.T) {
 		}
 	}
 }
+
+func TestHTMLRepeatAndHeadIsolation(t *testing.T) {
+	base, err := typolice.NewProseChecker().WithFormat("html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := base.WithChecks(typolice.RuleRepeatedWord, typolice.RuleNearSpelling)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, src := range []string{
+		`<p>Drive &#50;&quot; then first first part says &quot;...second second&quot;. now now</p>`,
+		`<p>Drive &#x32;" then first first part says "...second second". now now</p>`,
+		`<head>GtiHub secret secret</head><body>first first now now</body>`,
+		`<head>GtiHub "inside</head><body>first first" now now</body>`,
+		`<head><title>Heading</title><body>first first now now</body>`,
+	} {
+		got := c.Findings(src)
+		if len(got) != 2 || got[0].Start != strings.Index(src, "first first") || got[1].Start != strings.Index(src, "now now") {
+			t.Errorf("%q: %+v", src, got)
+		}
+	}
+}

@@ -110,7 +110,7 @@ func (q *lineQuote) mark(r rune, source string, at, size int) {
 		}
 	}
 	closer := quoteEnds[r]
-	if closer == 0 || (r == '\'' || r == '"') && !prose.WordStart(source, at) {
+	if closer == 0 || (r == '\'' || r == '"') && !prose.MarkStart(source, at) {
 		return
 	}
 	if q.open == nil {
