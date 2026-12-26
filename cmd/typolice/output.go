@@ -9,7 +9,6 @@ import (
 	"slices"
 
 	"github.com/tetzng/typolice"
-	"github.com/tetzng/typolice/internal/diff"
 )
 
 type outputMode int
@@ -48,7 +47,8 @@ type report struct {
 	order      []byte
 }
 
-func (mode outputMode) makeReport(checker *typolice.Checker, label string, r io.Reader, limits *resultLimits, summary *scanSummary, lines diff.Lines) (report, bool, error) {
+func (in *inputs) makeReport(checker *typolice.Checker, mode outputMode, label, path string, r io.Reader) (report, bool, error) {
+	limits, summary, lines := &in.limits, in.summary, in.changes[path]
 	out := report{label: label, mode: mode}
 	seen := make(map[typolice.Diagnostic]uint64)
 	previous := 0
@@ -95,12 +95,15 @@ func (mode outputMode) makeReport(checker *typolice.Checker, label string, r io.
 	}
 	var nonBlank bool
 	var err error
-	if mode.locations() || lines != nil {
+	switch {
+	case in.baseline != nil:
+		nonBlank, out.issues, err = in.baseline.scan(checker, path, r, visit)
+	case mode.locations() || lines != nil:
 		nonBlank, out.issues, err = checker.ScanLocated(r, visit)
 		if lines != nil {
 			out.issues = slices.DeleteFunc(out.issues, func(issue typolice.SuppressionIssue) bool { return !lines.Overlaps(issue.Line, "") })
 		}
-	} else {
+	default:
 		nonBlank, out.issues, err = checker.Scan(r, func(d typolice.Diagnostic) error {
 			return visit(d, typolice.Position{})
 		})
