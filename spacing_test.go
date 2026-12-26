@@ -134,3 +134,28 @@ func TestSpacingAvoidsDictionaryAliases(t *testing.T) {
 		}
 	}
 }
+
+func TestSpacingInsideLongerDictionaryAlias(t *testing.T) {
+	for _, tc := range []struct {
+		id               typolice.RuleID
+		preferred, alias string
+	}{
+		{typolice.RuleJASpace, "GitHub版", "GitHub 版"},
+		{typolice.RuleJACompact, "GitHub 版", "GitHub版"},
+		{typolice.RuleCounterSpace, "受付3件", "受付3 件"},
+		{typolice.RuleCounterCompact, "受付3 件", "受付3件"},
+		{typolice.RuleJAPunctuation, "受付 。", "受付。"},
+	} {
+		base := typolice.NewProseChecker(map[string][]string{tc.preferred: {tc.alias}})
+		c, err := base.WithChecks(tc.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := c.Check(tc.preferred); len(got) != 0 {
+			t.Errorf("%s: %+v", tc.preferred, got)
+		}
+		if got := c.Check(tc.alias); len(got) != 1 || got[0].Preferred != tc.preferred {
+			t.Errorf("%s: %+v", tc.alias, got)
+		}
+	}
+}

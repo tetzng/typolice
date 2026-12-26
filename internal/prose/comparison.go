@@ -100,3 +100,27 @@ func (d *document) original(start, end int) string {
 	}
 	return d.source[start:end]
 }
+
+// WouldMatchAlias reports whether a literal alias would overlap a proposed replacement.
+func (m *Matcher) WouldMatchAlias(before, replacement, after string) bool {
+	if m.maxLiteral == 0 {
+		return false
+	}
+	// Bound the context even when a document has many suggestions. A full-width
+	// digit can shrink to one byte when we build the comparison key.
+	limit := m.maxLiteral
+	if m.comparison.FoldWidth || m.comparison.NFC {
+		limit *= utf8.UTFMax
+	}
+	left := m.comparison.Key(before[max(0, len(before)-limit):])
+	right := m.comparison.Key(after[:min(limit, len(after))])
+	edit := m.comparison.Key(replacement)
+	text := left + edit + right
+	d := document{Matcher: m, source: text}
+	for i := max(0, len(left)-m.maxLiteral+1); i < len(left)+len(edit); i++ {
+		if d.longestLiteral(text, i).End > len(left) {
+			return true
+		}
+	}
+	return false
+}
