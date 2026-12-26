@@ -87,3 +87,25 @@ func TestProseSuppressionOutput(t *testing.T) {
 		t.Errorf("exit %d, output %q", code, got)
 	}
 }
+
+func TestProseProjectDocuments(t *testing.T) {
+	t.Chdir(t.TempDir())
+	projectFile(t, ".", "project.json", `{"allow":{"VS Code":["VSCode"]},"rules":{"spelling":"review"}}`)
+	projectFile(t, ".", "guide.md", "$ echo Github\naws s3 cp local s3://bucket/\n"+
+		"[Gitlab](https://github.com/Github) `Github` VSCode\n"+
+		"<!-- typolice:ignore-next-line spelling -- example -->\nGithub AWS S3\n")
+	args := []string{"--prose", "--config", "project.json", "--explain", "--file", "guide.md", "--stdin-filename", "draft.md"}
+	got, code := executeCLI(t, args, "Github\n```\nGithub")
+	const want = `== file[1]: guide.md ==
+[review spelling] "Gitlab" -> "GitLab" (letter case)
+[high aws-prefix] "AWS S3" -> "Amazon S3" (S3 uses the Amazon prefix)
+Total suggestions: 2
+
+== stdin: draft.md ==
+[review spelling] "Github" -> "GitHub" (letter case)
+Total suggestions: 1
+`
+	if code != 0 || got != want {
+		t.Fatalf("exit %d, got %q want %q", code, got, want)
+	}
+}

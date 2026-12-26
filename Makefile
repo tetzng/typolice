@@ -48,6 +48,7 @@ licenses:
 
 fuzz:
 	go test -run='^$$' -fuzz='^FuzzFindAllOccurrences$$' -fuzztime=3s -parallel=2 .
+	go test -run='^$$' -fuzz='^FuzzProseDocument$$' -fuzztime=3s -parallel=2 .
 	go test -run='^$$' -fuzz='^FuzzScan$$' -fuzztime=3s -parallel=2 ./internal/prose
 
 bench:

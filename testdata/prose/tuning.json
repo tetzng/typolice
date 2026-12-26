@@ -3,14 +3,14 @@
     "id": "tuning-tutorial", "language": "en", "format": "plain",
     "text": "Open Github and choose New repository.",
     "expected": [
-      {"range": [5, 11], "typo": "Github", "preferred": "GitHub"}
+      {"range": [5, 11], "typo": "Github", "preferred": "GitHub", "rule": "spelling"}
     ]
   },
   {
     "id": "tuning-editor", "language": "ja", "format": "plain",
     "text": "設定をVSCodeで開きます。",
     "expected": [
-      {"range": [9, 15], "typo": "VSCode", "preferred": "VS Code"}
+      {"range": [9, 15], "typo": "VSCode", "preferred": "VS Code", "rule": "spelling"}
     ]
   },
   {
@@ -32,7 +32,7 @@
     "id": "tuning-label", "language": "ja", "format": "markdown",
     "text": "[Gitlab](https://example.org/GitLab) の手順を読みます。",
     "expected": [
-      {"range": [1, 7], "typo": "Gitlab", "preferred": "GitLab"}
+      {"range": [1, 7], "typo": "Gitlab", "preferred": "GitLab", "rule": "spelling"}
     ]
   },
   {
@@ -49,30 +49,30 @@
     "id": "tuning-possessive", "language": "en", "format": "plain",
     "text": "Gitlab's runner is offline.",
     "expected": [
-      {"range": [0, 6], "typo": "Gitlab", "preferred": "GitLab"}
+      {"range": [0, 6], "typo": "Gitlab", "preferred": "GitLab", "rule": "spelling"}
     ]
   },
   {
     "id": "tuning-repeat", "language": "ja", "format": "plain",
     "text": "昨日はChat GPT、今日はChat GPTとOpen AIを調べた。",
     "expected": [
-      {"range": [9, 17], "typo": "Chat GPT", "preferred": "ChatGPT"},
-      {"range": [29, 37], "typo": "Chat GPT", "preferred": "ChatGPT"},
-      {"range": [40, 47], "typo": "Open AI", "preferred": "OpenAI"}
+      {"range": [9, 17], "typo": "Chat GPT", "preferred": "ChatGPT", "rule": "spelling"},
+      {"range": [29, 37], "typo": "Chat GPT", "preferred": "ChatGPT", "rule": "spelling"},
+      {"range": [40, 47], "typo": "Open AI", "preferred": "OpenAI", "rule": "ambiguous"}
     ]
   },
   {
     "id": "tuning-case", "language": "en", "format": "plain",
     "text": "Send the draft to CHATGPT.",
     "expected": [
-      {"range": [18, 25], "typo": "CHATGPT", "preferred": "ChatGPT"}
+      {"range": [18, 25], "typo": "CHATGPT", "preferred": "ChatGPT", "rule": "spelling"}
     ]
   },
   {
     "id": "tuning-spaces", "language": "ja", "format": "plain",
     "text": "この手順ではGit　Hubを使います。",
     "expected": [
-      {"range": [18, 27], "typo": "Git　Hub", "preferred": "GitHub"}
+      {"range": [18, 27], "typo": "Git　Hub", "preferred": "GitHub", "rule": "spelling"}
     ]
   },
   {
@@ -84,7 +84,7 @@
     "id": "tuning-prefix", "language": "ja", "format": "plain",
     "text": "通知先はAmazon Lambdaです。",
     "expected": [
-      {"range": [12, 25], "typo": "Amazon Lambda", "preferred": "AWS Lambda"}
+      {"range": [12, 25], "typo": "Amazon Lambda", "preferred": "AWS Lambda", "rule": "aws-prefix"}
     ]
   }
 ]
