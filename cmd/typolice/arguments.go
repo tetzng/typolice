@@ -13,7 +13,7 @@ import (
 	"github.com/tetzng/typolice"
 )
 
-const usage = "Usage: typolice [--config PATH] [--prose [--check NAME] [--glossary developer [--as-of YYYY-MM-DD]] [--format html|go|json] [--fold-width] [--nfc] [--check-glyphs]] [--diff | --fix [--expect-sha256 HEX]] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--emit-baseline | --baseline PATH] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]\n       typolice --import-glossary PATH"
+const usage = "Usage: typolice [--config PATH] [--prose [--check NAME] [--glossary developer [--as-of YYYY-MM-DD]] [--format html|go|go-strings|json] [--fold-width] [--nfc] [--check-glyphs]] [--diff | --fix [--expect-sha256 HEX]] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--emit-baseline | --baseline PATH] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]\n       typolice --import-glossary PATH"
 
 var checkUsage = func() string {
 	ids := typolice.ProseChecks()
@@ -105,7 +105,7 @@ func (a *arguments) registerFlags(fs *flag.FlagSet) {
 	})
 	fs.Func("glossary", "Add the developer glossary in --prose", singleValue(&a.glossary))
 	fs.Func("as-of", "Select glossary names for a document date (YYYY-MM-DD)", singleValue(&a.asOf))
-	fs.Func("format", "Check structured input in --prose (html, go, or json)", singleValue(&a.format))
+	fs.Func("format", "Check structured input in --prose (html, go, go-strings, or json)", singleValue(&a.format))
 	fs.BoolVar(&a.foldWidth, "fold-width", false, "Compare fullwidth ASCII letters and digits in --prose")
 	fs.BoolVar(&a.checkGlyphs, "check-glyphs", false, "Review invisible and lookalike characters in built-in names with --prose")
 	fs.BoolVar(&a.nfc, "nfc", false, "Compare canonical Unicode spellings in --prose")

@@ -62,6 +62,8 @@ whole alias and the reason for any suppression. It skips document checks.
 
 Use `WithFormat` on a prose checker for HTML text and alternative labels
 (`"html"`), Go comments (`"go"`), or JSON translation values (`"json"`).
+Development builds also accept [Go string literals](cli.md#check-go-string-literals)
+with `WithFormat("go-strings")`. This option is unavailable in v0.1.0.
 Call `CheckSource` so a parse failure cannot look like a clean check.
 
 ```go

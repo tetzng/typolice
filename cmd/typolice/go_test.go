@@ -24,3 +24,24 @@ func TestGoSyntaxErrorCLI(t *testing.T) {
 		}
 	}
 }
+
+func TestGoStringsCLI(t *testing.T) {
+	const source = "package p\r\n//line private:200\r\nvar x = `private\r\n🍎 Gitlab` // Github\r\n"
+	for _, tc := range []struct {
+		extra []string
+		want  string
+	}{
+		{nil, `{"source":"stdin","start_byte":54,"end_byte":60,"line":4,"column":3,"typo":"Gitlab","preferred":"GitLab","rule":"spelling","severity":"high"}`},
+		{[]string{"--redact"}, `{"source":"stdin","start_byte":54,"rule":"spelling","severity":"high"}`},
+	} {
+		args := append([]string{"--prose", "--format=go-strings", "--jsonl", "--stdin", "--fail-on=high"}, tc.extra...)
+		out, code := executeCLI(t, args, source)
+		if code != 2 || out != tc.want+"\n" {
+			t.Fatalf("exit %d, got %q", code, out)
+		}
+		got := captureCLI(args, source+"func private( {")
+		if got.status != 1 || got.stdout != "" || got.stderr == "" || strings.Contains(got.stderr, "private") {
+			t.Errorf("%q: %+v", args, got)
+		}
+	}
+}

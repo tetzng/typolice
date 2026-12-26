@@ -36,26 +36,10 @@ func (m *Matcher) ScanJSON(source string) ([]Match, []Directive, error) {
 		end := int(dec.InputOffset())
 		quoted := strings.TrimLeft(source[before:end], " \t\r\n,:")
 		raw := quoted[1 : len(quoted)-1]
-		cursor := jsonCursor{raw: raw, value: value}
+		cursor := messageCursor{raw: raw, value: value, translation: true}
 		start := end - len(raw) - 1
-		var found []Match
 		if !strings.HasPrefix(strings.TrimLeft(source[end:], " \t\r\n"), ":") {
-			matcher := m
-			if m.visit != nil {
-				matcher = m.forMessage(cursor, start)
-			}
-			found = messageMatches(matcher.Scan(value), value)
-		}
-		for _, h := range found {
-			left, right := cursor.original(h.Start), cursor.original(h.End)
-			if left < 0 || right < 0 {
-				continue
-			}
-			if raw[left:right] != value[h.Start:h.End] {
-				h.decoded = value[h.Start:h.End]
-			}
-			h.Start, h.End = start+left, start+right
-			hits = append(hits, h)
+			hits = append(hits, m.scanMessage(&cursor, start)...)
 		}
 		if cursor.original(len(value)) < 0 {
 			return nil, nil, invalid
@@ -63,11 +47,35 @@ func (m *Matcher) ScanJSON(source string) ([]Match, []Directive, error) {
 	}
 }
 
-// Message maps decoded check offsets back to a translation string.
+func (m *Matcher) scanMessage(cursor *messageCursor, start int) []Match {
+	matcher := m
+	if m.visit != nil {
+		matcher = m.forMessage(*cursor, start)
+	}
+	found := matcher.Scan(cursor.value)
+	if cursor.translation {
+		found = messageMatches(found, cursor.value)
+	}
+	hits := found[:0]
+	for _, h := range found {
+		left, right := cursor.original(h.Start), cursor.original(h.End)
+		if left < 0 || right < 0 {
+			continue
+		}
+		if cursor.raw[left:right] != cursor.value[h.Start:h.End] {
+			h.decoded = cursor.value[h.Start:h.End]
+		}
+		h.Start, h.End = start+left, start+right
+		hits = append(hits, h)
+	}
+	return hits
+}
+
+// Message maps decoded check offsets back to a JSON value or Go literal.
 // Other formats pass nil and already use source offsets.
 type Message struct {
 	start            int
-	cursor, previous jsonCursor
+	cursor, previous messageCursor
 }
 
 // Text returns the decoded string whose offsets the checks receive.
@@ -101,11 +109,14 @@ func (msg *Message) VisitText(m *Matcher) {
 	m.forMessage(msg.cursor, msg.start).Scan(msg.Text())
 }
 
-func (m *Matcher) forMessage(cursor jsonCursor, start int) *Matcher {
+func (m *Matcher) forMessage(cursor messageCursor, start int) *Matcher {
 	msg := &Message{start: start, cursor: cursor}
-	variables := translationVariable.FindAllStringIndex(cursor.value, -1)
-	if m.mathDelimiters {
-		mathVariables(cursor.value, variables)
+	var variables [][]int
+	if cursor.translation {
+		variables = translationVariable.FindAllStringIndex(cursor.value, -1)
+		if m.mathDelimiters {
+			mathVariables(cursor.value, variables)
+		}
 	}
 	return m.WithSpan(func(span string, offset int, _ *Message, field Field) {
 		// Most checks only revisit positions within this span.
@@ -164,12 +175,13 @@ func mathVariables(text string, variables [][]int) {
 }
 
 // Walk sorted match boundaries once, without allocating a map per escape.
-type jsonCursor struct {
+type messageCursor struct {
 	raw, value  string
 	offset, pos int
+	translation bool
 }
 
-func (c *jsonCursor) original(pos int) int {
+func (c *messageCursor) original(pos int) int {
 	if len(c.raw) == len(c.value) {
 		return pos
 	}
@@ -178,6 +190,11 @@ func (c *jsonCursor) original(pos int) int {
 		switch {
 		case c.raw[c.offset] != '\\':
 			c.offset += n
+		case c.raw[c.offset+1] == 'U':
+			c.offset += 10
+		case c.raw[c.offset+1] == 'x' || digit(c.raw[c.offset+1]):
+			c.offset += 4
+			n = 1 // Each Go hex or octal escape represents one byte.
 		case c.raw[c.offset+1] != 'u':
 			c.offset += 2
 		case r == utf8.RuneError && !strings.EqualFold(c.raw[c.offset+2:c.offset+6], "fffd"):
