@@ -2,10 +2,12 @@
 
 from contextlib import redirect_stdout
 from hashlib import sha256
+from http.client import IncompleteRead
 from io import BytesIO, StringIO
 import json
+from ssl import SSLCertVerificationError
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 import corpus
 
@@ -33,17 +35,25 @@ class CorpusTest(unittest.TestCase):
         self.responses = {f"/owner/project/{rev * 40}/docs/a%20b.md": body for rev, body in
                           (("a", b"intro\n" + BEFORE + b"\r\ntail"), ("b", AFTER + b"\n"))}
         self.after = f"/owner/project/{ROW['commit']}/docs/a%20b.md"
-        self.status = 200
+        self.requests = []
+        self.failures = []
+        self.retry_after = None
+        self.sleep = patch("time.sleep").start()
 
         def connect(host, timeout):
             self.assertEqual(host, "raw.githubusercontent.com")
-            self.assertGreater(timeout, 0)
+            self.assertEqual(timeout, 15)
             connection = Mock()
 
             def request(method, path):
                 self.assertEqual(method, "GET")
+                self.requests.append(path)
+                status = self.failures.pop(0) if path == self.after and self.failures else 200
+                if isinstance(status, Exception):
+                    raise status
                 response = BytesIO(self.responses[path])
-                response.status = self.status
+                response.status = status
+                response.getheader = lambda name: self.retry_after if name == "Retry-After" else None
                 response.length = 0
                 connection.getresponse.return_value = response
 
@@ -75,7 +85,7 @@ class CorpusTest(unittest.TestCase):
         for change in ({"repo": "other.host/../project"}, {"path": "../path"}, {"commit": "main"},
                        {"parent": "a" * 39}, {"before": 0}, {"span": [-1, 3, 3]}, {"after": True}):
             self.rows({**ROW, **change})
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(ValueError, "^Corpus manifest failed$"):
                 corpus.load()
         self.rows()
         with self.assertRaises(ValueError):
@@ -99,23 +109,58 @@ class CorpusTest(unittest.TestCase):
         for change in ({"hashes": hashes(b"x", AFTER)}, {"hashes": hashes(BEFORE, b"y")},
                        {"before": 4}, {"span": [1, 6, 6]}, {"span": [4, 2, 2]}, {"span": [4, 8, 8]}):
             self.rows({**ROW, **change})
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(ValueError, "^Corpus row verification failed$"):
                 corpus.load()
         for invalid in (AFTER + b"other", b"\xe4\xbe\x8b \xffhe!"):
             self.responses[self.after] = invalid
             self.rows({**ROW, "hashes": hashes(BEFORE, invalid)})
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(ValueError, "^Corpus row verification failed$"):
                 corpus.load()
+        self.sleep.assert_not_called()
 
-    def test_fetch_failure_is_private(self):
-        for status, body in ((302, AFTER), (404, AFTER), (200, AFTER + b"\n" + b"x" * corpus.MAX_BYTES)):
-            self.status = status
-            self.responses[self.after] = body
-            stdout = StringIO()
-            with redirect_stdout(stdout), self.assertRaises(SystemExit) as failure:
-                corpus.main()
-            self.assertEqual(str(failure.exception), "Corpus verification failed")
-            self.assertEqual(stdout.getvalue(), "")
+    def test_retry_only_the_affected_document(self):
+        for error in (408, 429, 500, 502, 503, 504, TimeoutError(), ConnectionResetError()):
+            with self.subTest(error=error):
+                self.requests.clear()
+                self.failures = [error]
+                self.assertEqual(corpus.load(), [(ROW, BEFORE.decode(), AFTER.decode())])
+                self.assertEqual(self.requests.count(self.after), 2)
+                self.assertEqual(len(self.requests), 3)
+
+    def assert_transfer_failure(self, detail, attempts):
+        self.requests.clear()
+        self.sleep.reset_mock()
+        stdout = StringIO()
+        with redirect_stdout(stdout), self.assertRaises(SystemExit) as failure:
+            corpus.main()
+        self.assertEqual(str(failure.exception),
+                         f"Corpus transfer failed ({detail}, attempt {attempts}) at manifest line 1 (after)")
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertEqual(self.requests.count(self.after), attempts)
+        self.assertEqual(self.sleep.call_args_list, [call(1), call(2)][:attempts - 1])
+
+    def test_retry_exhaustion_is_private(self):
+        for error, detail in ((503, "HTTP 503"), (TimeoutError("private"), "timeout"),
+                              (ConnectionResetError("::error::private"), "connection reset")):
+            with self.subTest(detail=detail):
+                self.failures = [error] * 3
+                self.assert_transfer_failure(detail, 3)
+
+    def test_terminal_failures_are_private_and_never_retried(self):
+        for error, detail in ((302, "HTTP 302"), (404, "HTTP 404"), (501, "HTTP 501"),
+                              ("::error::private", "transport error"),
+                              (SSLCertVerificationError("private"), "transport error"),
+                              (IncompleteRead(b"private"), "transport error")):
+            with self.subTest(detail=detail):
+                self.failures = [error]
+                self.assert_transfer_failure(detail, 1)
+        self.failures = [503, 404]
+        self.assert_transfer_failure("HTTP 404", 2)
+        self.retry_after = "3600"
+        self.failures = [429]
+        self.assert_transfer_failure("HTTP 429", 1)
+        self.responses[self.after] = AFTER + b"\n" + b"x" * corpus.MAX_BYTES
+        self.assert_transfer_failure("invalid size or incomplete response", 1)
 
 
 if __name__ == "__main__":

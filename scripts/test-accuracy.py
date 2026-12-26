@@ -1,8 +1,10 @@
 """Exercise accuracy checks on synthetic data without fetching any documents."""
 
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
+import runpy
+import subprocess
 import unittest
 from unittest.mock import Mock, patch
 
@@ -16,6 +18,43 @@ FIXTURE = {"id": "generated", "text": "private", "expected": []}
 
 
 class AccuracyTest(unittest.TestCase):
+    def assert_failure(self, message, *args):
+        output = StringIO()
+        with (patch("sys.argv", ["accuracy.py", *args]), redirect_stdout(output),
+              redirect_stderr(output), self.assertRaises(SystemExit) as failure):
+            runpy.run_path(accuracy.__file__, run_name="__main__")
+        self.assertEqual(str(failure.exception), message)
+        self.assertNotIn("private", output.getvalue())
+
+    def test_failures_before_the_first_table(self):
+        build = subprocess.CalledProcessError(1, ["private"], stderr=b"::error::private")
+        with patch.object(accuracy.subprocess, "run", side_effect=build):
+            self.assert_failure("Accuracy scorer build failed")
+        scorer = ("--scorer", "private")
+        with patch.object(accuracy.corpus, "sources", side_effect=ValueError("::error::private")):
+            self.assert_failure("Corpus manifest failed", *scorer)
+        source = {**ROW, "parent": "a", "commit": "b", "before": 1, "after": 1, "hashes": ["a", "b"]}
+        with patch.object(accuracy.corpus, "sources", return_value=[source]):
+            with (patch.object(accuracy.corpus, "HTTPSConnection", side_effect=TimeoutError("private")),
+                  patch("time.sleep")):
+                self.assert_failure("Corpus transfer failed (timeout, attempt 3) at manifest line 1 (before)",
+                                    *scorer)
+            with patch.object(accuracy.corpus, "fetch", return_value=b"private"):
+                self.assert_failure("Corpus row verification failed", *scorer)
+
+    def test_scorer_fixtures_and_baseline_failures(self):
+        scorer = ("--scorer", "private")
+        with (patch.object(accuracy.corpus, "load", return_value=[PAIR]) as load,
+              patch.object(accuracy.subprocess, "run") as run,
+              patch.object(accuracy.Path, "read_text", return_value="::error::private") as read):
+            run.return_value.stdout = b"::error::private"
+            self.assert_failure("Accuracy scorer failed", *scorer)
+            load.return_value = []
+            self.assert_failure("Accuracy fixtures failed", *scorer)
+            read.side_effect = [json.dumps([FIXTURE]), json.dumps([FIXTURE]), "::error::private"]
+            run.return_value.stdout = b'{"examples": {"generated": {"tp":0, "fp":0, "fn":0}}}'
+            self.assert_failure("Accuracy baseline failed", *scorer)
+
     def test_byte_ranges_controls_and_policy_scope(self):
         before, after = accuracy.pair(*PAIR, True, False)
         self.assertEqual(before["expected"], [{"start": 4, "end": 13, "typo": "サーバ", "preferred": "サーバー"}])
