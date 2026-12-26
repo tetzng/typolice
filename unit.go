@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -82,12 +83,20 @@ func (d *documentChecks) checkUnit(id RuleID, line string, offset int, loc []int
 	}
 }
 
+// A space can separate a sign or a digit group from the rest of the number.
+func continuesNumber(before string) bool {
+	prefix := strings.TrimRightFunc(before, func(r rune) bool {
+		return r == '\t' || unicode.Is(unicode.Zs, r) || unicode.Is(unicode.Variation_Selector, r)
+	})
+	last, _ := utf8.DecodeLastRuneInString(prefix)
+	return unicode.IsDigit(last) || unicode.Is(unicode.Sm, last) || unicode.Is(unicode.Dash, last) || strings.ContainsRune("˖˗➕➖", last)
+}
+
 func standaloneQuantity(before, after string) bool {
 	if len(before) > 0 && strings.IndexByte(" \t(\n", before[len(before)-1]) < 0 {
 		return false
 	}
-	prefix := strings.TrimRight(before, " \t")
-	if last, _ := utf8.DecodeLastRuneInString(prefix); strings.ContainsRune("0123456789+-−±∓＋－", last) {
+	if continuesNumber(before) {
 		return false
 	}
 	if len(after) == 0 || strings.IndexByte(" \t\r\n)", after[0]) >= 0 {
