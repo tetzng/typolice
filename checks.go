@@ -19,7 +19,7 @@ func ProseChecks() []RuleID {
 // Repeating a name has no effect. Explicit dictionaries take precedence.
 func (c *Checker) WithChecks(ids ...RuleID) (*Checker, error) {
 	if c.prose == nil {
-		return nil, errors.New("use --check with --prose")
+		return nil, errors.New("optional checks require prose mode")
 	}
 	out := *c
 	out.checks = slices.Clone(c.checks)
