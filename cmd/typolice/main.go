@@ -29,7 +29,7 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-const usage = "Usage: typolice [--config PATH] [--prose] [--explain] [--abbreviations=false] [--text VALUE] [--file PATH] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
+const usage = "Usage: typolice [--config PATH] [--prose] [--explain] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	flagSet := flag.NewFlagSet("typolice", flag.ContinueOnError)
@@ -38,6 +38,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var textValues multiValue
 	var fileValues multiValue
 	var dictionaryPaths multiValue
+	var inspect string
+	flagSet.Func("inspect", "Show the winning dictionary and rule for one whole `alias`", func(value string) error {
+		if inspect != "" || strings.TrimSpace(value) == "" {
+			return errors.New("expected one alias")
+		}
+		inspect = value
+		return nil
+	})
 	var configPath string
 	flagSet.Func("config", "Apply one project JSON file at this `path`", func(value string) error {
 		if configPath != "" || strings.TrimSpace(value) == "" {
@@ -84,6 +92,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return fail("%v\n", err)
 	}
 
+	if inspect != "" && (*readStdin || stdinFilename != "" || len(textValues)+len(fileValues)+len(remainingArgs) != 0) {
+		return fail("use --inspect without text, files, or stdin\n")
+	}
+
 	var budget dictionary.Budget
 	var cfg projectConfig
 	if configPath != "" {
@@ -106,6 +118,13 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 		overlay, err := loadDictionaryOverlay(path, &budget)
 		if err != nil {
+			if inspect != "" {
+				var pathErr *os.PathError
+				if errors.As(err, &pathErr) {
+					return fail("cannot read command-line dictionary %d\n", len(overlays)+1)
+				}
+				return fail("command-line dictionary %d: %v\n", len(overlays)+1, err)
+			}
 			return fail("error loading dictionary %s: %v\n", path, err)
 		}
 
@@ -134,6 +153,13 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	if !*abbreviations {
 		checker = checker.WithoutAbbreviations()
+	}
+
+	if inspect != "" {
+		if err := inspectAlias(stdout, inspect, checker, cfg.project, overlays, *prose, *abbreviations); err != nil {
+			return fail("error inspecting alias: %v\n", err)
+		}
+		return 0
 	}
 
 	numFiles := len(fileValues)
