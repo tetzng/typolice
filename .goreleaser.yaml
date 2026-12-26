@@ -19,6 +19,7 @@ archives:
       - README.md
       - SECURITY.md
       - CONTRIBUTING.md
+      - CHANGELOG.md
       - THIRD_PARTY_NOTICES.txt
       - docs/*.md
 

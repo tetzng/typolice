@@ -18,7 +18,7 @@ python3 scripts/check-release.py
 Expect six verified archives and one successful run on the host. The checker
 compares the SHA-256 manifest with the archives and their SPDX inventories.
 Each archive must contain one executable and exact copies of `LICENSE`,
-`README.md`, `SECURITY.md`, `THIRD_PARTY_NOTICES.txt`, and every `docs/*.md`
+`README.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `THIRD_PARTY_NOTICES.txt`, and every `docs/*.md`
 file. Keep the `docs/` directory when you extract the archive so relative links
 work. The checker rejects missing, extra, duplicate, and non-file entries.
 
@@ -73,3 +73,51 @@ record. This rehearsal provides no trusted identity or GitHub or SLSA provenance
    `typolice --text "Chat GPT"` outside the checkout and expect `Preferred: ChatGPT`.
 4. On a clean Homebrew runner, install the published cask from the confirmed tap.
    Repeat the CLI check and record the version, platform, and workflow run.
+
+## Approve a release
+
+A pull request or a merge to the default branch must never publish a release.
+Before pushing any remote tag, including an RC, obtain explicit approval
+for the version, full commit ID, completed checks, unverified targets,
+destinations and planned operations. Include build signatures, release
+assets, the tap and any repository changes as separate items. Keep the
+candidate private until then. Any change to that commit requires a fresh
+rehearsal and approval.
+
+Use the [v0.1.0 notes](v0.1.0.md) and [migration guide](migration.md)
+when preparing the release. Check that the version, toolchain, commands
+and package list match the exact candidate.
+
+## Recover from a failure
+
+- Before publication, keep failed build logs, identify the failing step,
+  and start again in a fresh directory. Preserve prior evidence.
+- If a remote tag exists, verify its target. Never move an existing
+  release tag. Inspect any draft and uploaded assets before retrying.
+- If verification fails after publication, stop further distribution.
+  Preserve the evidence, notify maintainers privately for security issues,
+  and direct users to the last verified version. Review a fix and release
+  a new patch version. Never replace binaries under an existing version.
+- If a tap or module proxy update lags behind the release, check it
+  independently. Use the verified archive in the meantime. Preserve the
+  prior cask until the new download, digest and installation pass.
+
+## Patch and stability policy
+
+For v0.1.x, prefer narrowly scoped fixes for crashes, incorrect results,
+security, packaging and documentation. Add a regression case and list
+changes to findings or exit behavior. Keep flag meanings, configuration
+fields and public Go signatures compatible. Put new behavior behind an
+explicit option or plan it for a later minor version.
+
+Before v1.0.0, confirm the following with downstream examples.
+
+- CLI flags, position units, JSON fields, exit codes and redaction have
+  stable contracts and a tested deprecation path.
+- Configuration and dictionary formats have versioning or migration
+  rules, tested precedence and actionable failures for invalid input.
+- Public Go APIs have examples for errors, concurrency and ownership.
+  Compare exported signatures and compile existing clients on supported Go
+  versions.
+- Verify correction safety, performance budgets, reproducible packaging,
+  signed provenance and installation on every supported target.
