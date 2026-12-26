@@ -51,31 +51,15 @@ func (a *arguments) loadChecker() (*loadedChecker, error) {
 		overlays = append(overlays, overlay)
 	}
 
-	var checker *typolice.Checker
 	cfg.project.FoldWidth, cfg.project.NFC = a.foldWidth, a.nfc
 	cfg.project.CheckGlyphs = a.checkGlyphs
 	cfg.project.Glossary, cfg.project.AsOf = a.glossary, a.asOf
-	if a.configPath != "" || a.foldWidth || a.nfc || a.checkGlyphs || a.glossary != "" || a.asOf != "" {
-		checker, err = cfg.project.NewChecker(a.prose, overlays...)
-		if err != nil && a.configPath == "" {
-			return nil, err
-		}
-		if err != nil {
+	checker, err := cfg.project.NewChecker(a.prose, overlays...)
+	if err != nil {
+		if a.configPath != "" {
 			return nil, fmt.Errorf("error loading config: %w", err)
 		}
-	} else {
-		validate := typolice.ValidateOverlays
-		newChecker := typolice.NewChecker
-		if a.prose {
-			validate = typolice.ValidateProseOverlays
-			newChecker = typolice.NewProseChecker
-		}
-		if len(overlays) > 0 {
-			if err := validate(overlays...); err != nil {
-				return nil, err
-			}
-		}
-		checker = newChecker(overlays...)
+		return nil, err
 	}
 	if a.format != "" {
 		checker, err = checker.WithFormat(a.format)

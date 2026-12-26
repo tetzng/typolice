@@ -104,7 +104,7 @@ func importGlossary(path string, stdout, stderr io.Writer) error {
 	for i, preferred := range slices.Sorted(maps.Keys(dict)) {
 		for j, alias := range dict[preferred] {
 			line := candidates.origin[alias].line
-			if d, ok := wholeAlias(checker, alias); ok {
+			if d, _ := checker.InspectAlias(alias); d.RuleID != "" {
 				if d.Preferred == preferred {
 					return fmt.Errorf("line %d: alias duplicates a built-in rule", line)
 				}

@@ -121,3 +121,41 @@ func TestProjectProseOverlaps(t *testing.T) {
 		})
 	}
 }
+
+func TestInspectAlias(t *testing.T) {
+	project := typolice.Project{
+		SkipAWS: true, NFC: true,
+		Dictionaries: []map[string][]string{{"Team": {"Café", "foo/bar"}}},
+		Allow:        map[string]string{"Cafe\u0301": "Team"},
+		Rules:        map[typolice.RuleID]string{typolice.RuleCustom: "off", typolice.RuleSpelling: "review"},
+	}
+	c, err := project.NewChecker(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, alias := range []string{"", "AWS S3", "Github Team", "foo/bar"} {
+		if d, reason := c.InspectAlias(alias); d != (typolice.Diagnostic{}) || reason != "" {
+			t.Errorf("unexpected match for %q: %+v %q", alias, d, reason)
+		}
+	}
+	for alias, want := range map[string]string{"Cafe\u0301": "project allow", "Café": "rule off"} {
+		d, reason := c.InspectAlias(alias)
+		if reason != want || d.RuleID != typolice.RuleCustom || d.Typo != alias || d.Preferred != "Team" || d.SafeToFix {
+			t.Errorf("suppressed %q: %+v %q", alias, d, reason)
+		}
+	}
+	explicit, err := project.NewChecker(true, map[string][]string{"Team": {"Café"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		checker *typolice.Checker
+		alias   string
+	}{{c, "Github"}, {explicit, "Cafe\u0301"}} {
+		d, reason := tc.checker.InspectAlias(tc.alias)
+		got := tc.checker.Diagnostics(tc.alias)
+		if reason != "" || d.Confidence != typolice.NeedsReview || len(got) != 1 || got[0] != d {
+			t.Errorf("active %q: %+v %q, diagnostics %v", tc.alias, d, reason, got)
+		}
+	}
+}

@@ -109,3 +109,23 @@ func TestInspectProtectedAlias(t *testing.T) {
 		}
 	}
 }
+
+func TestInspectAbbreviationOverride(t *testing.T) {
+	cfg := projectFile(t, t.TempDir(), "config.json", `{"rules":{"abbreviation":"off"}}`)
+	for _, tc := range []struct {
+		flag, want string
+	}{
+		{"", "[suppressed abbreviation] (rule off)"},
+		{"--abbreviations=true", "[review abbreviation] byte 1"},
+		{"--abbreviations=false", "[suppressed abbreviation] (--abbreviations=false)"},
+	} {
+		flags := []string{"--prose", "--redact", "--fold-width", "--config", cfg}
+		if tc.flag != "" {
+			flags = append(flags, tc.flag)
+		}
+		got, code := executeCLI(t, append(flags, "--inspect", "ＧＣＰ"), "")
+		if code != 0 || got != "prose: general\n"+tc.want+"\n" {
+			t.Errorf("inspect %q: exit %d, got %q", tc.flag, code, got)
+		}
+	}
+}
