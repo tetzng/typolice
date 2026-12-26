@@ -7,9 +7,12 @@ import (
 	"io"
 	"io/fs"
 	"math"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 type span struct{ first, last int }
@@ -30,8 +33,21 @@ var errPatch = errors.New("expected a Git patch with a/ and b/ paths")
 // lookup keys only. Never use them to open files.
 func Read(r io.Reader, paths []string) (map[string]Lines, error) {
 	changes := make(map[string]Lines, len(paths))
+	// On macOS, Git can precompose a filename returned decomposed by ReadDir.
+	// Match the two spellings without changing the selected path we report.
+	var names map[string]string
+	if runtime.GOOS == "darwin" {
+		names = make(map[string]string, len(paths))
+	}
 	for _, path := range paths {
 		changes[path] = nil
+		if names != nil {
+			key := norm.NFC.String(path)
+			if previous, found := names[key]; found && previous != path {
+				return nil, errors.New("ambiguous canonically equivalent paths in selection")
+			}
+			names[key] = path
+		}
 	}
 	var file section
 	reader := bufio.NewReaderSize(r, 64<<10)
@@ -62,6 +78,11 @@ func Read(r io.Reader, paths []string) (map[string]Lines, error) {
 		} else {
 			if err != nil && prefix[0] != '@' || !file.header(strings.TrimSuffix(string(prefix), "\n")) {
 				return nil, errPatch
+			}
+			if file.state == newPath && names != nil {
+				if path, ok := names[norm.NFC.String(file.path)]; ok {
+					file.path = path
+				}
 			}
 			if file.state == newPath && len(changes[file.path]) > 0 {
 				return nil, errPatch

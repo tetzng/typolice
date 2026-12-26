@@ -88,6 +88,9 @@ paths, and files without additions. If no files remain, it exits with status
 after edits. Typolice trusts line numbers and cannot detect stale patches.
 Invalid hunk counts, unsafe paths, and more than 1,048,576 selected ranges
 cause status 1. Patch paths never add files to the selection.
+On macOS, Git may precompose accented filenames. Typolice compares paths
+in NFC, keeps the original selected names and rejects ambiguous selections.
+On other systems, paths must match byte for byte.
 
 ### Check large inputs
 

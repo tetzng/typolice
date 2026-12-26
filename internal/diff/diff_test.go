@@ -1,6 +1,7 @@
 package diff_test
 
 import (
+	"runtime"
 	"strings"
 	"testing"
 
@@ -68,5 +69,23 @@ func TestGitFilenames(t *testing.T) {
 				t.Errorf("path %q, selection %q: %v, %v", name, selected, changes, err)
 			}
 		}
+	}
+}
+
+func TestPrecomposedGitPath(t *testing.T) {
+	const name = "docs/cafe\u0301.md"
+	const composed = "docs/café.md"
+	const patch = "diff --git a/old.md b/docs/café.md\n--- a/old.md\n+++ b/docs/café.md\n@@ -1 +1 @@\n-old\n+Github\n"
+	got, err := diff.Read(strings.NewReader(patch), []string{name})
+	if err != nil || got[name].Overlaps(1, "Github") != (runtime.GOOS == "darwin") {
+		t.Errorf("decomposed filename: %v, %v", got, err)
+	}
+	got, err = diff.Read(strings.NewReader(patch), []string{name, composed})
+	if runtime.GOOS == "darwin" {
+		if err == nil {
+			t.Error("expected ambiguous paths to be rejected")
+		}
+	} else if err != nil || !got[composed].Overlaps(1, "Github") || got[name].Overlaps(1, "Github") {
+		t.Errorf("distinct filenames: %v, %v", got, err)
 	}
 }
