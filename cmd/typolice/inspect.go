@@ -92,7 +92,11 @@ func (output outputMode) inspectAlias(out io.Writer, alias string, checker *typo
 	found := d.Preferred != alias
 	if found && prose && d.RuleID == typolice.RuleCustom {
 		// A dictionary entry can be inside a protected path or code span.
-		raw := typolice.NewProseChecker(map[string][]string{d.Preferred: {alias}})
+		probe := typolice.Project{SkipAWS: true, SkipGeneral: true, FoldWidth: project.FoldWidth, NFC: project.NFC}
+		raw, err := probe.NewChecker(true, map[string][]string{d.Preferred: {alias}})
+		if err != nil {
+			return err
+		}
 		_, found = wholeAlias(raw, alias)
 	}
 	var reason string

@@ -83,7 +83,7 @@ func TestInspectRejectsInvalidUsage(t *testing.T) {
 
 func TestInspectProtectedAlias(t *testing.T) {
 	dir := t.TempDir()
-	projectFile(t, dir, "dict.json", `{"Coffee":["foo/bar","Café"]}`)
+	projectFile(t, dir, "dict.json", `{"Coffee":["foo/bar","Café","ｆｏｏ.com","Ｃoffee"]}`)
 	cfg := projectFile(t, dir, "config.json", `{"dictionaries":["dict.json"],"allow":{"Coffee":["foo/bar","Cafe\u0301"]}}`)
 	for _, tc := range []struct {
 		alias, want string
@@ -96,6 +96,16 @@ func TestInspectProtectedAlias(t *testing.T) {
 		got, code := executeCLI(t, append(tc.flags, "--prose", "--config", cfg, "--inspect", tc.alias), "")
 		if code != 0 || got != "prose: project 1\n"+tc.want+"\n" {
 			t.Errorf("inspect %q with %v: exit %d, got %q", tc.alias, tc.flags, code, got)
+		}
+	}
+	off := projectFile(t, dir, "off.json", `{"dictionaries":["dict.json"],"rules":{"custom":"off"}}`)
+	for _, tc := range []struct{ alias, want string }{
+		{"ｆｏｏ.com", "No whole-alias match."},
+		{"Ｃoffee", "[suppressed custom] \"Ｃoffee\" (rule off)"},
+	} {
+		got, code := executeCLI(t, []string{"--prose", "--fold-width", "--config", off, "--inspect", tc.alias}, "")
+		if code != 0 || got != "prose: project 1\n"+tc.want+"\n" {
+			t.Errorf("inspect %q: exit %d, got %q", tc.alias, code, got)
 		}
 	}
 }
