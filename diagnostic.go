@@ -96,7 +96,7 @@ func (doc *document) proseMatches(text string) ([]prose.Match, []SuppressionIssu
 	var checks *documentChecks
 	if len(c.checks) > 0 {
 		checks = &documentChecks{Checker: c, source: text}
-		m = m.WithSpan(checks.visit, checks.enterField, checks.resetHead)
+		m = m.WithSpan(checks.visit, checks.enterField, checks.resetHead, checks.htmlReference)
 	}
 	var hits []prose.Match
 	var directives []prose.Directive

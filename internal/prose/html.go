@@ -4,7 +4,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"golang.org/x/net/html"
@@ -238,22 +237,13 @@ func (context htmlContext) referenceLength(text string) int {
 	return 0
 }
 
-// Preserve the visible context around quotes without joining names or
-// changing source ranges. Each decoded mark is visited in isolation.
+// References give quote checks their visible neighbors. Keep them out of
+// spelling matches and never use decoded text as a source range.
 func (m *document) visitHTMLContext(text string, left, right int) {
-	mark := html.UnescapeString(text[left:right])
-	r, n := utf8.DecodeRuneInString(mark)
-	if n != len(mark) {
-		return
+	decoded := html.UnescapeString(text[left:right])
+	if decoded != text[left:right] {
+		m.reference(decoded, m.offset+m.edits.original(left))
 	}
-	switch r {
-	case '\'', '’', '"', '“', '”', '‘':
-	default:
-		if !unicode.IsSpace(r) && !unicode.IsDigit(r) && !unicode.Is(unicode.Latin, r) {
-			return
-		}
-	}
-	m.visit(mark, m.offset+m.edits.original(left), nil)
 }
 
 func (m *Matcher) scanHTMLText(raw string, start int, context htmlContext, hits []Match) []Match {

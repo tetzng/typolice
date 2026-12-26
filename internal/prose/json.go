@@ -113,7 +113,7 @@ func (m *Matcher) forMessage(cursor jsonCursor, start int) *Matcher {
 		if offset < end {
 			m.visit(cursor.value[offset:end], offset, msg)
 		}
-	}, nil, nil)
+	}, nil, nil, nil)
 }
 
 // Walk sorted match boundaries once, without allocating a map per escape.

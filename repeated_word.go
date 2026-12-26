@@ -34,8 +34,7 @@ func checkRepeatedLine(d *documentChecks, line string, offset int) {
 	var start, end int
 	var repeated bool
 	q := &d.repeatQuote
-	first, _ := utf8.DecodeRuneInString(line)
-	q.resolve(first)
+	q.resolve(line)
 	for pos := 0; pos < len(line); {
 		i := pos
 		if !isEnglishLetter(line[i]) {
@@ -52,8 +51,7 @@ func checkRepeatedLine(d *documentChecks, line string, offset int) {
 					q.mark = 0
 				}
 				if pos < len(line) {
-					next, _ := utf8.DecodeRuneInString(line[pos:])
-					q.resolve(next)
+					q.resolve(line[pos:])
 				}
 			}
 			continue
@@ -105,7 +103,7 @@ func (d *documentChecks) enterField(start int) func() {
 // must not hide the remaining words on the line.
 func (d *documentChecks) flushRepeats() {
 	q := &d.repeatQuote
-	q.resolve(0)
+	q.resolve("")
 	q.previous = 0
 	d.extra = append(d.extra, q.pending...)
 	q.pending = nil
@@ -115,7 +113,7 @@ func (d *documentChecks) flushRepeats() {
 
 // Track each quote type independently. An unpaired apostrophe must not
 // prevent a later double-quoted phrase from getting its own boundaries.
-func (q *lineQuote) resolve(after rune) {
+func (q *lineQuote) resolve(after string) {
 	r := q.mark
 	if r == 0 {
 		return
@@ -153,16 +151,24 @@ func (q *lineQuote) resolve(after rune) {
 	q.open[closer] = append(starts, len(q.pending))
 }
 
-func canCloseQuote(r, before, after rune) bool {
+func canCloseQuote(r, before rune, after string) bool {
 	if r != '\'' && r != '’' && r != '"' {
 		return true
 	}
-	if !prose.WordEnd(string(after), 0) {
+	if !prose.WordEnd(after, 0) {
 		return false
 	}
-	// A straight mark after whitespace and before text opens a new
-	// quotation, even if its first character is punctuation.
-	return r == '’' || after == 0 || !unicode.IsSpace(before) || unicode.IsSpace(after)
+	if r == '’' || after == "" || !unicode.IsSpace(before) {
+		return true
+	}
+	next, n := utf8.DecodeRuneInString(after)
+	if unicode.IsSpace(next) {
+		return true
+	}
+	// Allow padding inside a quote followed by a sentence separator.
+	// An ellipsis introducing the next phrase is not a separator.
+	rest, _ := utf8.DecodeRuneInString(after[n:])
+	return strings.ContainsRune(".,;:!?。、，．！？", next) && (n == len(after) || unicode.IsSpace(rest))
 }
 
 func abbreviatedDecade(text string) bool {

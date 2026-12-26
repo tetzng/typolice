@@ -15,6 +15,7 @@ type Matcher struct {
 	visit      func(string, int, *Message)
 	enterField func(int) func()
 	resetHead  func()
+	reference  func(string, int)
 	comparison Comparison
 	root       node
 	literal    node
@@ -161,10 +162,12 @@ func (n *node) ensure(key byte) *node {
 // WithSpan visits unprotected text and its offset. JSON offsets refer to the decoded message.
 // enterField isolates an HTML label or Go comment and returns a function to restore its surroundings.
 // resetHead discards checks performed before an explicit closing head tag.
-func (m Matcher) WithSpan(visit func(string, int, *Message), enterField func(int) func(), resetHead func()) *Matcher {
+// reference receives decoded HTML references only for contextual checks.
+func (m Matcher) WithSpan(visit func(string, int, *Message), enterField func(int) func(), resetHead func(), reference func(string, int)) *Matcher {
 	m.visit = visit
 	m.enterField = enterField
 	m.resetHead = resetHead
+	m.reference = reference
 	return &m
 }
 

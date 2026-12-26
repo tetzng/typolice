@@ -66,6 +66,12 @@ type documentChecks struct {
 	extra       []review
 }
 
+func (d *documentChecks) htmlReference(text string, offset int) {
+	if slices.Contains(d.checks, RuleRepeatedWord) {
+		checkRepeatedWords(d, text, offset)
+	}
+}
+
 func (d *documentChecks) resetHead() {
 	*d = documentChecks{Checker: d.Checker, source: d.source}
 }

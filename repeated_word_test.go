@@ -316,3 +316,25 @@ func TestHTMLQuoteAfterWhitespace(t *testing.T) {
 		}
 	}
 }
+
+func TestRepeatedWordQuotedPunctuation(t *testing.T) {
+	plain := withRepeatedWords(t, typolice.NewProseChecker())
+	for _, suffix := range []string{".", ",", "!", "?", "。", "、"} {
+		text := `He said " second second "` + suffix + " now now."
+		if got := plain.Check(text); len(got) != 1 || got[0].Typo != "now now" {
+			t.Errorf("%s: %+v", text, got)
+		}
+	}
+	base, err := typolice.NewProseChecker().WithFormat("html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := withRepeatedWords(t, base)
+	for _, dots := range []string{"...", "…", "&hellip;", "&#8230;", "&#x2026;"} {
+		src := "<p>A stray &quot; first first says&nbsp;&quot;" + dots + " second second&quot;. now now.</p>"
+		got := c.Check(src)
+		if len(got) != 2 || got[0].Typo != "first first" || got[1].Typo != "now now" {
+			t.Errorf("%q: %+v", src, got)
+		}
+	}
+}
