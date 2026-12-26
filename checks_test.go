@@ -42,15 +42,15 @@ func TestDiagnosticOnlyRules(t *testing.T) {
 }
 
 func TestSuggestionRespectsNormalizedDictionaryTarget(t *testing.T) {
-	base, err := (typolice.Project{FoldWidth: true}).NewChecker(true, map[string][]string{"Local": {"ＨＴＴＰ/２", "１００ ms"}})
+	base, err := (typolice.Project{FoldWidth: true}).NewChecker(true, map[string][]string{"Local": {"ＡＰＩ", "ＨＴＴＰ/２", "１００ ms"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := base.WithChecks(typolice.RuleProtocol, typolice.RuleUnitSpace)
+	c, err := base.WithChecks(typolice.RuleAcronym, typolice.RuleProtocol, typolice.RuleUnitSpace)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := c.Check("HTTP 2 and 100ms."); len(got) != 0 {
+	if got := c.Check("Application Programming Interface (AB). HTTP 2 and 100ms."); len(got) != 0 {
 		t.Errorf("suggestion conflicts with a dictionary: %+v", got)
 	}
 }
