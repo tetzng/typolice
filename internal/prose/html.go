@@ -259,8 +259,8 @@ func (m *document) visitHTMLContext(text string, left, right int) {
 
 func (m *Matcher) scanHTMLText(raw string, start int, context htmlContext, hits []Match) []Match {
 	if m.observeHTML != nil {
-		if context == htmlText {
-			m.observeHTML(raw, start)
+		if context != htmlAttribute {
+			m.observeHTML(raw, start, context)
 		}
 		return hits
 	}

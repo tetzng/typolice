@@ -12,7 +12,7 @@ import (
 
 // Matcher holds a read-only index safe for concurrent scans.
 type Matcher struct {
-	observeHTML func(string, int)
+	observeHTML func(string, int, htmlContext)
 	visit       func(string, int, *Message, Field)
 	enterField  func(int) func()
 	resetHead   func()
@@ -164,11 +164,11 @@ func (n *node) ensure(key byte) *node {
 // An inline exclusion splits a span without creating a new field.
 type Field struct {
 	Start, End int
-	HTML       bool
+	html       htmlContext
 }
 
 func (m *document) field() Field {
-	return Field{m.offset, m.offset + len(m.source), m.html == htmlText}
+	return Field{m.offset, m.offset + len(m.source), m.html}
 }
 
 // WithSpan visits unprotected text and its offset. JSON offsets refer to the decoded message.

@@ -7,10 +7,15 @@ import (
 	"golang.org/x/net/html"
 )
 
-// HTMLContext supplies the text around a candidate across inline tags.
-// It is built only for checks that need it, on their first candidate.
+// HTMLContext caches visible text for rules that need neighbors across tags.
+// Image labels are independent fields, so only the current label is needed.
 type HTMLContext struct {
-	text string
+	body, label *htmlIndex
+	labelStart  int
+}
+
+type htmlIndex struct {
+	text strings.Builder
 	runs []textRun
 }
 
@@ -19,39 +24,56 @@ type textRun struct {
 	visible    int
 }
 
-func (c *HTMLContext) build(source string) {
-	var text strings.Builder
-	// Use the normal scanner so hidden content, explicit head tags and
-	// independent image labels have exactly the same boundaries.
-	m := Matcher{
-		reference: func(mark string, _ int) { text.WriteString(mark) },
-		resetHead: func() { text.Reset(); c.runs = nil },
-		observeHTML: func(raw string, at int) {
-			for len(raw) > 0 {
-				part, _, found := strings.Cut(raw, "&")
-				if len(part) > 0 {
-					c.runs = append(c.runs, textRun{at, at + len(part), text.Len()})
-					text.WriteString(part)
-					raw = raw[len(part):]
-					at += len(part)
-				}
-				if found {
-					size := max(htmlText.referenceLength(raw), 1)
-					text.WriteString(html.UnescapeString(raw[:size]))
-					at += size
-					raw = raw[size:]
-				}
-			}
-		},
+func (c *htmlIndex) appendText(raw string, at int, context htmlContext) {
+	for len(raw) > 0 {
+		part := raw
+		if context != htmlCDATA {
+			part, _, _ = strings.Cut(raw, "&")
+		}
+		if len(part) > 0 {
+			c.runs = append(c.runs, textRun{at, at + len(part), c.text.Len()})
+			c.text.WriteString(part)
+			raw = raw[len(part):]
+			at += len(part)
+		}
+		if len(raw) > 0 {
+			size := max(context.referenceLength(raw), 1)
+			c.text.WriteString(html.UnescapeString(raw[:size]))
+			at += size
+			raw = raw[size:]
+		}
 	}
-	_, _, _ = m.ScanHTML(source)
-	c.text = text.String()
 }
 
-// Around returns context only. A suggestion always uses original offsets.
-func (c *HTMLContext) Around(source string, start, end int) (string, string) {
-	if c.runs == nil {
-		c.build(source)
+func (c *htmlIndex) build(source string) {
+	// Reuse the scanner's visibility rules and field boundaries.
+	m := Matcher{
+		reference:   func(mark string, _ int) { c.text.WriteString(mark) },
+		resetHead:   func() { *c = htmlIndex{} },
+		observeHTML: c.appendText,
+	}
+	_, _, _ = m.ScanHTML(source)
+}
+
+// Around returns neighboring text without changing original source offsets.
+func (f Field) Around(source string, cache *HTMLContext, start, end int) (string, string) {
+	var c *htmlIndex
+	switch f.html {
+	case htmlAttribute:
+		if cache.label == nil || cache.labelStart != f.Start {
+			cache.label = new(htmlIndex)
+			cache.labelStart = f.Start
+			cache.label.appendText(source[f.Start:f.End], f.Start, htmlAttribute)
+		}
+		c = cache.label
+	case htmlText, htmlCDATA:
+		if cache.body == nil {
+			cache.body = new(htmlIndex)
+			cache.body.build(source)
+		}
+		c = cache.body
+	default:
+		return source[f.Start:start], source[end:f.End]
 	}
 	i, ok := slices.BinarySearchFunc(c.runs, start, func(r textRun, pos int) int {
 		switch {
@@ -67,5 +89,6 @@ func (c *HTMLContext) Around(source string, start, end int) (string, string) {
 		return "", ""
 	}
 	r := c.runs[i]
-	return c.text[:r.visible+start-r.start], c.text[r.visible+end-r.start:]
+	text := c.text.String()
+	return text[:r.visible+start-r.start], text[r.visible+end-r.start:]
 }

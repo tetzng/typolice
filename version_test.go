@@ -124,6 +124,9 @@ func TestHTMLVersionInlineContext(t *testing.T) {
 		`<p>HTTP 2<code>.1</code></p><p>Release: v1..2 <code>for macOS</code></p>`,
 		`<p><code>Current</code> Release: v1..2</p><code>HTTP 2</code>`,
 		`<p>HTTP 2&#46;1 and OAuth2.0&#46;1</p>`,
+		`<img alt="HTTP 2&#46;1 and OAuth2.0&#46;1"><input type="image" alt="&#65;HTTP 2">`,
+		`<svg><text><![CDATA[my]]>HTTP 2 and OAuth2.0<![CDATA[.1]]></text></svg>`,
+		`<math><mtext>my<![CDATA[HTTP 2]]> and <![CDATA[OAuth2.0]]>Client</mtext></math>`,
 	} {
 		if got := c.Check(src); len(got) != 0 {
 			t.Errorf("%s: %+v", src, got)
@@ -133,5 +136,22 @@ func TestHTMLVersionInlineContext(t *testing.T) {
 	got := c.Check(src)
 	if len(got) != 3 || got[0].Typo != "v3..4" || got[1].Typo != "HTTP 2" || got[2].Typo != "OAuth2.0" {
 		t.Errorf("%s: %+v", src, got)
+	}
+}
+
+func TestVersionLabelAndCDATA(t *testing.T) {
+	c, err := versionChecker(t, typolice.Project{}).WithFormat("html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const src = `<p>my<img alt="HTTP 2">HTTP 2</p><area alt="OAuth2.0"><svg><text><![CDATA[HTTP 2&#46;1]]></text></svg>`
+	got := c.Diagnostics(src)
+	if len(got) != 3 {
+		t.Fatalf("findings: %+v", got)
+	}
+	for i, raw := range []string{"HTTP 2", "OAuth2.0", "HTTP 2"} {
+		if d := got[i]; d.Typo != raw || src[d.Start:d.End] != raw {
+			t.Errorf("finding %d: %+v", i, d)
+		}
 	}
 }

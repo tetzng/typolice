@@ -12,17 +12,10 @@ var protocolPattern = sync.OnceValue(func() *regexp.Regexp {
 	return regexp.MustCompile(`HTTP 2|OAuth2\.0`)
 })
 
-func (d *documentChecks) neighbors(start, end int) (string, string) {
-	if d.field.HTML {
-		return d.html.Around(d.source, start, end)
-	}
-	return d.source[d.field.Start:start], d.source[end:d.field.End]
-}
-
 func checkProtocol(d *documentChecks, span string, offset int) {
 	for _, loc := range protocolPattern().FindAllStringIndex(span, -1) {
 		start, end := loc[0], loc[1]
-		before, after := d.neighbors(offset+start, offset+end)
+		before, after := d.field.Around(d.source, &d.html, offset+start, offset+end)
 		if !prose.WordStart(before, len(before)) || !prose.WordEnd(after, 0) {
 			continue
 		}
@@ -52,7 +45,7 @@ var releasePattern = sync.OnceValue(func() *regexp.Regexp {
 func checkReleaseVersion(d *documentChecks, span string, offset int) {
 	for _, loc := range releasePattern().FindAllStringSubmatchIndex(span, -1) {
 		start, end := offset+loc[0], offset+loc[1]
-		before, after := d.neighbors(start, end)
+		before, after := d.field.Around(d.source, &d.html, start, end)
 		before = strings.TrimRight(before, " \t\r")
 		after = strings.TrimLeft(after, " \t\r")
 		if before != "" && !strings.HasSuffix(before, "\n") || after != "" && !strings.HasPrefix(after, "\n") {
