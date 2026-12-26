@@ -9,6 +9,10 @@ import (
 
 type termPair struct{ first, second string }
 type termRange struct{ start, end int }
+type spacedTerm struct {
+	pair termPair
+	at   termRange
+}
 type termUses struct {
 	locations []termRange
 	joined    int
@@ -42,7 +46,7 @@ func checkConsistency(d *documentChecks, span string, offset int) {
 			uses := d.recordTerm(termPair{span[i:split], span[split:j]}, at)
 			uses.joined++
 		case previous != "" && span[end:i] == " ":
-			d.recordTerm(termPair{previous, span[i:j]}, termRange{start, at.end})
+			d.pairs = append(d.pairs, spacedTerm{termPair{previous, span[i:j]}, termRange{start, at.end}})
 		}
 		previous = ""
 		if loc[2] >= 0 && loc[4] < 0 {
@@ -65,15 +69,29 @@ func (d *documentChecks) recordTerm(pair termPair, at termRange) *termUses {
 }
 
 func (d *documentChecks) finishConsistency() {
-	for pair, uses := range d.terms {
-		spacedCount := len(uses.locations) - uses.joined
-		if uses.joined == 0 || spacedCount == 0 {
+	// In "Foo Bar Baz", only one pair can occupy "Bar". Wait until
+	// both joined spellings are known before choosing in reading order.
+	end := 0
+	for _, candidate := range d.pairs {
+		pair, at := candidate.pair, candidate.at
+		uses := d.terms[pair]
+		if at.start < end || uses == nil {
 			continue
 		}
 		joined, spaced := pair.first+pair.second, pair.first+" "+pair.second
 		if d.rules != nil && (d.rules.allow[joined] == spaced || d.rules.allow[spaced] == joined) {
 			continue
 		}
+		uses.locations = append(uses.locations, at)
+		end = at.end
+	}
+	d.pairs = nil
+	for pair, uses := range d.terms {
+		spacedCount := len(uses.locations) - uses.joined
+		if uses.joined == 0 || spacedCount == 0 {
+			continue
+		}
+		joined, spaced := pair.first+pair.second, pair.first+" "+pair.second
 		reason := fmt.Sprintf("consider %s (%d) or %s (%d) for your dictionary", joined, uses.joined, spaced, spacedCount)
 		for _, at := range uses.locations {
 			hit := prose.Match{Start: at.start, End: at.end}

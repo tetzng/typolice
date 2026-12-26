@@ -70,6 +70,7 @@ type documentChecks struct {
 	html  prose.HTMLContext
 	field prose.Field
 	*Checker
+	pairs       []spacedTerm
 	message     *prose.Message
 	source      string
 	repeatQuote lineQuote

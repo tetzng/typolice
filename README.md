@@ -875,7 +875,9 @@ The second word can be an uppercase acronym. Letter case must match.
 Both forms must appear in the same input or the same JSON string value.
 Markdown code and link destinations do not count.
 
-Counts include all occurrences in checked prose before suppressions.
+Counts include non-overlapping occurrences before suppressions. If both `FooBar`
+and `BarBaz` appear, `Foo Bar Baz` contributes one `Foo Bar`. If only `BarBaz`
+appears, it contributes one `Bar Baz`.
 Dictionary suggestions take priority where ranges overlap.
 Choose the spelling for your project and add the other form as an alias in
 [your dictionary](#custom-dictionaries). Typolice never picks a winner by frequency.

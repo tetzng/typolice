@@ -125,3 +125,27 @@ func TestConsistencyRequiresWholeNames(t *testing.T) {
 		t.Errorf("complete names: %+v", got)
 	}
 }
+
+func TestConsistencyCountsNonOverlappingPairs(t *testing.T) {
+	c := withConsistency(t, typolice.NewProseChecker())
+	for _, tc := range []struct {
+		text string
+		want []string
+	}{
+		{"FooBar and BarBaz occur next to Foo Bar Baz.", []string{"FooBar", "Foo Bar"}},
+		{"Foo Bar Baz and BarBaz.", []string{"Bar Baz", "BarBaz"}},
+		{"Foo Bar Baz then Bar Baz, BarBaz, FooBar.", []string{"Foo Bar", "Bar Baz", "BarBaz", "FooBar"}},
+	} {
+		got := c.Diagnostics(tc.text)
+		if len(got) != len(tc.want) {
+			t.Errorf("%s: %+v", tc.text, got)
+			continue
+		}
+		for i, d := range got {
+			if d.Typo != tc.want[i] || i > 0 && got[i-1].End > d.Start ||
+				d.Reason != "consider FooBar (1) or Foo Bar (1) for your dictionary" && d.Reason != "consider BarBaz (1) or Bar Baz (1) for your dictionary" {
+				t.Errorf("%q: %+v", tc.text, d)
+			}
+		}
+	}
+}
