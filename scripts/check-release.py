@@ -14,11 +14,58 @@ from pathlib import Path
 
 
 MODULE = "github.com/tetzng/typolice"
+PART = r"(?:0|[1-9][0-9]*)"
+TAG = rf"v{PART}\.{PART}\.{PART}(?:-rc\.[1-9][0-9]*)?"
 
 
 def require(condition, message):
     if not condition:
         raise SystemExit(message)
+
+
+def split_install_pins(data):
+    text = data.decode("utf-8")
+    headings = list(re.finditer(r"^## Install typolice\r?\n", text, re.M))
+    error = "Expected one consistent install example in README.md"
+    require(len(headings) == 1, error)
+    start = headings[0].end()
+    section = text[start:].split("\n## ", 1)[0]
+    command = f"go install {MODULE}/cmd/typolice@"
+    match = re.search(rf"^```sh\r?\n{re.escape(command)}({TAG})\r?\ntypolice --version\r?\n```\r?$", section, re.M)
+    require(match and text.count(command) == 1, error)
+    tag = match[1]
+    parts = [text[:start + match.start(1)]]
+    offset = start + match.end(1)
+    for prefix, suffix in (("Expect `typolice ", "`."),
+                           (f"[release archive](https://{MODULE}/releases/tag/", ").")):
+        require(section.count(prefix) == 1, error)
+        pos = start + section.index(prefix) + len(prefix)
+        require(pos > offset and text.startswith(tag + suffix, pos), error)
+        parts.append(text[offset:pos])
+        offset = pos + len(tag)
+    return tag, (*parts, text[offset:])
+
+
+def install_tag(version, published):
+    tag = f"v{version}"
+    if re.fullmatch(rf"{TAG}-SNAPSHOT-[0-9a-f]+", tag):
+        return published
+    require(re.fullmatch(TAG, tag), "Invalid GoReleaser version")
+    return tag
+
+
+def stage_readme(version):
+    source = Path("README.md")
+    target = Path(".release/README.md")
+    require(source.is_file() and not source.is_symlink(), "Expected a regular README.md")
+    published, parts = split_install_pins(source.read_bytes())
+    text = install_tag(version, published).join(parts)
+    target.parent.mkdir(exist_ok=True)
+    require(not target.parent.is_symlink() and not target.is_symlink(), f"Refusing symlink at {target}")
+    with tempfile.TemporaryDirectory(dir=target.parent) as scratch:
+        staged = Path(scratch) / "README.md"
+        staged.write_bytes(text.encode("utf-8"))
+        staged.replace(target)
 
 
 def sha256(path):
@@ -52,7 +99,7 @@ def release_documents():
     return documents
 
 
-def install(archive, directory, documents):
+def install(archive, directory, documents, version):
     windows = archive.suffix == ".zip"
     binary = directory / ("typolice.exe" if windows else "typolice")
     expected = sorted((*documents, binary.name))
@@ -71,7 +118,12 @@ def install(archive, directory, documents):
             require(files.getmember(binary.name).mode & 0o100, f"Bad executable in {archive}")
             contents = {name: files.extractfile(name).read() for name in expected}
     for name, data in documents.items():
-        require(data and contents[name] == data, f"Wrong {name} in {archive}")
+        if name == "README.md":
+            published, parts = split_install_pins(data)
+            tag, bundled = split_install_pins(contents[name])
+            require(tag == install_tag(version, published) and bundled == parts, f"Wrong README.md in {archive}")
+        else:
+            require(data and contents[name] == data, f"Wrong {name} in {archive}")
     with open(binary, "xb", opener=lambda path, flags: os.open(path, flags, 0o700)) as output:
         output.write(contents[binary.name])
     return binary
@@ -103,9 +155,7 @@ def local_signature(dist, record, sign):
 
 
 def check_tag(tag, metadata, revision):
-    part = r"(?:0|[1-9][0-9]*)"
-    require(re.fullmatch(rf"v{part}\.{part}\.{part}(?:-rc\.[1-9][0-9]*)?", tag),
-            "Expected vX.Y.Z or vX.Y.Z-rc.N")
+    require(re.fullmatch(TAG, tag), "Expected vX.Y.Z or vX.Y.Z-rc.N")
     require(metadata["tag"] == tag and metadata["version"] == tag[1:], "Wrong release tag or version")
     require(not subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=all"]),
             "Expected a clean Git checkout")
@@ -147,7 +197,7 @@ def check_release(args, tmp):
         digest = hashes[archive.name]
         directory = tmp / f"{system}_{arch}"
         directory.mkdir()
-        binary = install(archive, directory, documents)
+        binary = install(archive, directory, documents, version)
         info = json.loads(subprocess.check_output(["go", "version", "-m", "-json", binary]))
         require(info["Path"] == MODULE + "/cmd/typolice" and info["Main"]["Path"] == MODULE,
                 f"Wrong module in {archive}")
@@ -199,9 +249,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", metavar="TAG", help="Require a clean build of this exact Git tag")
     action = parser.add_mutually_exclusive_group()
+    action.add_argument("--stage-readme", metavar="VERSION", help="Prepare the README for GoReleaser")
     action.add_argument("--sign-local", action="store_true", help="Sign once with a disposable key")
     action.add_argument("--verify-local", action="store_true", help="Check local evidence and signature")
     args = parser.parse_args()
+    if args.stage_readme is not None:
+        if args.version is not None:
+            parser.error("--stage-readme cannot be combined with --version")
+        stage_readme(args.stage_readme)
+        return
     with tempfile.TemporaryDirectory() as tmp:
         check_release(args, Path(tmp))
 

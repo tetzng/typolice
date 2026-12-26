@@ -12,6 +12,10 @@
 
 ## Install the release
 
+For archives built after v0.2.0, use the bundled README to install the
+exact version in the archive. The examples below describe the version
+published when this guide was written.
+
 With [Go](https://go.dev/doc/install) 1.26.0 or newer, run
 
 ```sh
