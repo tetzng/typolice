@@ -15,6 +15,15 @@ import (
 
 const usage = "Usage: typolice [--config PATH] [--prose [--check NAME] [--glossary developer [--as-of YYYY-MM-DD]] [--format html|go|json] [--fold-width] [--nfc] [--check-glyphs]] [--diff | --fix [--expect-sha256 HEX]] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--emit-baseline | --baseline PATH] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]\n       typolice --import-glossary PATH"
 
+var checkUsage = func() string {
+	ids := typolice.ProseChecks()
+	names := make([]string, len(ids))
+	for i, id := range ids {
+		names[i] = string(id)
+	}
+	return "Enable a prose check by name (" + strings.Join(names, ", ") + ", repeatable)"
+}()
+
 type arguments struct {
 	textValues, fileValues, globs, exclude multiValue
 	remainingArgs                          []string
@@ -88,7 +97,7 @@ func (a *arguments) registerFlags(fs *flag.FlagSet) {
 	fs.Func("inspect", "Show the winning dictionary and rule for one whole `alias`", singleNonBlank(&a.inspect))
 	fs.Func("config", "Apply one project JSON file at this `path`", singleNonBlank(&a.configPath))
 	fs.BoolVar(&a.prose, "prose", false, "Match built-in names at word boundaries with flexible case and spacing")
-	fs.Func("check", "Enable a prose check by name (acronym, consistency, katakana, near-spelling, repeated-word, protocol, release-version, unit-case, unit-space, unit-compact, ja-space, ja-compact, ja-punctuation, ja-punctuation-style, brackets, ja-usage, ja-particle, counter-space, or counter-compact, repeatable)", func(value string) error {
+	fs.Func("check", checkUsage, func(value string) error {
 		a.checks = append(a.checks, typolice.RuleID(value))
 		return nil
 	})

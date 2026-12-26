@@ -44,13 +44,10 @@ const (
 
 func (id RuleID) valid() bool {
 	switch id {
-	case RuleSpelling, RuleAWSPrefix, RuleAbbreviation, RuleRename, RuleAmbiguous, RuleCustom, RuleGlyph,
-		RuleNearSpelling, RuleAcronym, RuleAcronymRedundancy, RuleConsistency, RuleRepeatedWord, RuleProtocol, RuleReleaseVersion,
-		RuleUnitCase, RuleUnitSpace, RuleUnitCompact, RuleJASpace, RuleJACompact, RuleJAPunctuation, RuleJAUsage, RuleJAParticle,
-		RuleCounterSpace, RuleCounterCompact, RuleKatakana, RuleJAPunctuationStyle, RuleBrackets:
+	case RuleSpelling, RuleAWSPrefix, RuleAbbreviation, RuleRename, RuleAmbiguous, RuleCustom, RuleGlyph, RuleAcronymRedundancy:
 		return true
 	}
-	return false
+	return spanChecks[id] != nil
 }
 
 // Confidence distinguishes likely errors from suggestions that need review.
