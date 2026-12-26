@@ -63,6 +63,7 @@ type Checker struct {
 	custom            map[string]bool
 	skipAbbreviations bool
 	rules             *projectRules
+	checks            []RuleID
 }
 
 var builtInChecker = sync.OnceValue(func() *Checker { return compileChecker(baseAWSVariants, baseFormatVariants, nil) })
@@ -146,7 +147,8 @@ func (c *Checker) WithFormat(format string) (*Checker, error) {
 // Check reports spelling variants in the order they appear in text.
 func (c *Checker) Check(text string) []CheckResult {
 	if c.prose != nil {
-		hits, _, _ := c.proseMatches(text)
+		doc := document{Checker: c}
+		hits, _, _ := doc.proseMatches(text)
 		results := make([]CheckResult, len(hits))
 		for i, h := range hits {
 			results[i] = CheckResult{strings.Clone(text[h.Start:h.End]), h.Preferred}
@@ -166,7 +168,8 @@ func (c *Checker) Check(text string) []CheckResult {
 // Prose mode returns non-overlapping matches in reading order.
 func (c *Checker) Findings(text string) []Finding {
 	if c.prose != nil {
-		hits, _, _ := c.proseMatches(text)
+		doc := document{Checker: c}
+		hits, _, _ := doc.proseMatches(text)
 		findings := make([]Finding, len(hits))
 		for i, h := range hits {
 			findings[i] = proseFinding(text, h)

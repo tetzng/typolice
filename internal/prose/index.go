@@ -12,6 +12,7 @@ import (
 
 // Matcher holds a read-only index safe for concurrent scans.
 type Matcher struct {
+	visit      func(string, int, *Message)
 	comparison Comparison
 	root       node
 	literal    node
@@ -153,6 +154,12 @@ func (n *node) ensure(key byte) *node {
 	child := new(node)
 	n.edges = append(n.edges, edge{key, child})
 	return child
+}
+
+// WithSpan visits unprotected text and its offset. JSON offsets refer to the decoded message.
+func (m Matcher) WithSpan(visit func(string, int, *Message)) *Matcher {
+	m.visit = visit
+	return &m
 }
 
 // WithFilter excludes corrections before choosing the longest match.

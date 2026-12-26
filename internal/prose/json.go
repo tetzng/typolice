@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -36,11 +37,15 @@ func (m *Matcher) ScanJSON(source string) ([]Match, []Directive, error) {
 		quoted := strings.TrimLeft(source[before:end], " \t\r\n,:")
 		raw := quoted[1 : len(quoted)-1]
 		cursor := jsonCursor{raw: raw, value: value}
+		start := end - len(raw) - 1
 		var found []Match
 		if !strings.HasPrefix(strings.TrimLeft(source[end:], " \t\r\n"), ":") {
-			found = messageMatches(m.Scan(value), value)
+			matcher := m
+			if m.visit != nil {
+				matcher = m.forMessage(cursor, start)
+			}
+			found = messageMatches(matcher.Scan(value), value)
 		}
-		start := end - len(raw) - 1
 		for _, h := range found {
 			left, right := cursor.original(h.Start), cursor.original(h.End)
 			if left < 0 || right < 0 {
@@ -56,6 +61,56 @@ func (m *Matcher) ScanJSON(source string) ([]Match, []Directive, error) {
 			return nil, nil, invalid
 		}
 	}
+}
+
+// Message maps decoded check offsets back to a translation string.
+// Other formats pass nil and already use source offsets.
+type Message struct {
+	start            int
+	cursor, previous jsonCursor
+}
+
+// Original returns the byte offset in the input document.
+func (msg *Message) Original(i int) int {
+	if msg == nil {
+		return i
+	}
+	if i < msg.cursor.pos {
+		msg.cursor = msg.previous
+	}
+	return msg.start + msg.cursor.original(i)
+}
+
+// End bounds the scope of a local definition.
+func (msg *Message) End() int {
+	if msg == nil {
+		return math.MaxInt
+	}
+	return msg.start + len(msg.cursor.raw)
+}
+
+func (m *Matcher) forMessage(cursor jsonCursor, start int) *Matcher {
+	msg := &Message{start: start, cursor: cursor}
+	variables := translationVariable.FindAllStringIndex(cursor.value, -1)
+	return m.WithSpan(func(span string, offset int, _ *Message) {
+		// Each check can revisit this span, but never an earlier one.
+		msg.previous = msg.cursor
+		end := offset + len(span)
+		for len(variables) > 0 && variables[0][0] < end {
+			v := variables[0]
+			if v[0] > offset {
+				m.visit(cursor.value[offset:v[0]], offset, msg)
+			}
+			if v[1] > end {
+				return
+			}
+			offset = max(offset, v[1])
+			variables = variables[1:]
+		}
+		if offset < end {
+			m.visit(cursor.value[offset:end], offset, msg)
+		}
+	})
 }
 
 // Walk sorted match boundaries once, without allocating a map per escape.

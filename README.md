@@ -391,6 +391,37 @@ Project exemptions and dictionaries still apply. Use `--inspect` to see which di
 In Go, call `(typolice.Project{Glossary: "developer", AsOf: "1995-12-31"}).NewChecker(true)`.
 Omit `AsOf` to use the snapshot date.
 
+### Check acronyms in one document
+
+Use `--prose --check acronym` to compare a name with the uppercase acronym in parentheses.
+Repeat `--check` to enable more checks. Repeating the same name has no effect.
+
+```bash
+$ typolice --prose --check acronym --explain "Amazon Simple Storage Service (SQS) API interface"
+[review acronym] "SQS" -> "S3" (Amazon Simple Storage Service is abbreviated as S3)
+[review acronym-redundancy] "API interface" -> "API" (the last word repeats part of the acronym)
+Total suggestions: 2
+```
+
+The check recognizes these exact names in a single prose span.
+
+- Amazon Simple Storage Service (S3)
+- Amazon Simple Queue Service (SQS)
+- Google Cloud Platform (GCP)
+- Application Programming Interface (API)
+- Personal Identification Number (PIN)
+
+A valid definition accepts the acronym there and later in the same input.
+For example, `Google Cloud Platform (GCP)` keeps the historical name review
+and stops expansion suggestions for subsequent `GCP` mentions.
+Earlier mentions and other files keep their usual checks.
+In JSON, each translation string starts a new scope.
+Explicit dictionary aliases still win. `--abbreviations=false` only disables expansion suggestions.
+
+Plain output counts `API interface` and `PIN number` separately as style suggestions.
+Both acronym rules require review and never qualify for automatic fixes.
+In Go, call `checker, err := typolice.NewProseChecker().WithChecks(typolice.RuleAcronym)`.
+
 ### Check HTML
 
 Use `--prose --format html` to check body text and the first `alt` label on each
@@ -601,7 +632,7 @@ Allowing an override of `Github` itself keeps the built-in suggestion disabled.
 Setting `"abbreviation": "off"` lets a custom `GC` alias match inside `GCP`.
 Using `--abbreviations=false` or `checker.WithoutAbbreviations()` keeps `GCP` intact unless a custom alias matches it exactly.
 
-Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, and `glyph`.
+Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, and `acronym-redundancy`.
 Lowering confidence prevents a fix. Raising confidence never makes a suggestion eligible for a fix.
 
 In Go, use `typolice.Project` with decoded dictionaries. Its `Allow` map takes an alias as the key

@@ -28,11 +28,16 @@ func (m *Matcher) Scan(text string) []Match {
 }
 
 func (m *document) scanText(text string, i int, hits []Match) []Match {
+	if m.visit != nil && i < len(text) {
+		if span := m.original(i, len(text)); span != "" {
+			m.visit(span, m.offset+m.edits.original(i), nil)
+		}
+	}
 	start := i
 	for i < len(text) {
 		var best Match
 		var correct bool
-		if text[i] < utf8.RuneSelf && (m.html != 0 && i == start || i == 0 || !wordBefore(text[:i])) {
+		if text[i] < utf8.RuneSelf && (m.html != 0 && i == start || WordStart(text, i)) {
 			best, correct = m.longest(text, i)
 		}
 		if len(m.literal.edges) > 0 {
@@ -163,6 +168,12 @@ func skipSpaces(text string, i int) int {
 	}
 	return i
 }
+
+// WordStart reports whether a name may start at i.
+func WordStart(text string, i int) bool { return i == 0 || !wordBefore(text[:i]) }
+
+// WordEnd reports whether a name may end at i.
+func WordEnd(text string, i int) bool { return i == len(text) || !wordAfter(text[i:]) }
 
 func wordBefore(prefix string) bool {
 	if c := prefix[len(prefix)-1]; c < utf8.RuneSelf {

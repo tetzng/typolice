@@ -1,0 +1,123 @@
+package typolice
+
+import (
+	"cmp"
+	"errors"
+	"slices"
+
+	"github.com/tetzng/typolice/internal/prose"
+)
+
+// WithChecks enables named prose checks. Each scan starts a new document.
+// Repeating a name has no effect. Explicit dictionaries take precedence.
+func (c *Checker) WithChecks(ids ...RuleID) (*Checker, error) {
+	if c.prose == nil {
+		return nil, errors.New("use --check with --prose")
+	}
+	out := *c
+	out.checks = slices.Clone(c.checks)
+	for _, id := range ids {
+		if spanChecks[id] == nil {
+			return nil, errors.New("unknown prose check")
+		}
+		if !slices.Contains(out.checks, id) {
+			out.checks = append(out.checks, id)
+		}
+	}
+	return &out, nil
+}
+
+var spanChecks = map[RuleID]func(*documentChecks, string, int){
+	RuleAcronym: checkAcronyms,
+}
+
+type document struct {
+	*Checker
+	reviews []review
+}
+
+func (d *document) reviewAt(start int) *review {
+	if len(d.reviews) > 0 {
+		i, found := slices.BinarySearchFunc(d.reviews, start, func(r review, pos int) int { return cmp.Compare(r.Start, pos) })
+		if found {
+			return &d.reviews[i]
+		}
+	}
+	return nil
+}
+
+type review struct {
+	prose.Match
+	id     RuleID
+	reason string
+}
+
+type documentChecks struct {
+	*Checker
+	message *prose.Message
+	defined []definition
+	extra   []review
+}
+
+type definition struct {
+	name       string
+	start, end int
+}
+
+func (d *documentChecks) visit(span string, offset int, message *prose.Message) {
+	d.message = message
+	for _, id := range d.checks {
+		spanChecks[id](d, span, offset)
+	}
+}
+
+func (d *documentChecks) suggest(id RuleID, start int, raw, preferred, reason string) {
+	if d.rules != nil && (d.rules.levels[id] == "off" || d.rules.allow[raw] == preferred) {
+		return
+	}
+	hit := prose.Match{Start: d.message.Original(start), End: d.message.Original(start + len(raw)), Preferred: preferred}
+	d.extra = append(d.extra, review{hit, id, reason})
+}
+
+func (d *documentChecks) merge(text string, hits []prose.Match) ([]prose.Match, []review) {
+	if len(d.defined) > 0 {
+		validUntil := make(map[string]int)
+		hits = slices.DeleteFunc(hits, func(h prose.Match) bool {
+			for len(d.defined) > 0 && d.defined[0].start <= h.Start {
+				first := d.defined[0]
+				validUntil[first.name] = first.end
+				d.defined = d.defined[1:]
+			}
+			raw := h.Alias(text)
+			return h.End <= validUntil[raw] && !d.custom[raw] && d.rules.ruleID(raw, h.Preferred, false) == RuleAbbreviation
+		})
+	}
+	if len(d.extra) == 0 {
+		return hits, nil
+	}
+	slices.SortStableFunc(d.extra, func(a, b review) int { return cmp.Compare(a.Start, b.Start) })
+	reviews := d.extra[:0]
+	out := make([]prose.Match, 0, len(hits)+len(d.extra))
+	for _, r := range d.extra {
+		for len(hits) > 0 && hits[0].End <= r.Start {
+			out = append(out, hits[0])
+			hits = hits[1:]
+		}
+		if len(out) > 0 && out[len(out)-1].End > r.Start {
+			continue
+		}
+		if len(hits) > 0 && hits[0].Start < r.End {
+			// A mismatched definition explains more than a generic expansion.
+			h := hits[0]
+			raw := h.Alias(text)
+			if r.id != RuleAcronym || h.Start != r.Start || h.End != r.End ||
+				d.rules.ruleID(raw, h.Preferred, d.custom[raw]) != RuleAbbreviation {
+				continue
+			}
+			hits = hits[1:]
+		}
+		reviews = append(reviews, r)
+		out = append(out, r.Match)
+	}
+	return append(out, hits...), reviews
+}

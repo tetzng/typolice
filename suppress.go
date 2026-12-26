@@ -13,7 +13,7 @@ type SuppressionIssue struct {
 	Message string
 }
 
-func (c *Checker) suppress(text string, hits []prose.Match, directives []prose.Directive) ([]prose.Match, []SuppressionIssue) {
+func (c *document) suppress(text string, hits []prose.Match, directives []prose.Directive) ([]prose.Match, []SuppressionIssue) {
 	if len(directives) == 0 {
 		return hits, nil
 	}
@@ -51,7 +51,11 @@ func (c *Checker) suppress(text string, hits []prose.Match, directives []prose.D
 			h := hits[0]
 			hits = hits[1:]
 			alias := c.aliasKey(text[h.Start:h.End])
-			if h.Start >= d.End && h.End <= end && c.rules.ruleID(alias, h.Preferred, c.custom[alias]) == RuleID(d.Rule) {
+			id := c.rules.ruleID(alias, h.Preferred, c.custom[alias])
+			if r := c.reviewAt(h.Start); r != nil {
+				id = r.id
+			}
+			if h.Start >= d.End && h.End <= end && id == RuleID(d.Rule) {
 				used = true
 				continue
 			}

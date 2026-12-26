@@ -32,7 +32,7 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-const usage = "Usage: typolice [--config PATH] [--prose [--glossary developer [--as-of YYYY-MM-DD]] [--format html|go|json] [--fold-width] [--nfc] [--check-glyphs]] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--emit-baseline | --baseline PATH] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
+const usage = "Usage: typolice [--config PATH] [--prose [--check NAME] [--glossary developer [--as-of YYYY-MM-DD]] [--format html|go|json] [--fold-width] [--nfc] [--check-glyphs]] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--emit-baseline | --baseline PATH] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
 
 func positiveLimit(dst *int) func(string) error {
 	return func(value string) error {
@@ -83,6 +83,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return nil
 	})
 	prose := flagSet.Bool("prose", false, "Match built-in names at word boundaries with flexible case and spacing")
+	var checks []typolice.RuleID
+	flagSet.Func("check", "Enable a prose check by name (acronym, repeatable)", func(value string) error {
+		checks = append(checks, typolice.RuleID(value))
+		return nil
+	})
 	var glossary, asOf string
 	flagSet.Func("glossary", "Add the developer glossary in --prose", func(value string) error {
 		if glossary != "" || value == "" {
@@ -160,6 +165,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return fail("%v\n", err)
 	}
 
+	if len(checks) > 0 && inspect != "" {
+		return fail("use --check without --inspect\n")
+	}
 	if format != "" && (!*prose || inspect != "") {
 		return fail("use --format with --prose and without --inspect\n")
 	}
@@ -268,6 +276,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	if format != "" {
 		checker, err = checker.WithFormat(format)
+		if err != nil {
+			return fail("%v\n", err)
+		}
+	}
+	if len(checks) > 0 {
+		checker, err = checker.WithChecks(checks...)
 		if err != nil {
 			return fail("%v\n", err)
 		}
