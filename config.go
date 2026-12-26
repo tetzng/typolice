@@ -4,6 +4,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/tetzng/typolice/internal/prose"
 )
@@ -18,6 +19,7 @@ type Project struct {
 	Glossary             string // Optional "developer" glossary in prose mode.
 	AsOf                 string // Document date (YYYY-MM-DD) for Glossary. Defaults to the bundled snapshot.
 	Dictionaries         []map[string][]string
+	JAUsage              map[string][]string // Exact examples for the optional ja-usage prose check.
 	Allow                map[string]string
 	Rules                map[RuleID]string
 }
@@ -27,6 +29,7 @@ type projectRules struct {
 	levels     map[RuleID]string
 	explicit   map[string]bool
 	comparison prose.Comparison
+	usage      map[string][]string
 }
 
 // NewChecker validates and snapshots the project. Explicit dictionaries
@@ -93,6 +96,23 @@ func (p Project) NewChecker(proseMode bool, explicit ...map[string][]string) (*C
 	if len(overlays) > 0 {
 		if err := validateDictionaries(dicts, rules, m); err != nil {
 			return nil, err
+		}
+	}
+	if len(p.JAUsage) > 0 {
+		if err := validateDictionaries([]map[string][]string{aws, general, p.JAUsage}, nil, m); err != nil {
+			return nil, err
+		}
+		rules.usage = make(map[string][]string, len(p.JAUsage))
+		for name, examples := range p.JAUsage {
+			if strings.TrimSpace(name) == "" || len(examples) == 0 {
+				return nil, errors.New("jaUsage requires a preferred form and examples")
+			}
+			for _, example := range examples {
+				if !strings.ContainsFunc(example, japanese) || example == "下さい" || example == "ください" {
+					return nil, errors.New("jaUsage requires a Japanese example with context")
+				}
+			}
+			rules.usage[name] = slices.Clone(examples)
 		}
 	}
 	if proseMode {

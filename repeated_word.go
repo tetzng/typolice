@@ -90,12 +90,16 @@ func isEnglishLetter(c byte) bool { return c >= 'A' && c <= 'Z' || c >= 'a' && c
 // A quote can cross protected spans on the same line. Only line breaks
 // matter in the gaps, so quotes in code, attributes and variables stay hidden.
 type lineQuote struct {
-	blocked, tail  bool
+	quoteState[review]
+	blocked, tail bool
+	start, end    int
+}
+
+type quoteState[T any] struct {
 	markAt         int
 	previous, mark rune
 	open           map[rune][]quoteStart
-	start, end     int
-	pending        []review
+	pending        []T
 }
 
 // Opening marks can precede the same pending finding. Keep their
@@ -105,11 +109,13 @@ type quoteStart struct {
 }
 
 func (d *documentChecks) enterField(start int) func() {
-	outer := d.repeatQuote
+	outer, usage := d.repeatQuote, d.usageQuote
 	d.repeatQuote = lineQuote{start: start}
+	d.usageQuote = usageSpan{}
 	return func() {
 		d.flushRepeats()
-		d.repeatQuote = outer
+		d.flushUsage()
+		d.repeatQuote, d.usageQuote = outer, usage
 	}
 }
 
@@ -128,6 +134,10 @@ func (d *documentChecks) flushRepeats() {
 // Track each quote type independently. An unpaired apostrophe must not
 // prevent a later double-quoted phrase from getting its own boundaries.
 func (q *lineQuote) resolve(after string) {
+	q.quoteState.resolve(after, quoteEnds[q.mark])
+}
+
+func (q *quoteState[T]) resolve(after string, closer rune) {
 	r := q.mark
 	if r == 0 {
 		return
@@ -152,7 +162,6 @@ func (q *lineQuote) resolve(after string) {
 		}
 		return
 	}
-	closer := quoteEnds[r]
 	if closer == 0 || (r == '\'' || r == '"') && !prose.WordEnd(string(before), 0) {
 		return
 	}
