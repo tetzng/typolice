@@ -2,6 +2,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -32,7 +34,7 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-const usage = "Usage: typolice [--config PATH] [--prose [--check NAME] [--glossary developer [--as-of YYYY-MM-DD]] [--format html|go|json] [--fold-width] [--nfc] [--check-glyphs]] [--diff] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--emit-baseline | --baseline PATH] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]\n       typolice --import-glossary PATH"
+const usage = "Usage: typolice [--config PATH] [--prose [--check NAME] [--glossary developer [--as-of YYYY-MM-DD]] [--format html|go|json] [--fold-width] [--nfc] [--check-glyphs]] [--diff | --fix [--expect-sha256 HEX]] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--emit-baseline | --baseline PATH] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]\n       typolice --import-glossary PATH"
 
 func positiveLimit(dst *int) func(string) error {
 	return func(value string) error {
@@ -123,6 +125,16 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	checkGlyphs := flagSet.Bool("check-glyphs", false, "Review invisible and lookalike characters in built-in names with --prose")
 	nfc := flagSet.Bool("nfc", false, "Compare canonical Unicode spellings in --prose")
 	preview := flagSet.Bool("diff", false, "Preview safe prose corrections for one --file without writing it")
+	fix := flagSet.Bool("fix", false, "Apply safe prose corrections to one --file")
+	var expected []byte
+	flagSet.Func("expect-sha256", "Require this input digest in `hex` with --fix", func(value string) error {
+		if expected != nil || len(value) != 2*sha256.Size {
+			return errors.New("expected one SHA-256 digest")
+		}
+		var err error
+		expected, err = hex.DecodeString(value)
+		return err
+	})
 	explain := flagSet.Bool("explain", false, "Explain each suggestion and show its confidence")
 	locations := flagSet.Bool("locations", false, "Show the source, one-based line and Unicode column, and visible spaces")
 	redact := flagSet.Bool("redact", false, "Hide input text, replacements, and paths in output and errors")
@@ -174,12 +186,18 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return fail("%v\n", err)
 	}
 
-	if *preview {
+	if expected != nil && !*fix {
+		return fail("use --expect-sha256 with --fix\n")
+	}
+	if *preview && *fix {
+		return fail("choose either --diff or --fix\n")
+	}
+	if *preview || *fix {
 		if !*prose || format != "" || len(fileValues) != 1 || *readStdin || stdinFilename != "" || len(textValues)+len(remainingArgs)+len(globs) > 0 {
-			return fail("use --diff with --prose and one --file only, without --format\n")
+			return fail("use --diff or --fix with --prose and one --file only, without --format\n")
 		}
 		if *redact || *summary || *jsonl || *explain || *locations || *emitBaseline || baselinePath != "" || inspect != "" || failOn != "" || limits.maxResults != 0 || limits.stopAfter != 0 {
-			return fail("use --diff without report formats, redaction, baselines, --inspect, --fail-on or result limits\n")
+			return fail("use --diff or --fix without report formats, redaction, baselines, --inspect, --fail-on or result limits\n")
 		}
 	}
 	if importPath != "" {
@@ -262,7 +280,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 		overlay, err := loadDictionaryOverlay(path, &budget)
 		if err != nil {
-			if inspect != "" || *redact || *preview {
+			if inspect != "" || *redact || *preview || *fix {
 				var pathErr *os.PathError
 				if errors.As(err, &pathErr) {
 					return fail("cannot read command-line dictionary %d\n", len(overlays)+1)
@@ -346,6 +364,15 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	numFiles := len(fileValues)
 	fileValues = slices.DeleteFunc(fileValues, cfg.excludes)
+	if *fix {
+		if len(fileValues) == 0 {
+			return fail("cannot fix a file excluded by the project\n")
+		}
+		if err := fixFile(fileValues[0], expected, checker.Preview); err != nil {
+			return fail("%v\n", err)
+		}
+		return 0
+	}
 	if *preview {
 		if len(fileValues) > 0 {
 			if err := previewFile(stdout, fileValues[0], checker); err != nil {

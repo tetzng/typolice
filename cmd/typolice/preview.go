@@ -11,8 +11,9 @@ import (
 	"github.com/tetzng/typolice"
 )
 
-func previewFile(out io.Writer, path string, checker *typolice.Checker) error {
-	const limit = 32 << 20
+const correctionLimit = 32 << 20
+
+func checkParents(path string) error {
 	for i := len(filepath.VolumeName(path)); i < len(path); i++ {
 		if i > 0 && os.IsPathSeparator(path[i]) {
 			parent, err := os.Lstat(path[:i])
@@ -21,8 +22,15 @@ func previewFile(out io.Writer, path string, checker *typolice.Checker) error {
 			}
 		}
 	}
+	return nil
+}
+
+func previewFile(out io.Writer, path string, checker *typolice.Checker) error {
+	if err := checkParents(path); err != nil {
+		return err
+	}
 	info, err := os.Lstat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Size() > limit {
+	if err != nil || !info.Mode().IsRegular() || info.Size() > correctionLimit {
 		return errors.New("expected a regular file up to 32 MiB without symbolic links")
 	}
 	f, err := os.Open(path) // #nosec G304 -- The caller selects the input file with --file.
@@ -34,8 +42,8 @@ func previewFile(out io.Writer, path string, checker *typolice.Checker) error {
 	if err != nil || !os.SameFile(info, opened) {
 		return errors.New("input changed while opening file")
 	}
-	data, err := io.ReadAll(io.LimitReader(f, limit+1))
-	if err != nil || len(data) > limit {
+	data, err := io.ReadAll(io.LimitReader(f, correctionLimit+1))
+	if err != nil || len(data) > correctionLimit {
 		return errors.New("cannot read input file within 32 MiB")
 	}
 	before := string(data)

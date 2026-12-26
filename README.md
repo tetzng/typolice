@@ -96,6 +96,41 @@ other suggestions on a second scan cause status 1.
 In Go, call `updated, err := checker.Preview(text)` on a prose checker.
 Check the error before using the returned text.
 
+### Apply corrections to one file
+
+On Linux and macOS, run `typolice --prose --fix --file note.md` to apply
+the same corrections as `--diff`. The command scans the current file on each
+run. It prints nothing on success and skips the replacement if nothing changes.
+An excluded file, an unsafe input, or a failed write causes status 1.
+
+To reject edits since your preview, record the input SHA-256 before running
+`--diff`. Review the preview before running the last command. Keep the same
+typolice version, options, and dictionaries. The digest covers only the input bytes.
+
+```bash
+digest=$(shasum -a 256 < note.md | cut -d ' ' -f 1)
+typolice --prose --diff --file note.md
+typolice --prose --fix --file note.md --expect-sha256 "$digest"
+```
+
+The digest must contain 64 hexadecimal digits. A mismatch causes status 1,
+even if the file needs no corrections.
+
+Use a trusted local directory and a file you own with owner read and write
+permission. The restrictions for `--diff` also apply. Typolice refuses hard
+links and special mode bits. It preserves the owner, group, and Unix permission
+bits or stops before replacement. The replacement gets a new inode and timestamps.
+Use `--diff` if you need to retain ACLs or extended attributes, or if your
+platform lacks support for `--fix`.
+
+Typolice takes an advisory lock and writes a temporary file in the same
+directory. It syncs and closes that file, then rechecks the directory,
+input identity, permissions, modification time, and bytes before one atomic
+rename. Avoid concurrent edits. A writer that ignores the lock can still
+change the file between the final checks and the rename. A crash can leave
+a `.typolice-*` temporary file. Typolice does not sync the directory after
+the rename.
+
 ### Check changed lines
 
 Run both commands at the repository root. Pipe a Git patch for the current
