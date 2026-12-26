@@ -3,6 +3,9 @@
 typolice is a tool to find typos in text.
 
 ## Installation
+
+Building typolice requires Go 1.26.0 or newer.
+
 ```bash
 $ go install github.com/tetzng/typolice/cmd/typolice@latest
 ```
@@ -333,7 +336,7 @@ Spaces and Japanese characters end these spans, even in quoted paths.
 For single-line Markdown links, it checks the label and skips the parenthesized destination.
 These exclusions apply to custom aliases too.
 
-Prose mode skips Markdown code in all inputs. An open backtick or tilde fence
+By default, prose mode skips Markdown code in all inputs. An open backtick or tilde fence
 protects the rest of the document until a matching fence of at least the same length.
 A tab or four leading spaces mark a code line. Inline code can span lines within a paragraph.
 An unmatched inline backtick run leaves the following text visible.
@@ -355,6 +358,31 @@ Use inline code for complex shell syntax or ambiguous arguments.
 
 It also skips package references such as `@scope/typescript`, `typescript@5`,
 `import ts from "typescript"`, `require("typescript")`, and `from openai import Client`.
+
+### Check HTML
+
+Use `--prose --format html` to check body text and the first `alt` label on each
+`img`, `area`, or `input type="image"`. The file extension never selects a format.
+
+```bash
+$ typolice --prose --format html '<a href="Github">Github</a><img alt="Github"><script>Github</script>'
+Typo: Github, Preferred: GitHub
+Typo: Github, Preferred: GitHub
+Total typos found:  2
+```
+
+Typolice skips other attributes, comments, the document head, scripts, styles,
+templates, code, preformatted text, and elements with the `hidden` attribute.
+It reads standalone suppression comments outside those elements.
+Inline prose protections still apply to URLs, commands, and code spans.
+
+Each match stays within one text token or label. Tags and character references
+such as `&amp;` interrupt a name. Locations refer to the original HTML bytes.
+The tokenizer does not evaluate CSS or run scripts. An unclosed protected
+element can hide the rest of the document.
+
+In Go, call `checker, err := typolice.NewProseChecker().WithFormat("html")`.
+HTML suggestions always have `SafeToFix` set to `false`.
 
 ### Keep a spelling in an example
 

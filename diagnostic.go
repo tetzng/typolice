@@ -88,7 +88,11 @@ func (c *Checker) proseMatches(text string) ([]prose.Match, []SuppressionIssue) 
 			return !literal && custom || c.rules.skip(alias, key, preferred, custom)
 		})
 	}
-	hits, directives := m.ScanDocument(text)
+	scan := c.scanSource
+	if scan == nil {
+		scan = (*prose.Matcher).ScanDocument
+	}
+	hits, directives := scan(m, text)
 	if c.skipAbbreviations {
 		hits = slices.DeleteFunc(hits, func(h prose.Match) bool {
 			return c.acceptsAbbreviation(c.aliasKey(text[h.Start:h.End]))
@@ -156,7 +160,7 @@ func (c *Checker) diagnose(f Finding, review string) Diagnostic {
 			confidence, reason = NeedsReview, review
 		}
 	}
-	safe := c.prose != nil && confidence == HighConfidence
+	safe := c.prose != nil && c.scanSource == nil && confidence == HighConfidence
 	if c.rules != nil && !c.rules.explicit[key] {
 		if level := c.rules.levels[id]; level != "" {
 			confidence = Confidence(level)
