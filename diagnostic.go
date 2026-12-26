@@ -143,9 +143,11 @@ func ruleID(alias, preferred string, custom bool) RuleID {
 		return RuleAmbiguous
 	}
 	prefix, _, _ := strings.Cut(preferred, " ")
-	if (prefix == "Amazon" || prefix == "AWS") &&
-		!strings.EqualFold(alias[:min(len(alias), len(prefix))], prefix) {
-		return RuleAWSPrefix
+	if prefix == "Amazon" || prefix == "AWS" {
+		alias = strings.ReplaceAll(alias, "*", "")
+		if !strings.EqualFold(alias[:min(len(alias), len(prefix))], prefix) {
+			return RuleAWSPrefix
+		}
 	}
 	return RuleSpelling
 }

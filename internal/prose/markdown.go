@@ -150,7 +150,7 @@ func ReviewReason(line string) string {
 }
 
 // Recognize a single emphasized word fragment, such as the "hub" in Git**hub**.
-func emphasis(text string, start, i int) (closeAt, width int) {
+func emphasis(text string, i int) (closeAt, width int) {
 	if i > 0 && text[i-1] == '*' {
 		return 0, 0
 	}
@@ -166,23 +166,35 @@ func emphasis(text string, start, i int) (closeAt, width int) {
 		return 0, 0
 	}
 	end := closeAt + width
-	if end < len(text) && text[end] == '*' || i == start && (end == len(text) || !word(text[end])) {
+	if end < len(text) && text[end] == '*' {
 		return 0, 0
 	}
 	return closeAt, width
 }
 
-// Emphasis inside an identifier cannot create a word boundary.
-func nameStart(text string, i int) bool {
-	for n := 0; n < 2 && i > 0 && text[i-1] == '*'; n++ {
-		i--
+// A run between words joins them only if it opens or closes emphasis.
+func joinsName(text string, i int) bool {
+	start, end := i, i+1
+	if start > 0 && text[start-1] == '*' {
+		start--
 	}
-	return i == 0 || !wordBefore(text[:i])
-}
-
-func nameEnd(text string, i int) bool {
-	for n := 0; n < 2 && i < len(text) && text[i] == '*'; n++ {
-		i++
+	if end < len(text) && text[end] == '*' {
+		end++
 	}
-	return i == len(text) || !wordAfter(text[i:])
+	if start == 0 || end == len(text) || !wordBefore(text[:start]) || !wordAfter(text[end:]) {
+		return false
+	}
+	if _, width := emphasis(text, start); width != 0 {
+		return true
+	}
+	left := start
+	for left > 0 && word(text[left-1]) {
+		left--
+	}
+	open := left - (end - start)
+	if open < 0 || text[open] != '*' {
+		return false
+	}
+	closeAt, _ := emphasis(text, open)
+	return closeAt == start
 }

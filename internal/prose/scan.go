@@ -21,7 +21,7 @@ func (m *Matcher) scanText(text string, i int, hits []Match) []Match {
 	for i < len(text) {
 		var best Match
 		var correct bool
-		if text[i] < utf8.RuneSelf && nameStart(text, i) {
+		if text[i] < utf8.RuneSelf && (i == 0 || !wordBefore(text[:i])) {
 			best, correct = m.longest(text, i)
 		}
 		if len(m.literal.edges) > 0 {
@@ -61,13 +61,20 @@ func (m *Matcher) longestLiteral(text string, start int) Match {
 }
 
 func (m *Matcher) longest(text string, start int) (best Match, correct bool) {
+	if start > 0 && text[start-1] == '*' && joinsName(text, start-1) {
+		return best, false
+	}
 	var closeAt, width int
 	n := &m.root
 	var local [8]int
 	gaps := local[:0]
 	for pos, depth := start, 0; pos < len(text); depth++ {
 		if text[pos] == '*' && width == 0 {
-			closeAt, width = emphasis(text, start, pos)
+			closeAt, width = emphasis(text, pos)
+			end := closeAt + width
+			if pos == start && width > 0 && (end == len(text) || !word(text[end])) {
+				break
+			}
 			pos += width
 		}
 		n = n.next(fold(text[pos]))
@@ -78,7 +85,8 @@ func (m *Matcher) longest(text string, start int) (best Match, correct bool) {
 		if pos == closeAt {
 			pos += width
 		}
-		if n.term != nil && pos >= closeAt && nameEnd(text, pos) && n.term.accepts(text[start:pos], gaps) {
+		if n.term != nil && pos >= closeAt && n.term.accepts(text[start:pos], gaps) &&
+			(pos == len(text) || !wordAfter(text[pos:]) && (text[pos] != '*' || !joinsName(text, pos))) {
 			raw := text[start:pos]
 			if width > 0 && len(raw) == len(n.term.preferred)+2*width {
 				raw = strings.ReplaceAll(raw, "*", "")
