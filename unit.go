@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"unicode/utf8"
 )
 
 var unitPattern = sync.OnceValue(func() *regexp.Regexp {
@@ -35,7 +36,10 @@ func (d *documentChecks) unitCommand(line string, offset int) bool {
 	if first == "" {
 		first = strings.TrimLeft(line, " \t")
 	}
-	cmd, _, _ := strings.Cut(first, " ")
+	cmd := first
+	if end := strings.IndexAny(first, " \t"); end >= 0 {
+		cmd = first[:end]
+	}
 	switch cmd {
 	case "echo", "sleep", "printf", "#", ">":
 		return true
@@ -83,7 +87,7 @@ func standaloneQuantity(before, after string) bool {
 		return false
 	}
 	prefix := strings.TrimRight(before, " \t")
-	if len(prefix) > 0 && strings.IndexByte("0123456789+-", prefix[len(prefix)-1]) >= 0 {
+	if last, _ := utf8.DecodeLastRuneInString(prefix); strings.ContainsRune("0123456789+-−±∓＋－", last) {
 		return false
 	}
 	if len(after) == 0 || strings.IndexByte(" \t\r\n)", after[0]) >= 0 {

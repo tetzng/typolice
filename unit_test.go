@@ -68,6 +68,8 @@ func TestUnitBoundaries(t *testing.T) {
 	for _, text := range []string{
 		"10 MB (megabytes) 5 Mb (megabits) 10 ms (milliseconds) 5 MS (megasiemens)",
 		"Open 5 MS Office files. 10 Mb and 10 MB. 10 ms vs 10 MS.",
+		"− 10ms ± 20ms ∓ 30ms － 40ms ＋ 50ms",
+		"sleep\t100ms\necho\t10ms\nprintf\t20ms",
 		"1.5ms 1,000ms 1 000ms 1e2ms 002ms 5-10ms -5ms +10ms 0x10ms",
 		"read100ms 10ms_key foo-10ms 10ms.log 10ms-long 10ms2 10Mb/s 100msExample",
 		"$ wait 10ms\ntimeout: 10ms\nrun --timeout 10ms\nvar x = 10ms\necho 10ms\nsleep 100ms",
