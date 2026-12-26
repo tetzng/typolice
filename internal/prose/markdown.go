@@ -187,9 +187,16 @@ func (m *document) scanInline(text string, start int, hits []Match, directives *
 			start = i
 			continue
 		}
-		if m.mathDelimiters && text[i] == '\\' && i+1 < len(text) && strings.ContainsRune("()[]", rune(text[i+1])) {
-			i += 2
-			continue
+		if m.mathDelimiters && text[i] == '\\' && i+1 < len(text) {
+			if strings.ContainsRune("()[]", rune(text[i+1])) {
+				i += 2
+				continue
+			}
+			// A delimiter can combine a literal backslash and an HTML reference.
+			if m.html != 0 && text[i+1] == '&' {
+				i++
+				continue
+			}
 		}
 		left, right := i, i
 		switch {

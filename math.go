@@ -3,6 +3,8 @@ package typolice
 import (
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/tetzng/typolice/internal/prose"
 )
@@ -68,7 +70,7 @@ func (d *documentChecks) findMathSpans() [][]int {
 		}
 		maskGap(offset)
 		pos = offset + len(span)
-	}, fieldStart, nil, reference)
+	}, fieldStart, func() { boundary(pos) }, reference)
 	switch {
 	case d.message != nil:
 		d.message.VisitText(scanner)
@@ -135,10 +137,10 @@ func appendMathSpans(spans [][]int, text string, offset int) [][]int {
 
 // Avoid consuming a price or the opening marker of another formula.
 func inlineMath(text string, start, end int) bool {
-	if strings.ContainsAny(text[start+1:start+2], " \t\r") || strings.ContainsAny(text[end-2:end-1], " \t\r") {
-		return false
-	}
-	return end == len(text) || text[end] != '$' && (text[end] < '0' || text[end] > '9')
+	first, _ := utf8.DecodeRuneInString(text[start+1:])
+	last, _ := utf8.DecodeLastRuneInString(text[:end-1])
+	next, _ := utf8.DecodeRuneInString(text[end:])
+	return !unicode.IsSpace(first) && !unicode.IsSpace(last) && next != '$' && !unicode.IsDigit(next)
 }
 
 func containsSpan(spans *[][]int, at int) bool {

@@ -291,6 +291,7 @@ func TestMathAndPrices(t *testing.T) {
 	c := markChecker(t)
 	for _, text := range []string{
 		"現在は$5（税別です、次．来月は$10です。",
+		"現在は$５（税別です、次．来月は$１０です。",
 		"現在は$5（税別です、次．来月は$10 と $x=）$。",
 		"現在は$5（税別です、次．来月は$10 と $$x=）$$。",
 	} {
@@ -307,10 +308,12 @@ func TestMathAndPrices(t *testing.T) {
 		"<p>例、&#36;$x=（．\ny=&#65289;$$。</p>",
 		"<img alt='例、&#36;&#36;x=（．\ny=&#65289;&#36;&#36;。'>",
 		"<p>例、&#92;&lpar;x=（．&#92;&rpar;。</p>",
+		"<p>例、\\&#40;x=（．&#92;)。</p>",
+		"<p>例、\\&#91;x=（．&#92;]。</p>",
 		"<p>例、&#36;x=（．&#36;。</p><p>別、$y=（．$。</p>",
 	} {
 		checkFindings(t, html, text, nil)
 	}
-	checkFindings(t, html, "<p>現在は&#36;5（税別です、次．来月は&#36;&#49;0です。</p>",
+	checkFindings(t, html, "<p>現在は&#36;5（税別です、次．来月は&#36;&#xff11;0です。</p>",
 		[]typolice.CheckResult{{Typo: "（"}, {Typo: "．"}})
 }

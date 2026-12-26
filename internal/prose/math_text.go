@@ -1,22 +1,32 @@
 package prose
 
-import "strings"
+import (
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
 
 // MathText records HTML references that affect delimiter matching.
 // Translate field boundaries as the scanner visits them in source order.
 type MathText struct {
 	edits changes
-	chars []byte
+	chars []rune
 }
 
-// Reference records a visible ASCII character that can affect a math delimiter.
+// Reference records a visible character that can affect a math delimiter.
 func (v *MathText) Reference(source string, start int, text string) {
-	if len(text) != 1 || !strings.ContainsAny(text, "$\\()[]0123456789\n \t\r") {
+	r, _ := utf8.DecodeRuneInString(text)
+	switch {
+	case unicode.IsDigit(r):
+		r = '0'
+	case unicode.IsSpace(r) && r != '\n':
+		r = ' '
+	case !strings.ContainsRune("$\\\\()[]\n", r):
 		return
 	}
 	at := v.Offset(start)
 	v.edits = append(v.edits, change{at, at + 1, MarkEnd(source, start, 1)})
-	v.chars = append(v.chars, text[0])
+	v.chars = append(v.chars, r)
 }
 
 // Offset maps a field boundary following the references seen so far.
@@ -38,7 +48,7 @@ func (v *MathText) Text(source string) string {
 	prev := 0
 	for i, edit := range v.edits {
 		b.WriteString(source[prev : prev+(edit.start-b.Len())])
-		b.WriteByte(v.chars[i])
+		b.WriteRune(v.chars[i])
 		prev = edit.originalEnd
 	}
 	b.WriteString(source[prev:])
