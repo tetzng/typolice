@@ -66,7 +66,7 @@ func (c *Checker) scan(r io.Reader, visit func(Diagnostic) error, pos *Position)
 			}
 			d, ok := seen[hit.result]
 			if !ok {
-				d = c.diagnose(hit.finding(offset), "")
+				d = c.diagnose(hit.finding(offset), hit.result.Typo, "")
 				seen[hit.result] = d
 			}
 			d.Start = offset + hit.position

@@ -10,6 +10,15 @@ import (
 type Match struct {
 	Start, End int
 	Preferred  string
+	decoded    string
+}
+
+// Alias returns the spelling used for rule selection before source encoding.
+func (m Match) Alias(source string) string {
+	if m.decoded != "" {
+		return m.decoded
+	}
+	return source[m.Start:m.End]
 }
 
 // Scan returns non-overlapping corrections in reading order.
@@ -56,7 +65,7 @@ func (m *document) longestLiteral(text string, start int) Match {
 			break
 		}
 		if n.term != nil && m.active(m.original(start, pos+1), text[start:pos+1], n.term.preferred, true) {
-			best = Match{start, pos + 1, n.term.preferred}
+			best = Match{Start: start, End: pos + 1, Preferred: n.term.preferred}
 		}
 	}
 	return best
@@ -108,7 +117,7 @@ func (m *document) longest(text string, start int) (best Match, correct bool) {
 				raw = strings.ReplaceAll(raw, "*", "")
 			}
 			if raw == n.term.preferred || m.active(alias, text[start:pos], n.term.preferred, false) {
-				best = Match{start, pos, n.term.preferred}
+				best = Match{Start: start, End: pos, Preferred: n.term.preferred}
 				correct = raw == n.term.preferred
 			}
 		}

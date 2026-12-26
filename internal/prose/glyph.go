@@ -74,10 +74,14 @@ func Glyph(key, preferred string) (int, string) {
 }
 
 // GlyphReason locates the changed character in the original spelling.
-func (c Comparison) GlyphReason(raw, preferred string) string {
+func (c Comparison) GlyphReason(raw, source, preferred string) string {
 	key, edits := c.transform(raw, true)
 	i, kind := Glyph(key, preferred)
 	pos := edits.original(i)
 	r, _ := utf8.DecodeRuneInString(raw[pos:])
+	if raw != source {
+		cursor := jsonCursor{raw: source, value: raw}
+		pos = cursor.original(pos)
+	}
 	return fmt.Sprintf("%s %U at byte %d of match", kind, r, pos)
 }

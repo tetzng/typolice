@@ -101,7 +101,7 @@ func (c *Checker) proseMatches(text string) ([]prose.Match, []SuppressionIssue, 
 	}
 	if c.skipAbbreviations {
 		hits = slices.DeleteFunc(hits, func(h prose.Match) bool {
-			return c.acceptsAbbreviation(c.aliasKey(text[h.Start:h.End]))
+			return c.acceptsAbbreviation(c.aliasKey(h.Alias(text)))
 		})
 	}
 	hits, issues := c.suppress(text, hits, directives)
@@ -136,37 +136,46 @@ func (c *Checker) CheckDocument(text string) ([]Diagnostic, []SuppressionIssue) 
 }
 
 func (c *Checker) checkDocument(text string) ([]Diagnostic, []SuppressionIssue, error) {
-	findings, issues, err := c.findings(text)
-	out := make([]Diagnostic, len(findings))
+	if c.prose == nil {
+		findings := c.Findings(text)
+		out := make([]Diagnostic, len(findings))
+		for i, f := range findings {
+			out[i] = c.diagnose(f, f.Typo, "")
+		}
+		return out, nil, nil
+	}
+	hits, issues, err := c.proseMatches(text)
+	out := make([]Diagnostic, len(hits))
 	var lineEnd int
 	var review string
-	for i, f := range findings {
-		if c.prose != nil && c.scanSource == nil && f.Start >= lineEnd {
+	for i, h := range hits {
+		f := proseFinding(text, h)
+		if c.scanSource == nil && f.Start >= lineEnd {
 			start := lineEnd + strings.LastIndexByte(text[lineEnd:f.Start], '\n') + 1
 			line, _, _ := strings.Cut(text[start:], "\n")
 			lineEnd = start + len(line) + 1
 			review = prose.ReviewReason(line)
 		}
-		out[i] = c.diagnose(f, review)
+		out[i] = c.diagnose(f, h.Alias(text), review)
 	}
 	return out, issues, err
 }
 
-func (c *Checker) diagnose(f Finding, review string) Diagnostic {
-	key := c.aliasKey(f.Typo)
+func (c *Checker) diagnose(f Finding, alias, review string) Diagnostic {
+	key := c.aliasKey(alias)
 	id := c.rules.ruleID(key, f.Preferred, c.custom[key])
 	if id == RuleGlyph {
 		return Diagnostic{
 			Finding: f, RuleID: id, Confidence: NeedsReview,
-			Reason: c.rules.comparison.GlyphReason(f.Typo, f.Preferred),
+			Reason: c.rules.comparison.GlyphReason(alias, f.Typo, f.Preferred),
 		}
 	}
 	confidence, reason := explain(id, key, f.Preferred)
 	if c.prose != nil {
 		switch {
-		case key != f.Typo:
+		case key != alias:
 			confidence, reason = NeedsReview, "Unicode spelling"
-		case id != RuleCustom && strings.Contains(f.Typo, "*"):
+		case id != RuleCustom && strings.Contains(alias, "*"):
 			confidence, reason = NeedsReview, "preserve Markdown emphasis"
 		case review != "":
 			confidence, reason = NeedsReview, review
