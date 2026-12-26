@@ -17,6 +17,7 @@ type inputs struct {
 	selection          *files.Selection
 	changes            map[string]diff.Lines
 	stdin              io.Reader
+	stream             io.Writer
 	stdinFilename      string
 	limits             resultLimits
 	summary            *scanSummary
@@ -99,6 +100,9 @@ func (in inputs) check(checker *typolice.Checker, mode outputMode) ([]report, er
 			label = mode.pathLabel(label, in.stdinFilename)
 		}
 		if err := check(label, "", in.stdin, len(reports) != 0); err != nil {
+			if errors.Is(err, errStreamWrite) {
+				return reports, err
+			}
 			if mode.redacts() {
 				return reports, errors.New("error reading stdin")
 			}

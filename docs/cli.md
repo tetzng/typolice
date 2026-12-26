@@ -159,11 +159,34 @@ Typo: Chat GPT, Preferred: ChatGPT
 Total typos found:  2
 ```
 
-The CLI waits for the required reads to succeed before printing results. It stores
+By default, the CLI waits for the required reads to succeed before printing results. It stores
 each distinct suggestion once per input and a variable-length ID per hit.
 With `--redact`, it also stores the distance between consecutive hits.
 Memory use still grows with the number of matches. With `--prose`, the
 checker reads each document in full because Markdown can span lines.
+
+### Stream standard input
+
+In a development build, use `--stream --jsonl` with a single `--stdin`
+or `--stdin-filename`. For example, pipe Markdown paragraphs into the CLI.
+
+```sh
+printf 'Github\n\nGitlab\n' | typolice --prose --jsonl --stream --stdin
+```
+
+The CLI writes each available suggestion without retaining earlier ones.
+Literal matching reads ahead in chunks. Prose matching waits for a safe
+break, such as a blank line outside a code fence or suppression range.
+Each physical line must fit in memory, even inside a code block. A long
+paragraph or open range can still take substantial memory.
+Omit `--format` and `--check` with this option.
+
+Check how the process ended before using the results. Discard partial
+output if typolice reports a read or write error (status 1) or exits
+on a signal. On Unix, closing the read end of the pipe can terminate
+typolice with `SIGPIPE` before it can report an error. Warnings and
+result limits still go to standard error. Use `--redact` to hide input
+text and paths.
 
 ## Reports and exit status
 
@@ -247,8 +270,11 @@ Suppression warnings do not count toward either limit. Omit both flags with `--i
 
 When the count reaches `--stop-after`, typolice marks the last report
 incomplete even if the last match ends at EOF. Literal mode can read ahead
-by a window. Prose mode checks the entire current document before reporting
-its first match. A read error before the stop still discards all reports.
+by a window. By default, prose mode reads the current document before
+reporting its first match. A read error before the stop discards buffered
+reports. With [`--stream`](#stream-standard-input), the CLI can report
+completed paragraphs and stop before EOF. A later read error leaves any
+JSON Lines already written on standard output, even below the limit.
 
 ## Group repeated suggestions
 

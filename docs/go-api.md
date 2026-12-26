@@ -135,7 +135,7 @@ func report(checker *typolice.Checker, r io.Reader, w io.Writer) error {
 The first return value reports whether the input contains a non-space
 character. Invalid UTF-8 bytes count as non-space. An error stops the
 scan. Earlier callbacks may have run. Literal scans use bounded windows.
-Prose scans hold the entire document in memory.
+In prose mode, `Scan` and `ScanLocated` hold the entire document in memory.
 
 Use `ScanLocated` for a one-based `Position` with each diagnostic. LF
 starts a new line. Each code point or invalid UTF-8 byte counts as one
@@ -143,7 +143,7 @@ column.
 
 ## Stream prose before EOF
 
-Use `ScanStream` with the same callback as `ScanLocated` for plain text
+In the development checkout, use `ScanStream` with the same callback as `ScanLocated` for plain text
 or Markdown. Each blank line or code block ends a paragraph. An open
 `ignore-start` range delays diagnostics until the closing paragraph ends
 or the input ends. A later directive can invalidate the range.

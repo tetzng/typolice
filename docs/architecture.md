@@ -35,8 +35,10 @@ input.
 Prose mode selects the longest match at the first available position.
 `internal/prose` identifies eligible spans and tracks their source
 offsets. This lets the checker skip protected text and report a position
-in the original document. Prose scans need the complete document, even
-when a caller passes a reader.
+in the original document. `Scan` and `ScanLocated` read the complete
+document in prose mode. [`ScanStream`](go-api.md#stream-prose-before-eof)
+can emit completed paragraphs while keeping track of open code fences
+and suppression ranges.
 
 `checks.go` registers optional checks in `spanChecks`. The public
 `ProseChecks` list and the CLI flag description use the same registry.

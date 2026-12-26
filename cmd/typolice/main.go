@@ -128,6 +128,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	if (a.readStdin || a.stdinFilename != "") && !skipStdin {
 		in.stdin = stdin
+		if a.stream {
+			in.stream = stdout
+		}
 	}
 	if a.summary {
 		in.summary = &scanSummary{excluded: numFiles - len(paths), redact: a.redact, index: make(map[typolice.Diagnostic]int)}
