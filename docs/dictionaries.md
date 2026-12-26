@@ -61,6 +61,31 @@ The second line shows the same suggestion as `--explain` or explains the exempti
 A disabled built-in dictionary and a missing whole-alias match each get a separate message.
 Inspection ignores partial matches and exits with status 0 even when no suggestion applies.
 
+## Inspect partial overlaps
+
+In the development checkout, use `--prose --inspect-overlaps TEXT` to see why
+one dictionary suggestion took precedence over another. Use a short synthetic
+example. Command arguments can appear in shell history even with `--redact`.
+
+```console
+$ echo '{"First":["A B"],"Second":["B C"]}' > overlaps.json
+$ typolice --prose --dict overlaps.json --inspect-overlaps "A B C"
+[selected] byte 1 "A B" (preferred "First")
+[skipped] byte 3 "B C" (preferred "Second")
+```
+
+A normal check suggests only `First`. The scanner chooses the longest active match
+at the earliest position and resumes after it. Inspection also checks each position
+inside that match. It reports the longest candidate there if it extends past the end
+of the selected match. It omits ties, contained matches, and pairs where either
+side is already correct, protected, or suppressed.
+
+Positions count bytes from 1 in the original text. Use `--redact` to show only
+the labels and positions. Pass the same dictionary and comparison settings as for
+a normal check. Omit other inputs, `--inspect`, `--check`, `--format`, report
+options, baselines, and edits. Inspection exits with status 0 even if it prints
+`No partial overlaps.` Run a normal check to see suppression warnings.
+
 ## Import a project glossary
 
 Export a UTF-8 CSV file with the header `preferred,alias` or `preferred,alias,id`.

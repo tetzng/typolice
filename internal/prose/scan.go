@@ -27,6 +27,13 @@ func (m *Matcher) Scan(text string) []Match {
 	return hits
 }
 
+// SkippedOverlaps returns a matcher that emits only the omitted matches
+// crossing the end of an earlier selection.
+func (m Matcher) SkippedOverlaps() *Matcher {
+	m.skippedOnly = true
+	return &m
+}
+
 // ScanSpan matches an unprotected span without parsing Markdown a second time.
 func (m *Matcher) ScanSpan(span string) []Match {
 	d := document{Matcher: m, source: span}
@@ -46,6 +53,7 @@ func (m *document) scanText(text string, i int, hits []Match) []Match {
 		filtered := group.WithFilter(m.skip)
 		views = append(views, aliasView{document: document{Matcher: filtered, source: text[start:], edits: edits}, text: key})
 	}
+	selectedEnd := 0
 	for i < len(text) {
 		var best Match
 		var correct bool
@@ -65,6 +73,15 @@ func (m *document) scanText(text string, i int, hits []Match) []Match {
 			}
 		}
 		if best.End == 0 {
+			i++
+			continue
+		}
+		if m.skippedOnly {
+			if i >= selectedEnd {
+				selectedEnd = best.End
+			} else if !correct && best.End > selectedEnd {
+				hits = append(hits, best)
+			}
 			i++
 			continue
 		}

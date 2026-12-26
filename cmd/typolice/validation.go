@@ -11,6 +11,15 @@ func (a *arguments) validate() error {
 	hasLimits := a.limits.maxResults != 0 || a.limits.stopAfter != 0
 	hasReport := a.summary || a.jsonl || a.explain || a.locations || a.failOn != "" || hasLimits
 
+	if a.inspectOverlaps != "" {
+		if !a.prose || a.inspect != "" || a.format != "" || len(a.checks) > 0 {
+			return errors.New("use --inspect-overlaps with --prose and without --inspect, --format or --check")
+		}
+		if hasText || hasStdin || len(a.fileValues)+len(a.globs) > 0 || a.preview || a.fix || a.emitBaseline || a.baselinePath != "" || hasReport {
+			return errors.New("use --inspect-overlaps without other inputs, edits, baselines or report options except --redact")
+		}
+	}
+
 	if a.expected != nil && !a.fix {
 		return errors.New("use --expect-sha256 with --fix")
 	}

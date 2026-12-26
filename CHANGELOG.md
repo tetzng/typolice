@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Inspect skipped partial overlaps with `--prose --inspect-overlaps TEXT`.
 - Select Go string literals with `--prose --format go-strings`.
 - Compare Unicode variants for selected custom names with `normalize`.
 - Set `requiredSpaces` for individual gaps in built-in prose names.

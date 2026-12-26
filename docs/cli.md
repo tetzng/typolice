@@ -42,6 +42,7 @@ For a set of files, choose [repository patterns](#check-files-in-a-repository).
 | `--config PATH` | Load one [project configuration](configuration.md). |
 | `--dictionary PATH`, `--dict PATH` | Add [custom aliases](dictionaries.md) in command-line order. |
 | `--inspect ALIAS` | [Inspect one whole alias](dictionaries.md#inspect-one-alias) without input, `--format`, or `--check`. |
+| `--inspect-overlaps TEXT` | [Inspect partial overlaps](dictionaries.md#inspect-partial-overlaps) in `--prose` with optional `--redact` in the development checkout. |
 | `--import-glossary PATH` | [Convert a CSV file](dictionaries.md#import-a-project-glossary) to JSON. Use this flag alone. |
 
 ## Check files in a repository

@@ -38,7 +38,7 @@ func (a *arguments) loadChecker() (*loadedChecker, error) {
 
 		overlay, err := loadDictionaryOverlay(path, &budget)
 		if err != nil {
-			if a.inspect != "" || a.redact || a.preview || a.fix {
+			if a.inspect != "" || a.inspectOverlaps != "" || a.redact || a.preview || a.fix {
 				var pathErr *os.PathError
 				if errors.As(err, &pathErr) {
 					return nil, fmt.Errorf("cannot read command-line dictionary %d", len(overlays)+1)

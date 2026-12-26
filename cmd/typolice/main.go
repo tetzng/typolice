@@ -67,6 +67,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return fail("%s: %v\n", message, err)
 	}
 
+	if a.inspectOverlaps != "" {
+		if err := mode.printOverlaps(stdout, loaded.checker.InspectOverlaps(a.inspectOverlaps)); err != nil {
+			return outputError("error inspecting overlaps", err)
+		}
+		return 0
+	}
 	if a.inspect != "" {
 		if err := mode.inspectAlias(stdout, a.inspect, loaded, a.prose); err != nil {
 			return outputError("error inspecting alias", err)
