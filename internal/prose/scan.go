@@ -40,6 +40,12 @@ func (m *document) scanText(text string, i int, hits []Match) []Match {
 		}
 	}
 	start := i
+	var views []aliasView
+	for _, group := range m.normalized {
+		key, edits := group.comparison.transform(text[start:], true)
+		filtered := group.WithFilter(m.skip)
+		views = append(views, aliasView{document: document{Matcher: filtered, source: text[start:], edits: edits}, text: key})
+	}
 	for i < len(text) {
 		var best Match
 		var correct bool
@@ -49,6 +55,13 @@ func (m *document) scanText(text string, i int, hits []Match) []Match {
 		if len(m.literal.edges) > 0 {
 			if hit := m.longestLiteral(text, i); hit.End > 0 && hit.End >= best.End {
 				best, correct = hit, m.original(i, hit.End) == hit.Preferred
+			}
+		}
+		for j := range views {
+			hit := views[j].longestAt(i - start)
+			if hit.End > 0 && start+hit.End >= best.End {
+				hit.Start, hit.End = i, start+hit.End
+				best, correct = hit, text[i:hit.End] == hit.Preferred
 			}
 		}
 		if best.End == 0 {

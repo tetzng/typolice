@@ -23,6 +23,7 @@ type Matcher struct {
 	root        node
 	literal     node
 	maxLiteral  int
+	normalized  map[Comparison]*Matcher
 	skip        func(alias, key, preferred string, literal bool) bool
 }
 
@@ -229,12 +230,27 @@ func (m Matcher) WithFilter(skip func(alias, key, preferred string, literal bool
 
 // WithOverlays snapshots the literal aliases and shares the built-in index.
 func (m *Matcher) WithOverlays(overlays ...map[string][]string) *Matcher {
+	return m.WithNormalizedOverlays(nil, overlays...)
+}
+
+// WithNormalizedOverlays indexes comparison keys by the preferred name's policy.
+func (m *Matcher) WithNormalizedOverlays(policies map[string]Comparison, overlays ...map[string][]string) *Matcher {
 	out := &Matcher{root: m.root, skip: m.skip, comparison: m.comparison}
+	if len(policies) > 0 {
+		out.normalized = make(map[Comparison]*Matcher)
+	}
 	for _, dict := range overlays {
 		for name, variants := range dict {
+			group := out
+			if c, ok := policies[name]; ok {
+				if out.normalized[c] == nil {
+					out.normalized[c] = &Matcher{comparison: c}
+				}
+				group = out.normalized[c]
+			}
 			for _, variant := range variants {
-				out.maxLiteral = max(out.maxLiteral, len(variant))
-				n := &out.literal
+				group.maxLiteral = max(group.maxLiteral, len(variant))
+				n := &group.literal
 				for i := 0; i < len(variant); i++ {
 					n = n.ensure(variant[i])
 				}

@@ -54,11 +54,18 @@ func (output outputMode) inspectAlias(out io.Writer, alias string, loaded *loade
 		}
 	}
 	comparison := prosematch.Comparison{FoldWidth: project.FoldWidth, NFC: project.NFC}
-	key := comparison.Key(alias)
+	keys := map[prosematch.Comparison]string{comparison: comparison.Key(alias)}
 	add := func(label string, dictionaries []map[string][]string) {
 		for i, dict := range dictionaries {
-			for _, aliases := range dict {
-				if slices.ContainsFunc(aliases, func(a string) bool { return comparison.Key(a) == key }) {
+			for name, aliases := range dict {
+				c := comparison
+				if options, ok := project.Normalize[name]; ok {
+					c, _ = prosematch.ParseNormalization(options) // NewChecker validated the options.
+					if _, ok := keys[c]; !ok {
+						keys[c] = c.Key(alias)
+					}
+				}
+				if slices.ContainsFunc(aliases, func(a string) bool { return c.Key(a) == keys[c] }) {
 					sources = append(sources, fmt.Sprintf("%s %d", label, i+1))
 					break
 				}

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Compare Unicode variants for selected custom names with `normalize`.
 - Set `requiredSpaces` for individual gaps in built-in prose names.
   Enable `allowTabs` to review tab-separated spellings without applying fixes.
 
