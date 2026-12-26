@@ -30,14 +30,6 @@ The checker runs the host binary with its bundled dictionary in a temporary
 directory. Repeat on native runners to exercise all six targets. A dirty checkout
 can include uncommitted changes even when the recorded Git revision matches.
 
-## Inspect the Homebrew cask
-
-The [cask](https://goreleaser.com/customization/homebrew_casks/) uses a proposed
-tap name, `tetzng/homebrew-tap`. GoReleaser publishing and automatic tap uploads are disabled.
-The check compares each macOS and Linux URL and digest with the local archive.
-If Ruby is available, run `ruby -c dist/homebrew/Casks/typolice.rb`.
-Snapshot URLs have no published assets. Do not install this preview with Homebrew.
-
 ## Rehearse signing offline
 
 Use OpenSSL 3 or newer with a disposable P-256 key. Run the signing step once per snapshot.
@@ -52,7 +44,7 @@ python3 scripts/test-release.py
 
 Inspect `build.json` for the build host, Go toolchain, version, source revision,
 and the Go compiler's modified flag. The record includes SHA-256 digests of
-the archives, SBOMs, metadata, checksum manifest, and proposed cask.
+the archives, SBOMs, metadata, and checksum manifest.
 Verification compares the signed record with the local snapshot before the
 host binary runs.
 The tests use a copy of the snapshot.
@@ -70,7 +62,7 @@ marked `ci`. Check the packaged executables separately.
 Use a fresh local clone of the approved source candidate with no push
 destination. Verify the full commit ID, ensure the candidate tag does
 not exist, and create an annotated tag **only in that disposable clone**.
-Use separate clones for `v0.1.0-rc.1` and `v0.1.0`. Do not push either
+Use separate clones for the candidate and final tags. Do not push either
 tag. Keep GitHub tokens and release credentials out of this environment.
 
 Use a fresh Go module cache for each tag. Building the same commit before
@@ -102,7 +94,6 @@ GIT_ALLOW_PROTOCOL= GIT_CONFIG_COUNT=2 \
 python3 scripts/check-release.py --version "$tag" --sign-local
 python3 scripts/check-release.py --version "$tag" --verify-local
 python3 scripts/test-release.py
-ruby -c dist/homebrew/Casks/typolice.rb
 ```
 
 Require a clean source tree, matching tag, commit, package and module
@@ -111,33 +102,35 @@ dictionary lookup before accepting the build. Inspect the output and
 the local evidence in each clone. Use `--snapshot` only for the earlier
 packaging test. It skips release validation and changes the version.
 
-## Publish v0.1.0 after approval
+## Publish after approval
 
 The [release workflow](https://github.com/tetzng/typolice/blob/main/.github/workflows/release.yml)
-accepts only a manual dispatch on the existing `v0.1.0` tag. A merge or
-tag push alone cannot start it. It requires a matching successful push
-run of the main CI workflow, the full reviewed commit ID, and an explicit
-confirmation. These checks supplement the release owner's approval.
-Never use the workflow to rehearse a candidate.
+and `scripts/verify-download.sh` pin a single version. Before the next
+release, update both pins, the confirmation string and the release notes
+in a reviewed pull request. Keep the existing `v0.1.0` tag and assets intact.
+The workflow only accepts a manual dispatch on the approved tag. It
+requires a matching successful push run of the main CI workflow, the full
+reviewed commit ID, and an explicit confirmation. Never use the workflow
+to rehearse a candidate.
 
 1. Complete both private rehearsals. Record the commit, checks, remaining
    platform tests and requested publication destinations. Obtain approval
    for the exact operations, including creation of the remote tag.
 2. Check that the approved commit still heads `main`, the tag is unused
-   and no draft or release exists. Create a signed annotated `v0.1.0` tag
+   and no draft or release exists. Create a signed annotated tag
    at that commit and push just that tag to `tetzng/typolice`.
 3. Dispatch `release.yml` on the tag using `gh workflow run release.yml
-   --ref v0.1.0` with `approved_commit` set to the approved full commit
-   ID and `confirmation` set to `publish-v0.1.0`. The job
+   --ref "$tag"` with `approved_commit` set to the approved full commit
+   ID and `confirmation` set to the reviewed confirmation string. The job
    needs permission to write release assets, obtain an OIDC token and
    write attestations. If access is missing, stop and request permission.
 4. Inspect both jobs. The build runs GoReleaser without publishing.
    [GitHub attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
-   then sign build provenance covering six archives, their SPDX files,
-   the checksum manifest, build metadata and cask. This step records public
+   then sign build provenance covering six archives, their six SPDX files,
+   the checksum manifest and build metadata. This step records public
    evidence even if release creation later fails.
 5. After signature verification, the workflow creates the release with
-   the [prepared notes](v0.1.0.md), publishes the files and attestation
+   the prepared notes, publishes the files and attestation
    bundle, downloads them into an empty directory and verifies them again.
    It installs the pinned module with empty Go caches on Linux amd64.
    If public module resolution lags, repeat the installation separately.
@@ -146,13 +139,15 @@ Never use the workflow to rehearse a candidate.
 ## Verify a download
 
 Use a separate trusted checkout at the approved tag with Git history,
-Go, Bash, Python and GitHub CLI 2.108.0. Obtain the full commit ID from the
-approved release record independently of the downloaded files. From the
-checkout root, with `approved_commit` set, run
+Go, Bash, Python and GitHub CLI 2.108.0. Each release defines its own set
+of signed files. For [v0.1.0](v0.1.0.md), use the verifier from that tag
+to check all 15 original subjects. Set `tag` and `approved_commit` from the
+approved release record independently of the downloads. From the checkout
+root, run
 
 ```sh
 assets=$(mktemp -d)
-gh release download v0.1.0 --repo tetzng/typolice --dir "$assets"
+gh release download "$tag" --repo tetzng/typolice --dir "$assets"
 bash scripts/verify-download.sh "$approved_commit" "$assets"
 ```
 
@@ -160,7 +155,7 @@ The script verifies each expected file with the
 [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify),
 requiring a hosted runner and the expected repository, workflow,
 tag and commit. It compares the signed manifest with each archive and
-SBOM, checks the module, documents and cask, and runs the matching host
+SBOM, checks the module and documents, and runs the matching host
 executable. Stop on any error. Keep the bundle and logs for investigation.
 
 Repeat on Linux, macOS and Windows for amd64 and arm64. On Windows use
@@ -170,30 +165,18 @@ variant. Verify both the pinned Go install and `@latest` with a fresh
 `GOBIN` and empty caches. Compare `go version -m` with the intended
 module version. Record each platform and installation path separately.
 
-## Homebrew after publication
-
-Tap publication requires separate approval. Confirm the destination and
-access first. The workflow publishes the proposed `typolice.rb` as an
-asset. It never creates or writes to a tap. After verifying the signature,
-URLs and digests, review the file as `Casks/typolice.rb` in the approved
-tap. Run `brew audit --cask tetzng/tap/typolice` in the staged tap and
-test the download before merging. For `tetzng/homebrew-tap`, test a new
-installation with `brew install --cask tetzng/tap/typolice` and confirm
-the path and output of `typolice --version` on supported hosts.
-
 ## Approve a release
 
 A pull request or a merge to the default branch must never publish a release.
 Before pushing any remote tag, including an RC, obtain explicit approval
 for the version, full commit ID, completed checks, unverified targets,
 destinations and planned operations. Include build signatures, release
-assets, the tap and any repository changes as separate items. Keep the
+assets and any repository changes as separate items. Keep the
 candidate private until then. Any change to that commit requires a fresh
 rehearsal and approval.
 
-Use the [v0.1.0 notes](v0.1.0.md) and [migration guide](migration.md)
-when preparing the release. Check that the version, toolchain, commands
-and package list match the exact candidate.
+Check that the release notes and [migration guide](migration.md) match
+the candidate's version, toolchain, commands and package list.
 
 ## Recover from a failure
 
@@ -205,9 +188,8 @@ and package list match the exact candidate.
   Preserve the evidence, notify maintainers privately for security issues,
   and direct users to the last verified version. Review a fix and release
   a new patch version. Never replace binaries under an existing version.
-- If a tap or module proxy update lags behind the release, check it
-  independently. Use the verified archive in the meantime. Preserve the
-  prior cask until the new download, digest and installation pass.
+- If a module proxy update lags behind the release, check it
+  independently. Use the verified archive in the meantime.
 
 ## Patch and stability policy
 

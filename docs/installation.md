@@ -71,7 +71,7 @@ Keep `docs/` beside the README when unpacking. A rehearsal build has no
 public download or trusted release signature.
 
 The macOS build does not include Apple Developer ID signing or notarization.
-An archive signature and a successful Homebrew installation do not confirm
-that macOS will launch the binary. If it cannot open, see
+Even after you verify the archive signature, macOS may block the binary.
+If it cannot open, see
 [Apple’s guidance](https://support.apple.com/en-us/102445) and
 [build from a trusted checkout](#run-from-source).
