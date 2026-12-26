@@ -29,13 +29,19 @@ const (
 	RuleUnitCase          RuleID = "unit-case"
 	RuleUnitSpace         RuleID = "unit-space"
 	RuleUnitCompact       RuleID = "unit-compact"
+	RuleJASpace           RuleID = "ja-space"
+	RuleJACompact         RuleID = "ja-compact"
+	RuleJAPunctuation     RuleID = "ja-punctuation"
+	RuleCounterSpace      RuleID = "counter-space"
+	RuleCounterCompact    RuleID = "counter-compact"
 )
 
 func (id RuleID) valid() bool {
 	switch id {
 	case RuleSpelling, RuleAWSPrefix, RuleAbbreviation, RuleRename, RuleAmbiguous, RuleCustom, RuleGlyph,
 		RuleNearSpelling, RuleAcronym, RuleAcronymRedundancy, RuleConsistency, RuleRepeatedWord, RuleProtocol, RuleReleaseVersion,
-		RuleUnitCase, RuleUnitSpace, RuleUnitCompact:
+		RuleUnitCase, RuleUnitSpace, RuleUnitCompact, RuleJASpace, RuleJACompact, RuleJAPunctuation,
+		RuleCounterSpace, RuleCounterCompact:
 		return true
 	}
 	return false

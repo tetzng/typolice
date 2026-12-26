@@ -1,0 +1,112 @@
+package typolice_test
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/tetzng/typolice"
+)
+
+func TestJapaneseSpacing(t *testing.T) {
+	const text = "「 GitHubを使う 」なら3件。Go 1.25"
+	base, err := (typolice.Project{Rules: map[typolice.RuleID]string{
+		typolice.RuleJASpace: "high", typolice.RuleJAPunctuation: "high", typolice.RuleCounterSpace: "high",
+	}}).NewChecker(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := base.WithChecks(typolice.RuleJASpace, typolice.RuleJAPunctuation, typolice.RuleCounterSpace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := base.Check(text); len(got) > 0 {
+		t.Fatalf("enabled by default: %+v", got)
+	}
+	want := []struct {
+		id             typolice.RuleID
+		raw, preferred string
+	}{
+		{typolice.RuleJAPunctuation, "「 ", "「"},
+		{typolice.RuleJASpace, "GitHub", "GitHub "},
+		{typolice.RuleJAPunctuation, " 」", "」"},
+		{typolice.RuleCounterSpace, "3件", "3 件"},
+	}
+	got := c.Diagnostics(text)
+	if len(got) != len(want) {
+		t.Fatalf("findings: %+v", got)
+	}
+	for i, d := range got {
+		if d.RuleID != want[i].id || d.Confidence != typolice.NeedsReview || d.SafeToFix || d.Reason == "" ||
+			d.Typo != want[i].raw || d.Preferred != want[i].preferred || text[d.Start:d.End] != d.Typo {
+			t.Errorf("finding %d: %+v", i, d)
+		}
+	}
+	for _, id := range []typolice.RuleID{typolice.RuleJACompact, typolice.RuleCounterCompact} {
+		if _, err := c.WithChecks(id); err == nil {
+			t.Errorf("accepted conflicting %s policy", id)
+		}
+	}
+}
+
+func TestJapaneseSpacingPolicies(t *testing.T) {
+	for _, tc := range []struct {
+		id   typolice.RuleID
+		text string
+		want []typolice.CheckResult
+	}{
+		{typolice.RuleJASpace, "例GitHubをGoで使う。3件、「 GitHub 」", []typolice.CheckResult{
+			{Typo: "GitHub", Preferred: " GitHub "}, {Typo: "Go", Preferred: " Go "},
+		}},
+		{typolice.RuleJACompact, "例 GitHub を Go で使う。3 件、「 GitHub 」", []typolice.CheckResult{
+			{Typo: " GitHub ", Preferred: "GitHub"}, {Typo: " Go ", Preferred: "Go"},
+		}},
+		{typolice.RuleJAPunctuation, "GitHubを使う 、（ 3件 ） 。", []typolice.CheckResult{
+			{Typo: " 、", Preferred: "、"}, {Typo: "（ ", Preferred: "（"}, {Typo: " ）", Preferred: "）"}, {Typo: " 。", Preferred: "。"},
+		}},
+		{typolice.RuleCounterSpace, "受付：3件、担当者:2人。1.2件 v1.3回 − 4台 ± 2件 4:2件 ﹣ 10個 ₊ 4人", []typolice.CheckResult{
+			{Typo: "3件", Preferred: "3 件"}, {Typo: "2人", Preferred: "2 人"},
+		}},
+		{typolice.RuleCounterCompact, "［3 件］[2 本]", []typolice.CheckResult{
+			{Typo: "3 件", Preferred: "3件"}, {Typo: "2 本", Preferred: "2本"},
+		}},
+		{typolice.RuleCounterSpace, "GitHubを使う。「 3件中10個 」と2 人", []typolice.CheckResult{
+			{Typo: "3件", Preferred: "3 件"}, {Typo: "10個", Preferred: "10 個"},
+		}},
+		{typolice.RuleCounterCompact, "GitHub を使う。「 3 件中10 個 」と2人", []typolice.CheckResult{
+			{Typo: "3 件", Preferred: "3件"}, {Typo: "10 個", Preferred: "10個"},
+		}},
+	} {
+		c, err := typolice.NewProseChecker().WithChecks(tc.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := c.Check(tc.text); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: %+v", tc.id, got)
+		}
+	}
+}
+
+func TestJapaneseSpacingBoundaries(t *testing.T) {
+	base := typolice.NewProseChecker()
+	for _, ids := range [][]typolice.RuleID{
+		{typolice.RuleJASpace, typolice.RuleCounterSpace, typolice.RuleJAPunctuation},
+		{typolice.RuleJACompact, typolice.RuleCounterCompact, typolice.RuleJAPunctuation},
+	} {
+		c, err := base.WithChecks(ids...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, text := range []string{
+			"Go 1.25で v1.25件 1.25 件 1,234件 1 234件 1 234 件 02件 3.0 1.2.3 3  件 0x2件",
+			"HTTP2で foo_barを foo-barを A3件 3ms 3MB",
+			"「GitHub」『  』【Go】 「\nGitHub\n」 GitHub\tを。GitHub\nを",
+			"Git Hubを使う。Git Hub を使う。Githubを使う。Github を使う。",
+			"`GitHubを 3件 「 GitHub 」` 「 `GitHub` 」 [例](GitHubを) https://example.org/GitHubを",
+			"~~~\n「 GitHubを GitHub を 」3件 3 件\n~~~",
+		} {
+			if got, want := c.Diagnostics(text), base.Diagnostics(text); !slices.Equal(got, want) {
+				t.Errorf("%s %q: got %+v, want %+v", ids, text, got, want)
+			}
+		}
+	}
+}
