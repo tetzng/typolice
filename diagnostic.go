@@ -58,6 +58,13 @@ func (c *Checker) WithoutAbbreviations() *Checker {
 	return &out
 }
 
+func (c *Checker) aliasKey(alias string) string {
+	if c.rules == nil {
+		return alias
+	}
+	return c.rules.comparison.Key(alias)
+}
+
 func (c *Checker) acceptsAbbreviation(alias string) bool {
 	return c.skipAbbreviations && alias == "GCP" && !c.custom[alias]
 }
@@ -66,23 +73,24 @@ func (c *Checker) skip(alias, preferred string) bool {
 	if !c.skipAbbreviations && c.rules == nil {
 		return false
 	}
-	return c.acceptsAbbreviation(alias) || c.rules.skip(alias, preferred, c.custom[alias])
+	return c.acceptsAbbreviation(alias) || c.rules.skip(alias, alias, preferred, c.custom[alias])
 }
 
 func (c *Checker) proseMatches(text string) ([]prose.Match, []SuppressionIssue) {
 	m := c.prose
 	if c.rules != nil {
-		m = m.WithFilter(func(alias, preferred string, literal bool) bool {
-			if c.acceptsAbbreviation(alias) {
+		m = m.WithFilter(func(alias, key, preferred string, literal bool) bool {
+			if c.acceptsAbbreviation(key) {
 				return false
 			}
-			return !literal && c.custom[alias] || c.rules.skip(alias, preferred, c.custom[alias])
+			custom := c.custom[key]
+			return !literal && custom || c.rules.skip(alias, key, preferred, custom)
 		})
 	}
 	hits, directives := m.ScanDocument(text)
 	if c.skipAbbreviations {
 		hits = slices.DeleteFunc(hits, func(h prose.Match) bool {
-			return c.acceptsAbbreviation(text[h.Start:h.End])
+			return c.acceptsAbbreviation(c.aliasKey(text[h.Start:h.End]))
 		})
 	}
 	return c.suppress(text, hits, directives)
@@ -128,9 +136,12 @@ func (c *Checker) CheckDocument(text string) ([]Diagnostic, []SuppressionIssue) 
 }
 
 func (c *Checker) diagnose(f Finding, review string) Diagnostic {
-	id, confidence, reason := c.explain(f)
+	key := c.aliasKey(f.Typo)
+	id, confidence, reason := c.explain(key, f.Preferred)
 	if c.prose != nil {
 		switch {
+		case key != f.Typo:
+			confidence, reason = NeedsReview, "Unicode spelling"
 		case id != RuleCustom && strings.Contains(f.Typo, "*"):
 			confidence, reason = NeedsReview, "preserve Markdown emphasis"
 		case review != "":
@@ -138,7 +149,7 @@ func (c *Checker) diagnose(f Finding, review string) Diagnostic {
 		}
 	}
 	safe := c.prose != nil && confidence == HighConfidence
-	if c.rules != nil && !c.rules.explicit[f.Typo] {
+	if c.rules != nil && !c.rules.explicit[key] {
 		if level := c.rules.levels[id]; level != "" {
 			confidence = Confidence(level)
 		}
@@ -170,8 +181,8 @@ func ruleID(alias, preferred string, custom bool) RuleID {
 	return RuleSpelling
 }
 
-func (c *Checker) explain(f Finding) (RuleID, Confidence, string) {
-	id := ruleID(f.Typo, f.Preferred, c.custom[f.Typo])
+func (c *Checker) explain(alias, preferred string) (RuleID, Confidence, string) {
+	id := ruleID(alias, preferred, c.custom[alias])
 	switch id {
 	case RuleCustom:
 		return id, NeedsReview, "custom dictionary entry"
@@ -182,10 +193,10 @@ func (c *Checker) explain(f Finding) (RuleID, Confidence, string) {
 	case RuleAmbiguous:
 		return id, NeedsReview, "check whether this refers to the company"
 	case RuleAWSPrefix:
-		prefix, service, _ := strings.Cut(f.Preferred, " ")
+		prefix, service, _ := strings.Cut(preferred, " ")
 		return id, HighConfidence, service + " uses the " + prefix + " prefix"
 	}
-	return id, HighConfidence, spellingReason(f.Typo, f.Preferred)
+	return id, HighConfidence, spellingReason(alias, preferred)
 }
 
 func spellingReason(raw, preferred string) string {

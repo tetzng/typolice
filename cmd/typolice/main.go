@@ -32,7 +32,7 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-const usage = "Usage: typolice [--config PATH] [--prose] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--emit-baseline | --baseline PATH] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
+const usage = "Usage: typolice [--config PATH] [--prose [--fold-width] [--nfc]] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--emit-baseline | --baseline PATH] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
 
 func positiveLimit(dst *int) func(string) error {
 	return func(value string) error {
@@ -83,6 +83,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return nil
 	})
 	prose := flagSet.Bool("prose", false, "Match built-in names at word boundaries with flexible case and spacing")
+	foldWidth := flagSet.Bool("fold-width", false, "Compare fullwidth ASCII letters and digits in --prose")
+	nfc := flagSet.Bool("nfc", false, "Compare canonical Unicode spellings in --prose")
 	explain := flagSet.Bool("explain", false, "Explain each suggestion and show its confidence")
 	locations := flagSet.Bool("locations", false, "Show the source, one-based line and Unicode column, and visible spaces")
 	redact := flagSet.Bool("redact", false, "Hide input text, replacements, and paths in output and errors")
@@ -134,6 +136,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return fail("%v\n", err)
 	}
 
+	if (*foldWidth || *nfc) && !*prose {
+		return fail("use --fold-width and --nfc only with --prose\n")
+	}
 	if *summary && (*jsonl || inspect != "") {
 		return fail("use --summary without --jsonl or --inspect\n")
 	}
@@ -209,8 +214,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	var checker *typolice.Checker
-	if configPath != "" {
+	cfg.project.FoldWidth, cfg.project.NFC = *foldWidth, *nfc
+	if configPath != "" || *foldWidth || *nfc {
 		checker, err = cfg.project.NewChecker(*prose, overlays...)
+		if err != nil && configPath == "" {
+			return fail("%v\n", err)
+		}
 		if err != nil {
 			return fail("error loading config: %v\n", err)
 		}

@@ -18,7 +18,7 @@ func (m *Matcher) Scan(text string) []Match {
 	return hits
 }
 
-func (m *Matcher) scanText(text string, i int, hits []Match) []Match {
+func (m *document) scanText(text string, i int, hits []Match) []Match {
 	for i < len(text) {
 		var best Match
 		var correct bool
@@ -27,7 +27,7 @@ func (m *Matcher) scanText(text string, i int, hits []Match) []Match {
 		}
 		if len(m.literal.edges) > 0 {
 			if hit := m.longestLiteral(text, i); hit.End > 0 && hit.End >= best.End {
-				best, correct = hit, text[i:hit.End] == hit.Preferred
+				best, correct = hit, m.original(i, hit.End) == hit.Preferred
 			}
 		}
 		if best.End == 0 {
@@ -42,11 +42,11 @@ func (m *Matcher) scanText(text string, i int, hits []Match) []Match {
 	return hits
 }
 
-func (m *Matcher) active(alias, preferred string, literal bool) bool {
-	return m.skip == nil || alias == preferred || !m.skip(alias, preferred, literal)
+func (m *document) active(alias, key, preferred string, literal bool) bool {
+	return alias != "" && (m.skip == nil || alias == preferred || !m.skip(alias, key, preferred, literal))
 }
 
-func (m *Matcher) longestLiteral(text string, start int) Match {
+func (m *document) longestLiteral(text string, start int) Match {
 	var best Match
 	n := &m.literal
 	for pos := start; pos < len(text); pos++ {
@@ -54,14 +54,14 @@ func (m *Matcher) longestLiteral(text string, start int) Match {
 		if n == nil {
 			break
 		}
-		if n.term != nil && m.active(text[start:pos+1], n.term.preferred, true) {
+		if n.term != nil && m.active(m.original(start, pos+1), text[start:pos+1], n.term.preferred, true) {
 			best = Match{start, pos + 1, n.term.preferred}
 		}
 	}
 	return best
 }
 
-func (m *Matcher) longest(text string, start int) (best Match, correct bool) {
+func (m *document) longest(text string, start int) (best Match, correct bool) {
 	if start > 0 && text[start-1] == '*' && joinsName(text, start-1) {
 		return best, false
 	}
@@ -88,11 +88,12 @@ func (m *Matcher) longest(text string, start int) (best Match, correct bool) {
 		}
 		if n.term != nil && pos >= closeAt && n.term.accepts(text[start:pos], gaps) &&
 			(pos == len(text) || !wordAfter(text[pos:]) && (text[pos] != '*' || !joinsName(text, pos))) {
-			raw := text[start:pos]
+			alias := m.original(start, pos)
+			raw := alias
 			if width > 0 && len(raw) == len(n.term.preferred)+2*width {
 				raw = strings.ReplaceAll(raw, "*", "")
 			}
-			if raw == n.term.preferred || m.active(text[start:pos], n.term.preferred, false) {
+			if raw == n.term.preferred || m.active(alias, text[start:pos], n.term.preferred, false) {
 				best = Match{start, pos, n.term.preferred}
 				correct = raw == n.term.preferred
 			}

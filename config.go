@@ -13,19 +13,21 @@ import (
 // Rules assigns "off", "review", or "high" to individual rule IDs.
 type Project struct {
 	SkipGeneral, SkipAWS bool
+	FoldWidth, NFC       bool // Compare fullwidth ASCII letters and digits or canonical equivalents in prose.
 	Dictionaries         []map[string][]string
 	Allow                map[string]string
 	Rules                map[RuleID]string
 }
 
 type projectRules struct {
-	allow    map[string]string
-	levels   map[RuleID]string
-	explicit map[string]bool
+	allow      map[string]string
+	levels     map[RuleID]string
+	explicit   map[string]bool
+	comparison prose.Comparison
 }
 
 // NewChecker validates and snapshots the project. Explicit dictionaries
-// override project dictionaries and exemptions for their exact aliases.
+// override project dictionaries and exemptions for matching aliases.
 func (p Project) NewChecker(proseMode bool, explicit ...map[string][]string) (*Checker, error) {
 	for id, level := range p.Rules {
 		if !id.valid() {
@@ -35,8 +37,29 @@ func (p Project) NewChecker(proseMode bool, explicit ...map[string][]string) (*C
 			return nil, errors.New("expected rule level off, review, or high")
 		}
 	}
-	rules := &projectRules{maps.Clone(p.Allow), maps.Clone(p.Rules), customAliases(explicit)}
+	comparison := prose.Comparison{FoldWidth: p.FoldWidth, NFC: p.NFC}
 	overlays := slices.Concat(p.Dictionaries, explicit)
+	if p.FoldWidth || p.NFC {
+		if !proseMode {
+			return nil, errors.New("width folding and NFC require prose mode")
+		}
+		for i, dict := range overlays {
+			keys := make(map[string][]string, len(dict))
+			for preferred, aliases := range dict {
+				for _, alias := range aliases {
+					if alias == preferred {
+						return nil, errors.New("dictionary cycle: alias matches its preferred form")
+					}
+					keys[preferred] = append(keys[preferred], comparison.Key(alias))
+				}
+			}
+			overlays[i] = keys
+		}
+	}
+	rules := &projectRules{
+		allow: maps.Clone(p.Allow), levels: maps.Clone(p.Rules),
+		explicit: customAliases(overlays[len(p.Dictionaries):]), comparison: comparison,
+	}
 	aws, general := baseAWSVariants, baseFormatVariants
 	if p.SkipAWS {
 		aws = nil
@@ -52,6 +75,9 @@ func (p Project) NewChecker(proseMode bool, explicit ...map[string][]string) (*C
 		} else {
 			m = builtInProse()
 		}
+		if p.FoldWidth || p.NFC {
+			m = m.WithComparison(comparison)
+		}
 	}
 	if len(overlays) > 0 {
 		if err := validateDictionaries(dicts, rules, m); err != nil {
@@ -66,12 +92,12 @@ func (p Project) NewChecker(proseMode bool, explicit ...map[string][]string) (*C
 	return c, nil
 }
 
-func (r *projectRules) skip(alias, preferred string, custom bool) bool {
-	if r == nil || r.explicit[alias] {
+func (r *projectRules) skip(alias, key, preferred string, custom bool) bool {
+	if r == nil || r.explicit[key] {
 		return false
 	}
 	if r.allow[alias] == preferred {
 		return true
 	}
-	return r.levels[ruleID(alias, preferred, custom)] == "off"
+	return r.levels[ruleID(key, preferred, custom)] == "off"
 }

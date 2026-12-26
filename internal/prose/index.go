@@ -12,9 +12,10 @@ import (
 
 // Matcher holds a read-only index safe for concurrent scans.
 type Matcher struct {
-	root    node
-	literal node
-	skip    func(alias, preferred string, literal bool) bool
+	comparison Comparison
+	root       node
+	literal    node
+	skip       func(alias, key, preferred string, literal bool) bool
 }
 
 type node struct {
@@ -155,14 +156,14 @@ func (n *node) ensure(key byte) *node {
 }
 
 // WithFilter excludes corrections before choosing the longest match.
-func (m Matcher) WithFilter(skip func(alias, preferred string, literal bool) bool) *Matcher {
+func (m Matcher) WithFilter(skip func(alias, key, preferred string, literal bool) bool) *Matcher {
 	m.skip = skip
 	return &m
 }
 
 // WithOverlays snapshots the literal aliases and shares the built-in index.
 func (m *Matcher) WithOverlays(overlays ...map[string][]string) *Matcher {
-	out := &Matcher{root: m.root, skip: m.skip}
+	out := &Matcher{root: m.root, skip: m.skip, comparison: m.comparison}
 	for _, dict := range overlays {
 		for name, variants := range dict {
 			for _, variant := range variants {
