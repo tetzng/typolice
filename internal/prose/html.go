@@ -51,24 +51,31 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive, error) {
 		case html.EndTagToken:
 			name, _ := z.TagName()
 			tag := string(name)
-			if m.reference != nil && depth == 0 && (tag == "br" || slices.Contains(optionalEnds["p"].siblings, tag)) {
-				m.reference("\n", start)
-			}
 			if foreignDepth > 0 && (tag == "svg" || tag == "math") {
 				foreignDepth--
 			} else if tag == "foreignobject" && objects > 0 {
 				objects--
 			}
-			switch {
-			case depth > 0:
+			if depth > 0 {
 				if tag == blocked {
 					depth--
 				}
-			case optional != "":
-				if tag == optional || optional == "p" || slices.Contains(optionalEnds[optional].parents, tag) {
+				continue
+			}
+			if optional != "" {
+				if tag == optional {
 					optional = ""
+					continue
 				}
-			case tag == "head" && headHits >= 0:
+				if optional != "p" && !slices.Contains(optionalEnds[optional].parents, tag) {
+					continue
+				}
+				optional = ""
+			}
+			if m.reference != nil {
+				m.htmlBreak(tag, start)
+			}
+			if tag == "head" && headHits >= 0 {
 				// An explicit close discards stray text inside the head.
 				beforeBody = false
 				hits = hits[:headHits]
@@ -81,9 +88,6 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive, error) {
 		case html.StartTagToken, html.SelfClosingTagToken:
 			name, more := z.TagName()
 			tag := string(name)
-			if m.reference != nil && depth == 0 && (tag == "br" || slices.Contains(optionalEnds["p"].siblings, tag)) {
-				m.reference("\n", start)
-			}
 			foreignRoot := tag == "svg" || tag == "math"
 			if foreign {
 				// SVG and MathML use CDATA, even in script, style and title.
@@ -136,6 +140,9 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive, error) {
 				case "type":
 					image = image || tag == "input" && strings.EqualFold(string(value), "image")
 				}
+			}
+			if m.reference != nil && !hidden {
+				m.htmlBreak(tag, start)
 			}
 			switch tag {
 			case "code":
@@ -248,12 +255,20 @@ func (context htmlContext) referenceLength(text string) int {
 	return 0
 }
 
+func (m *Matcher) htmlBreak(tag string, start int) {
+	if tag == "br" {
+		m.reference("\n", start, Field{})
+	} else if slices.Contains(optionalEnds["p"].siblings, tag) {
+		m.reference("\n\n", start, Field{})
+	}
+}
+
 // References give quote checks their visible neighbors. Keep them out of
 // spelling matches and never use decoded text as a source range.
 func (m *document) visitHTMLContext(text string, left, right int) {
 	decoded := html.UnescapeString(text[left:right])
 	if decoded != text[left:right] {
-		m.reference(decoded, m.offset+m.edits.original(left))
+		m.reference(decoded, m.offset+m.edits.original(left), m.field())
 	}
 }
 
@@ -278,7 +293,7 @@ func (m *Matcher) scanHTMLText(raw string, start int, context htmlContext, hits 
 	return hits
 }
 
-// MarkEnd returns the source end of a visited quotation mark. The HTML
+// MarkEnd returns the source end of a visited punctuation mark. The HTML
 // visitor passes a decoded mark even when its source was a reference.
 func MarkEnd(source string, start, size int) int {
 	if source[start] == '&' {

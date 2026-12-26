@@ -80,6 +80,10 @@ func (msg *Message) Original(i int) int {
 	}
 	if i < msg.cursor.pos {
 		msg.cursor = msg.previous
+		// A check can defer findings until a quote closes or the message ends.
+		if i < msg.cursor.pos {
+			msg.cursor.pos, msg.cursor.offset = 0, 0
+		}
 	}
 	return msg.start + msg.cursor.original(i)
 }
@@ -92,17 +96,26 @@ func (msg *Message) End() int {
 	return msg.start + len(msg.cursor.raw)
 }
 
+// VisitText repeats the decoded scan with the same placeholder exclusions.
+func (msg *Message) VisitText(m *Matcher) {
+	m.forMessage(msg.cursor, msg.start).Scan(msg.Text())
+}
+
 func (m *Matcher) forMessage(cursor jsonCursor, start int) *Matcher {
 	msg := &Message{start: start, cursor: cursor}
 	variables := translationVariable.FindAllStringIndex(cursor.value, -1)
+	if m.mathDelimiters {
+		mathVariables(cursor.value, variables)
+	}
 	return m.WithSpan(func(span string, offset int, _ *Message, field Field) {
-		// Each check can revisit this span, but never an earlier one.
+		// Most checks only revisit positions within this span.
 		msg.previous = msg.cursor
 		end := offset + len(span)
 		for len(variables) > 0 && variables[0][0] < end {
 			v := variables[0]
 			if v[0] > offset {
 				m.visit(cursor.value[offset:v[0]], offset, msg, field)
+				msg.previous = msg.cursor
 			}
 			if v[1] > end {
 				return
@@ -114,6 +127,40 @@ func (m *Matcher) forMessage(cursor jsonCursor, start int) *Matcher {
 			m.visit(cursor.value[offset:end], offset, msg, field)
 		}
 	}, nil, nil, nil)
+}
+
+// In "${name}", protect the leading dollar too. In "$x+1$", leave
+// the opening marker visible when the next dollar can end the formula.
+// A second variable, as in "$name and $other", cannot close it.
+func mathVariables(text string, variables [][]int) {
+	for i, v := range variables {
+		if text[v[0]] == '{' && v[0] > 0 && text[v[0]-1] == '$' {
+			v[0]--
+		}
+		// A double dollar delimits display math, including across newlines.
+		if text[v[0]] == '$' && v[0] > 0 && text[v[0]-1] == '$' {
+			v[0]++
+			continue
+		}
+		if text[v[0]] != '$' || text[v[0]+1] == '{' {
+			continue
+		}
+		stop := len(text)
+		for _, next := range variables[i+1:] {
+			if text[next[0]] == '$' {
+				stop = next[0]
+				break
+			}
+		}
+		end := strings.IndexAny(text[v[1]:stop], "$\n")
+		if end < 0 {
+			continue
+		}
+		tail := text[v[1]+end:]
+		if tail[0] == '$' && !strings.HasPrefix(tail, "${") && !strings.HasPrefix(tail, "$$") {
+			v[0]++
+		}
+	}
 }
 
 // Walk sorted match boundaries once, without allocating a map per escape.

@@ -50,9 +50,10 @@ func checkFindings(t *testing.T, checker *typolice.Checker, text string, want []
 		t.Errorf("got %d findings, want %d", len(got), len(want))
 		return
 	}
-	for i, f := range got {
-		if text[f.Start:f.End] != f.Typo || f.Typo != want[i].Typo || f.Preferred != want[i].Preferred {
-			t.Errorf("finding %d: got %+v, want %+v", i, f, want[i])
+	for i, expected := range want {
+		f := got[i]
+		if text[f.Start:f.End] != f.Typo || f.Typo != expected.Typo || f.Preferred != expected.Preferred {
+			t.Errorf("finding %d: got %+v, want %+v", i, f, expected)
 		}
 	}
 }

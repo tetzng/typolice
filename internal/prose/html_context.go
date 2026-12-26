@@ -38,6 +38,7 @@ func (c *htmlIndex) appendText(raw string, at int, context htmlContext) {
 		}
 		if len(raw) > 0 {
 			size := max(context.referenceLength(raw), 1)
+			c.runs = append(c.runs, textRun{at, at + size, c.text.Len()})
 			c.text.WriteString(html.UnescapeString(raw[:size]))
 			at += size
 			raw = raw[size:]
@@ -48,7 +49,7 @@ func (c *htmlIndex) appendText(raw string, at int, context htmlContext) {
 func (c *htmlIndex) build(source string) {
 	// Reuse the scanner's visibility rules and field boundaries.
 	m := Matcher{
-		reference:   func(mark string, _ int) { c.text.WriteString(mark) },
+		reference:   func(mark string, _ int, _ Field) { c.text.WriteString(mark) },
 		resetHead:   func() { *c = htmlIndex{} },
 		observeHTML: c.appendText,
 	}
@@ -90,5 +91,9 @@ func (f Field) Around(source string, cache *HTMLContext, start, end int) (string
 	}
 	r := c.runs[i]
 	text := c.text.String()
+	// A reference is a single source run whose decoded length can differ.
+	if start == r.start && end == r.end && source[start] == '&' {
+		return text[:r.visible], text[r.visible+len(html.UnescapeString(source[start:end])):]
+	}
 	return text[:r.visible+start-r.start], text[r.visible+end-r.start:]
 }

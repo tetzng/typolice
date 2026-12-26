@@ -12,11 +12,13 @@ import (
 
 // Matcher holds a read-only index safe for concurrent scans.
 type Matcher struct {
+	mathDelimiters bool
+
 	observeHTML func(string, int, htmlContext)
 	visit       func(string, int, *Message, Field)
 	enterField  func(int) func()
 	resetHead   func()
-	reference   func(string, int)
+	reference   func(string, int, Field)
 	comparison  Comparison
 	root        node
 	literal     node
@@ -165,18 +167,23 @@ func (n *node) ensure(key byte) *node {
 // An inline exclusion splits a span without creating a new field.
 type Field struct {
 	Start, End int
-	html       htmlContext
+	// FenceBoundary is the offset after the last opening fence line.
+	FenceBoundary int
+	html          htmlContext
 }
 
+// IsHTML reports whether HTML elements supply the paragraph boundaries.
+func (f Field) IsHTML() bool { return f.html != 0 }
+
 func (m *document) field() Field {
-	return Field{m.offset, m.offset + len(m.source), m.html}
+	return Field{Start: m.offset, End: m.offset + len(m.source), FenceBoundary: m.fenceBoundary, html: m.html}
 }
 
 // WithSpan visits unprotected text and its offset. JSON offsets refer to the decoded message.
 // enterField isolates an HTML label or Go comment and returns a function to restore its surroundings.
 // resetHead discards checks performed before an explicit closing head tag.
 // reference supplies decoded HTML references and block breaks to context checks.
-func (m Matcher) WithSpan(visit func(string, int, *Message, Field), enterField func(int) func(), resetHead func(), reference func(string, int)) *Matcher {
+func (m Matcher) WithSpan(visit func(string, int, *Message, Field), enterField func(int) func(), resetHead func(), reference func(string, int, Field)) *Matcher {
 	m.visit = visit
 	m.enterField = enterField
 	m.resetHead = resetHead

@@ -47,6 +47,7 @@ func (matcher *Matcher) scanDocument(source string, offsetBase int) ([]Match, []
 			if body[0] == '~' || !strings.Contains(body[n:], "`") {
 				fence, listIndent = body[:n], column
 				hits = m.scanInline(text[:offset], start, hits, &directives)
+				m.fenceBoundary = m.offset + m.edits.original(end)
 				start = end
 			}
 		}
@@ -143,6 +144,12 @@ var commandSecondByteOrMarkup = [256]byte{
 	'$': ' ', '%': ' ', 'a': 'w', 'n': 'p', 'i': 'm', 'f': 'r', 'r': 'e', 'c': 'a', 'e': 'c', 'p': 'r',
 }
 
+// WithMathDelimiters leaves math markers in visible text for a span visitor.
+func (matcher Matcher) WithMathDelimiters() *Matcher {
+	matcher.mathDelimiters = true
+	return &matcher
+}
+
 func (m *document) scanInline(text string, start int, hits []Match, directives *[]Directive) []Match {
 	last := make(map[int]int)
 	var labels int
@@ -179,6 +186,17 @@ func (m *document) scanInline(text string, start int, hits []Match, directives *
 			}
 			start = i
 			continue
+		}
+		if m.mathDelimiters && text[i] == '\\' && i+1 < len(text) {
+			if strings.ContainsRune("()[]", rune(text[i+1])) {
+				i += 2
+				continue
+			}
+			// A delimiter can combine a literal backslash and an HTML reference.
+			if m.html != 0 && text[i+1] == '&' {
+				i++
+				continue
+			}
 		}
 		left, right := i, i
 		switch {

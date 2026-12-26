@@ -85,10 +85,11 @@ func (c Comparison) transform(text string, track bool) (string, changes) {
 
 type document struct {
 	*Matcher
-	source string
-	offset int
-	edits  changes
-	html   htmlContext
+	source        string
+	offset        int
+	edits         changes
+	html          htmlContext
+	fenceBoundary int
 }
 
 func (d *document) original(start, end int) string {
