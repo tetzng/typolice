@@ -11,6 +11,10 @@ import (
 // Preview returns the prose document with all SafeToFix corrections applied.
 // It returns an empty string and an error if it cannot verify the result.
 func (c *Checker) Preview(text string) (string, error) {
+	return c.preview(text, nil)
+}
+
+func (c *Checker) preview(text string, only *Finding) (string, error) {
 	if c.prose == nil || c.scanSource != nil {
 		return "", errors.New("corrections require plain prose")
 	}
@@ -26,7 +30,7 @@ func (c *Checker) Preview(text string) (string, error) {
 	if len(issues) > 0 {
 		return "", errors.New("resolve suppression warnings before previewing corrections")
 	}
-	result, remaining, err := applyCorrections(text, ds)
+	result, remaining, err := applyCorrections(text, ds, only)
 	if err != nil {
 		return "", err
 	}
@@ -41,7 +45,7 @@ func (c *Checker) Preview(text string) (string, error) {
 }
 
 // Keep unedited diagnostics at their expected offsets for the second scan.
-func applyCorrections(text string, ds []Diagnostic) (string, []Diagnostic, error) {
+func applyCorrections(text string, ds []Diagnostic, only *Finding) (string, []Diagnostic, error) {
 	var out strings.Builder
 	remaining := ds[:0]
 	cursor, end := 0, 0
@@ -50,7 +54,7 @@ func applyCorrections(text string, ds []Diagnostic) (string, []Diagnostic, error
 			return "", nil, errors.New("overlapping or stale diagnostic")
 		}
 		end = d.End
-		if !d.SafeToFix {
+		if !d.SafeToFix || only != nil && d.Finding != *only {
 			delta := out.Len() - cursor
 			d.Start += delta
 			d.End += delta

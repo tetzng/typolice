@@ -61,7 +61,7 @@ func TestConflictingCorrections(t *testing.T) {
 		{Start: 7, End: 16, Typo: "Chat GPT!", Preferred: "ChatGPT"},
 	} {
 		ds := []Diagnostic{{Finding: first, SafeToFix: true}, {Finding: next, SafeToFix: true}}
-		if got, _, err := applyCorrections("Github\nChat GPT", ds); err == nil || got != "" {
+		if got, _, err := applyCorrections("Github\nChat GPT", ds, nil); err == nil || got != "" {
 			t.Errorf("accepted %+v: %q, %v", next, got, err)
 		}
 	}
