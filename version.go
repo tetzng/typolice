@@ -32,9 +32,7 @@ func checkProtocol(d *documentChecks, span string, offset int) {
 		if raw == "OAuth2.0" {
 			preferred = "OAuth 2.0"
 		}
-		if !d.custom[raw] && !d.custom[preferred] {
-			d.suggest(RuleProtocol, offset+start, raw, preferred, "protocol notation")
-		}
+		d.suggest(RuleProtocol, offset+start, raw, preferred, "protocol notation")
 	}
 }
 
@@ -54,8 +52,6 @@ func checkReleaseVersion(d *documentChecks, span string, offset int) {
 		raw := span[loc[2]:loc[3]]
 		preferred := strings.Replace(raw, "..", ".", 1)
 		preferred = strings.Replace(preferred, " ", "", 1)
-		if !d.custom[raw] && !d.custom[preferred] {
-			d.suggest(RuleReleaseVersion, offset+loc[2], raw, preferred, "release version notation")
-		}
+		d.suggest(RuleReleaseVersion, offset+loc[2], raw, preferred, "release version notation")
 	}
 }

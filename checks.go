@@ -180,6 +180,10 @@ func (d *documentChecks) finishMessage() {
 }
 
 func (d *documentChecks) suggest(id RuleID, start int, raw, preferred, reason string) {
+	// A review must not introduce an alias that the project would correct.
+	if len(d.custom) != 0 && (d.custom[d.aliasKey(raw)] || d.custom[d.aliasKey(preferred)]) {
+		return
+	}
 	if d.rules != nil && (d.rules.levels[id] == "off" || d.rules.allow[raw] == preferred) {
 		return
 	}
