@@ -11,10 +11,9 @@ var quoteEnds = map[rune]rune{'"': '"', '\'': '\'', '“': '”', '‘': '’', 
 
 func checkRepeatedWords(d *documentChecks, span string, offset int) {
 	for line := range strings.SplitAfterSeq(span, "\n") {
-		if offset >= d.quotedUntil && strings.HasPrefix(strings.TrimLeft(line, " \t"), ">") {
-			// Code and URLs can split a quoted line into multiple spans.
-			quote, _, _ := strings.Cut(d.source[offset:], "\n")
-			d.quotedUntil = offset + len(quote)
+		d.repeatQuote.begin(d.source, offset, len(line))
+		if (offset == 0 || d.source[offset-1] == '\n') && strings.HasPrefix(strings.TrimLeft(line, " \t"), ">") {
+			d.repeatQuote.closer = '\n'
 		}
 		checkRepeatedLine(d, line, offset)
 		offset += len(line)
@@ -24,14 +23,14 @@ func checkRepeatedWords(d *documentChecks, span string, offset int) {
 func checkRepeatedLine(d *documentChecks, line string, offset int) {
 	var start, end int
 	var repeated bool
-	for pos := max(0, d.quotedUntil-offset); pos < len(line); {
+	for pos := d.repeatQuote.skip(line, 0); pos < len(line); {
 		i := pos
 		if !isEnglishLetter(line[i]) {
 			r, n := utf8.DecodeRuneInString(line[i:])
 			pos += n
 			if closer := quoteEnds[r]; closer != 0 && (r != '\'' || prose.WordStart(line, i)) {
-				d.quotedUntil = endOfQuote(d.source, offset+pos, closer)
-				pos = d.quotedUntil - offset
+				d.repeatQuote.closer = closer
+				pos = d.repeatQuote.skip(line, pos)
 			}
 			continue
 		}
@@ -56,18 +55,34 @@ func checkRepeatedLine(d *documentChecks, line string, offset int) {
 
 func isEnglishLetter(c byte) bool { return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' }
 
-func endOfQuote(source string, start int, closer rune) int {
-	for i, r := range source[start:] {
-		if r == '\n' || r == '\r' {
-			return start + i
-		}
-		if r == closer {
-			end := start + i + utf8.RuneLen(r)
-			if (r == '\'' || r == '’') && !prose.WordEnd(source, end) {
-				continue
-			}
-			return end
-		}
+// A quote can cross protected spans on the same line. Only line breaks
+// matter in the gaps, so quotes in code, attributes and variables stay hidden.
+type lineQuote struct {
+	closer rune
+	end    int
+}
+
+func (q *lineQuote) begin(source string, offset, size int) {
+	if q.closer != 0 && (offset < q.end || strings.ContainsAny(source[q.end:offset], "\r\n")) {
+		q.closer = 0
 	}
-	return len(source)
+	q.end = offset + size
+}
+
+func (q *lineQuote) skip(span string, start int) int {
+	if q.closer == 0 {
+		return start
+	}
+	for i, r := range span[start:] {
+		if r != '\n' && r != '\r' && r != q.closer {
+			continue
+		}
+		end := start + i + utf8.RuneLen(r)
+		if (r == '\'' || r == '’') && !prose.WordEnd(span, end) {
+			continue
+		}
+		q.closer = 0
+		return end
+	}
+	return len(span)
 }

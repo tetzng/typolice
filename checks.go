@@ -61,7 +61,7 @@ type documentChecks struct {
 	*Checker
 	message     *prose.Message
 	source      string
-	quotedUntil int
+	repeatQuote lineQuote
 	defined     []definition
 	extra       []review
 }
@@ -75,7 +75,7 @@ func (d *documentChecks) visit(span string, offset int, message *prose.Message) 
 	if message != d.message {
 		d.message = message
 		d.source = message.Text()
-		d.quotedUntil = 0
+		d.repeatQuote = lineQuote{}
 	}
 	for _, id := range d.checks {
 		spanChecks[id](d, span, offset)

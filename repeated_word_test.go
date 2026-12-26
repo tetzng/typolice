@@ -2,6 +2,7 @@ package typolice_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/tetzng/typolice"
@@ -115,6 +116,30 @@ func TestRepeatedWordAndNearSpelling(t *testing.T) {
 		if len(got) != 4 || got[0].RuleID != typolice.RuleNearSpelling || got[1].RuleID != typolice.RuleNearSpelling ||
 			got[2].Typo != "the the" || got[3].Typo != `Git\u0048ub GitHub` {
 			t.Errorf("%v: unexpected diagnostics: %+v", ids, got)
+		}
+	}
+}
+
+func TestRepeatedWordsAcrossProtectedText(t *testing.T) {
+	for _, tc := range []struct{ format, text, want string }{
+		{"", "Run `cmd` > the the file.", "the the"},
+		{"", "\"Read `\"` the the guide\" now now.", "now now"},
+		{"", "\"Read `multi\nline` the the guide.", "the the"},
+		{"", "> `cmd` the the file.\r\nnow now.", "now now"},
+		{"html", `<p>"Read <a href="/guide">the the guide</a>" now now.</p>`, "now now"},
+		{"json", `["\"Read {a\"b} the the guide\" now now."]`, "now now"},
+	} {
+		base := typolice.NewProseChecker()
+		if tc.format != "" {
+			var err error
+			base, err = base.WithFormat(tc.format)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		got := withRepeatedWords(t, base).Findings(tc.text)
+		if len(got) != 1 || got[0].Typo != tc.want || got[0].Start != strings.Index(tc.text, tc.want) {
+			t.Errorf("%s %q: want %q, got %+v", tc.format, tc.text, tc.want, got)
 		}
 	}
 }
