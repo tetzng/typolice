@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 
@@ -16,19 +17,29 @@ const (
 	redacted
 )
 
-type report struct {
-	label  string
-	mode   outputMode
-	issues []typolice.SuppressionIssue
-	values []typolice.Diagnostic
-	order  []byte
+type resultLimits struct {
+	maxResults, stopAfter, seen int
 }
 
-func (mode outputMode) makeReport(checker *typolice.Checker, label string, r io.Reader) (report, bool, error) {
+func (l resultLimits) stopped() bool { return l.stopAfter > 0 && l.seen >= l.stopAfter }
+
+func (l resultLimits) show() bool { return l.maxResults == 0 || l.seen <= l.maxResults }
+
+type report struct {
+	total      int
+	incomplete bool
+	label      string
+	mode       outputMode
+	issues     []typolice.SuppressionIssue
+	values     []typolice.Diagnostic
+	order      []byte
+}
+
+func (mode outputMode) makeReport(checker *typolice.Checker, label string, r io.Reader, limits *resultLimits) (report, bool, error) {
 	out := report{label: label, mode: mode}
 	seen := make(map[typolice.Diagnostic]uint64)
 	previous := 0
-	nonBlank, issues, err := checker.Scan(r, func(d typolice.Diagnostic) error {
+	store := func(d typolice.Diagnostic) {
 		start := d.Start
 		if mode == redacted {
 			d = typolice.Diagnostic{RuleID: d.RuleID, Confidence: d.Confidence}
@@ -46,9 +57,24 @@ func (mode outputMode) makeReport(checker *typolice.Checker, label string, r io.
 			out.order = binary.AppendVarint(out.order, int64(start-previous))
 			previous = start
 		}
+	}
+	stop := errors.New("reached suggestion limit")
+	nonBlank, issues, err := checker.Scan(r, func(d typolice.Diagnostic) error {
+		limits.seen++
+		out.total++
+		if limits.show() {
+			store(d)
+		}
+		if limits.stopped() {
+			return stop
+		}
 		return nil
 	})
 	out.issues = issues
+	if errors.Is(err, stop) {
+		out.incomplete = true
+		return out, true, nil
+	}
 	return out, nonBlank, err
 }
 
@@ -80,15 +106,22 @@ func (r report) write(w io.Writer) error {
 			return err
 		}
 	}
+	note := ""
+	if count < r.total {
+		note = fmt.Sprintf(" (showing %d)", count)
+	}
+	if r.incomplete {
+		note += " (incomplete)"
+	}
 	if r.mode != plain {
-		_, err := fmt.Fprintf(w, "Total suggestions: %d\n", count)
+		_, err := fmt.Fprintf(w, "Total suggestions: %d%s\n", r.total, note)
 		return err
 	}
-	if count == 0 {
+	if r.total == 0 {
 		_, err := fmt.Fprintln(w, "No typos found.")
 		return err
 	}
-	_, err := fmt.Fprintf(w, "Total typos found:  %d\n", count)
+	_, err := fmt.Fprintf(w, "Total typos found:  %d%s\n", r.total, note)
 	return err
 }
 

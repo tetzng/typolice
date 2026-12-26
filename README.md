@@ -55,6 +55,32 @@ With `--redact`, it also stores the distance between consecutive hits.
 Memory use still grows with the number of matches. With `--prose`, the
 checker reads each document in full because Markdown can span lines.
 
+### Limit suggestions
+
+Use `--max-results=N` to display the first N suggestions and count all
+matches. Use `--stop-after=N` to stop at the Nth suggestion and skip later
+inputs. Both flags take positive decimal integers. Omit them for no limit.
+
+```bash
+$ typolice --max-results=1 "Github Gitlab AWS S3"
+Typo: Github, Preferred: GitHub
+Total typos found:  3 (showing 1)
+
+$ typolice --stop-after=1 "Github Gitlab AWS S3"
+Typo: Github, Preferred: GitHub
+Total typos found:  1 (incomplete)
+```
+
+Both limits apply across all inputs in order, starting with `--text`,
+then positional text, files, and standard input. Each input keeps its own
+count. You can combine both limits, for example `--max-results=5 --stop-after=100`.
+Suppression warnings do not count toward either limit. Omit both flags with `--inspect`.
+
+When the count reaches `--stop-after`, typolice marks the last report
+incomplete even if the last match ends at EOF. Literal mode can read ahead
+by a window. Prose mode checks the entire current document before reporting
+its first match. A read error before the stop still discards all reports.
+
 ### Keep text out of logs
 
 Use `--redact` to hide matches, replacements, input paths, and raw I/O errors.
