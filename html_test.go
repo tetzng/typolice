@@ -123,6 +123,9 @@ func TestHTMLCharacterData(t *testing.T) {
 	}
 	for _, tc := range []struct{ prefix, typo, suffix string }{
 		{`<svg><text><![CDATA[`, "Github", `]]></text></svg>`},
+		{`<svg><style><![CDATA[</style>Github]]></style><text>`, "Github", `</text></svg>`},
+		{`<svg><title><![CDATA[</title>Github]]></title><text>`, "Github", `</text></svg>`},
+		{`<svg><script><![CDATA[</script>Github]]></script><text>`, "Github", `</text></svg>`},
 		{`<svg><text><![CDATA[&`, "copy", `;]]></text></svg><p>&copy</p>`},
 		{`<math><mi><![CDATA[`, "Github", `]]></mi></math><![CDATA[Github]]>`},
 		{`<svg><foreignObject><![CDATA[Github]]><p>`, "Github", `</p></foreignObject></svg>`},

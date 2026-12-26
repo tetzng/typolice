@@ -76,9 +76,12 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive) {
 			name, more := z.TagName()
 			tag := string(name)
 			foreignRoot := tag == "svg" || tag == "math"
-			if kind == html.SelfClosingTagToken && (foreignRoot || foreign) && !voidElement(tag) {
-				// An empty SVG title or script has no raw text to consume.
+			if foreign {
+				// SVG and MathML use CDATA, even in script, style and title.
+				// A closing tag inside that text must not end the element.
 				z.NextIsNotRawText()
+			}
+			if kind == html.SelfClosingTagToken && (foreignRoot || foreign) && !voidElement(tag) {
 				continue
 			}
 			if foreignRoot {
