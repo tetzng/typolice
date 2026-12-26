@@ -37,8 +37,12 @@ GitHub sees your IP address and the requested paths. The loader uses up
 to four workers, a 15-second socket timeout, and a 256 KiB limit per file.
 After a timeout, a connection reset or HTTP 408, 429, 500, 502, 503 or 504,
 the loader retries just that document. It waits one second before the
-second attempt and two seconds before the third. If an HTTP error includes
-`Retry-After`, the loader stops to avoid retrying too soon.
+second attempt and two seconds before the third. For these HTTP statuses,
+a `Retry-After` delay can extend either wait. The loader accepts seconds or
+an HTTP date such as `Mon, 01 Jan 2024 00:00:05 GMT`.
+It stops if the header is invalid, repeated or requests more than 120 seconds.
+This keeps the two waits per document within four minutes of the ten-minute
+CI job.
 Redirects, invalid certificates, oversized files and failed content checks
 also stop the run. The loader never scores a partial set.
 

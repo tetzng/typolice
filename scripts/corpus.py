@@ -2,9 +2,11 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from email.utils import format_datetime, parsedate_to_datetime
 from hashlib import sha256
 from http.client import HTTPSConnection, HTTPException
 import json
+from math import ceil
 from pathlib import Path
 import re
 from socket import timeout
@@ -16,6 +18,7 @@ from urllib.parse import quote, urlsplit
 MANIFEST = Path(__file__).resolve().parents[1] / "testdata/evaluation/sources.jsonl"
 HOST = "raw.githubusercontent.com"
 MAX_BYTES = 256 * 1024
+MAX_RETRY_SECONDS = 120
 # Pairs, documents, and pull requests per split.
 EXPECTED = {"development": (56, 49, 47), "evaluation": (35, 30, 28)}
 
@@ -78,6 +81,26 @@ def sources():
     return rows
 
 
+def retry_delay(value, backoff):
+    if value is None:
+        return backoff
+    value = value.strip(" \t")
+    seconds = re.fullmatch(r"0*([0-9]{1,3})", value)
+    if seconds:
+        delay = int(seconds[1])
+    elif re.fullmatch(r"\w{3}, \d{2} \w{3} \d{4} \d{2}:\d{2}:\d{2} GMT", value, re.ASCII):
+        try:
+            date = parsedate_to_datetime(value)
+        except (TypeError, ValueError):
+            return None
+        if format_datetime(date, usegmt=True) != value:
+            return None
+        delay = ceil(date.timestamp() - time.time())
+    else:
+        return None
+    return max(delay, backoff) if delay <= MAX_RETRY_SECONDS else None
+
+
 def fetch(url):
     for attempt, delay in enumerate((1, 2, None), start=1):
         try:
@@ -94,8 +117,11 @@ def fetch(url):
                     if type(status) is not int or not 100 <= status <= 599:
                         raise ValueError
                     reason = f"HTTP {status}"
-                    if (status not in (408, 429, 500, 502, 503, 504)
-                            or response.getheader("Retry-After") is not None):
+                    if status not in (408, 429, 500, 502, 503, 504) or delay is None:
+                        break
+                    delay = retry_delay(response.getheader("Retry-After"), delay)
+                    if delay is None:
+                        reason += ", unusable Retry-After"
                         break
         except (TimeoutError, timeout):
             reason = "timeout"
