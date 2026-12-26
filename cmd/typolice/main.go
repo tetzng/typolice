@@ -13,6 +13,7 @@ import (
 
 	"github.com/tetzng/typolice"
 	"github.com/tetzng/typolice/internal/dictionary"
+	"github.com/tetzng/typolice/internal/diff"
 	"github.com/tetzng/typolice/internal/files"
 )
 
@@ -31,7 +32,7 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-const usage = "Usage: typolice [--config PATH] [--prose] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
+const usage = "Usage: typolice [--config PATH] [--prose] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
 
 func positiveLimit(dst *int) func(string) error {
 	return func(value string) error {
@@ -98,6 +99,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	})
 
 	flagSet.Var(&textValues, "text", "Inline text to inspect (repeatable)")
+	changed := flagSet.Bool("changed-lines", false, "Read a Git patch from stdin and report only added lines in --glob files")
 	flagSet.Var(&globs, "glob", "Select files by a working-directory glob such as docs/**/*.md (repeatable)")
 	flagSet.Var(&exclude, "exclude", "Skip matching files and directories with --glob (repeatable)")
 	flagSet.Var(&fileValues, "file", "File path to inspect (repeatable)")
@@ -125,6 +127,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	if *summary && (*jsonl || inspect != "") {
 		return fail("use --summary without --jsonl or --inspect\n")
+	}
+	if *changed && len(globs) == 0 {
+		return fail("use --changed-lines with --glob\n")
 	}
 	if len(exclude) > 0 && len(globs) == 0 {
 		return fail("use --exclude with --glob\n")
@@ -247,6 +252,15 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 		in.files = selected.Paths()
 		in.selection = selected
+		if *changed {
+			in.changes, err = diff.Read(stdin, in.files)
+			if err != nil {
+				return fail("cannot read changed lines: %v\n", err)
+			}
+			before := len(in.files)
+			in.files = slices.DeleteFunc(in.files, func(path string) bool { return len(in.changes[path]) == 0 })
+			selected.Excluded += before - len(in.files)
+		}
 	}
 	if (*readStdin || stdinFilename != "") && !skipStdin {
 		in.stdin = stdin
@@ -283,6 +297,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return status
 	}
 	if len(reports) == 0 {
+		if *changed {
+			return 0
+		}
 		if len(globs) > 0 {
 			return fail("no text files matched --glob\n")
 		}

@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/tetzng/typolice"
+	"github.com/tetzng/typolice/internal/diff"
 )
 
 type outputMode int
@@ -46,7 +48,7 @@ type report struct {
 	order      []byte
 }
 
-func (mode outputMode) makeReport(checker *typolice.Checker, label string, r io.Reader, limits *resultLimits, summary *scanSummary) (report, bool, error) {
+func (mode outputMode) makeReport(checker *typolice.Checker, label string, r io.Reader, limits *resultLimits, summary *scanSummary, lines diff.Lines) (report, bool, error) {
 	out := report{label: label, mode: mode}
 	seen := make(map[typolice.Diagnostic]uint64)
 	previous := 0
@@ -71,6 +73,9 @@ func (mode outputMode) makeReport(checker *typolice.Checker, label string, r io.
 	}
 	stop := errors.New("reached suggestion limit")
 	visit := func(d typolice.Diagnostic, pos typolice.Position) error {
+		if lines != nil && !lines.Overlaps(pos.Line, d.Typo) {
+			return nil
+		}
 		limits.seen++
 		out.total++
 		out.high = out.high || d.Confidence == typolice.HighConfidence
@@ -90,8 +95,11 @@ func (mode outputMode) makeReport(checker *typolice.Checker, label string, r io.
 	}
 	var nonBlank bool
 	var err error
-	if mode.locations() {
+	if mode.locations() || lines != nil {
 		nonBlank, out.issues, err = checker.ScanLocated(r, visit)
+		if lines != nil {
+			out.issues = slices.DeleteFunc(out.issues, func(issue typolice.SuppressionIssue) bool { return !lines.Overlaps(issue.Line, "") })
+		}
 	} else {
 		nonBlank, out.issues, err = checker.Scan(r, func(d typolice.Diagnostic) error {
 			return visit(d, typolice.Position{})
