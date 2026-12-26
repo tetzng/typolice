@@ -43,11 +43,11 @@ func (cfg projectConfig) excludes(path string) bool {
 func loadProject(path string, budget *dictionary.Budget) (projectConfig, error) {
 	var cfg projectConfig
 	const limit = 64 << 10
-	info, err := os.Stat(path)
+	info, err := os.Stat(path) // #nosec G703 -- The caller selects the project file with --config.
 	if err != nil || !info.Mode().IsRegular() {
 		return cfg, errors.New("expected a regular config file")
 	}
-	f, err := os.Open(path) // #nosec G304 -- The caller selects this file with --config.
+	f, err := os.Open(path) // #nosec G304 G703 -- The caller selects this file with --config.
 	if err != nil {
 		return cfg, errors.New("cannot open config")
 	}

@@ -76,3 +76,23 @@ func TestRunNamedStdinMatchesFile(t *testing.T) {
 		}
 	}
 }
+
+func TestRunRejectsIncompatibleFlagsBeforeLoading(t *testing.T) {
+	t.Chdir(t.TempDir())
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--import-glossary=private.csv", "--prose=false"}, "use --import-glossary alone"},
+		{[]string{"--inspect=private", "--check=acronym", "--config=private"}, "use --check without --inspect"},
+		{[]string{"--file=private", "--baseline=private", "--emit-baseline"}, "use --emit-baseline without --baseline, report formats, --fail-on or result limits"},
+		{[]string{"--prose", "--file=private", "--fix", "--diff"}, "choose either --diff or --fix"},
+		{[]string{"--file=private", "--baseline=private", "--check=acronym"}, "use --check with --prose"},
+		{[]string{"--glossary=developer", "--dict=private"}, "use --glossary developer and optional --as-of with --prose"},
+		{[]string{"--prose", "--as-of=2020-01-01", "--config=private"}, "use --glossary developer and optional --as-of with --prose"},
+	} {
+		if got := captureCLI(tc.args, ""); got != (cliResult{status: 1, stderr: tc.want + "\n"}) {
+			t.Errorf("%q: %+v, want %q", tc.args, got, tc.want)
+		}
+	}
+}
