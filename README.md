@@ -658,7 +658,7 @@ Allowing an override of `Github` itself keeps the built-in suggestion disabled.
 Setting `"abbreviation": "off"` lets a custom `GC` alias match inside `GCP`.
 Using `--abbreviations=false` or `checker.WithoutAbbreviations()` keeps `GCP` intact unless a custom alias matches it exactly.
 
-Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, `acronym-redundancy`, `near-spelling`, `consistency`, `repeated-word`, `protocol`, `release-version`, `unit-case`, `unit-space`, and `unit-compact`.
+Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, `acronym-redundancy`, `near-spelling`, `consistency`, `repeated-word`, `protocol`, `release-version`, `unit-case`, `unit-space`, `unit-compact`, `ja-space`, `ja-compact`, `ja-punctuation`, `counter-space`, and `counter-compact`.
 Lowering confidence prevents a fix. Raising confidence never makes a suggestion eligible for a fix.
 
 In Go, use `typolice.Project` with decoded dictionaries. Its `Allow` map takes an alias as the key
@@ -881,7 +881,7 @@ Total suggestions: 3
 The case check distinguishes `MB` (megabytes) from `Mb` (megabits), and `ms` (milliseconds) from `MS` (megasiemens).
 It leaves a symbol alone without a written name. A case conflict takes priority over spacing.
 
-Choose at most one spacing check. Use `--check unit-space` for `100 ms` or `--check unit-compact` for `100ms`.
+Choose at most one unit spacing check. Use `--check unit-space` for `100 ms` or `--check unit-compact` for `100ms`.
 These checks keep the number and symbol unchanged. They skip `MS` without a written name.
 All three checks require a standalone unsigned integer and zero or one ASCII space.
 They skip decimals, grouped numbers, and common command and configuration syntax.
@@ -889,6 +889,34 @@ Dictionary matches take precedence. Every suggestion requires review and never q
 
 In Go, call `checker, err := typolice.NewProseChecker().WithChecks(typolice.RuleUnitCase, typolice.RuleUnitSpace)`.
 Use `typolice.RuleUnitCompact` for the opposite convention.
+
+## Review spacing in Japanese text
+
+Use `--prose` and select each convention with `--check`. Use `--locations` to see leading and trailing spaces.
+
+```bash
+$ typolice --prose --check ja-space --check counter-space --check ja-punctuation --locations "GitHubを使う。3件、Go 1.25、「 GitHub 」"
+arg[1]:1:1: [review ja-space] "GitHub" -> "GitHub⟨space⟩" (Japanese and Latin word spacing)
+arg[1]:1:11: [review counter-space] "3件" -> "3⟨space⟩件" (Japanese counter spacing)
+arg[1]:1:22: [review ja-punctuation] "「⟨space⟩" -> "「" (Japanese punctuation spacing)
+arg[1]:1:30: [review ja-punctuation] "⟨space⟩」" -> "」" (Japanese punctuation spacing)
+Total suggestions: 4
+```
+
+- Choose `ja-space` for `GitHub を使う` or `ja-compact` for `GitHubを使う`.
+  These checks look for ASCII words next to kanji, hiragana, or katakana.
+  The dictionary handles spaces inside names such as `Git Hub`.
+- Choose `counter-space` for `3 件` or `counter-compact` for `3件`.
+  The checks recognize unsigned ASCII integers before `件`, `個`, `人`, `本`, `枚`, `台`, and `回`.
+  They skip versions such as `Go 1.25`.
+- Use `ja-punctuation` to flag ASCII spaces inside `「」`, `『』`, `（）`, `【】`, `〈〉`, and `《》`,
+  or before `、`, `。`, `！`, and `？`. Each side of a quotation gets its own suggestion.
+
+Word and counter checks compare zero and one ASCII space. You can select one policy from each pair.
+All five checks skip protected text such as inline code. They require review and never qualify for automatic fixes.
+
+In Go, call `checker, err := typolice.NewProseChecker().WithChecks(typolice.RuleJASpace, typolice.RuleCounterCompact, typolice.RuleJAPunctuation)`.
+Use `typolice.RuleJACompact` and `typolice.RuleCounterSpace` for the opposite conventions.
 
 ## Review inconsistent names in one document
 

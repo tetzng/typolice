@@ -27,8 +27,14 @@ func (c *Checker) WithChecks(ids ...RuleID) (*Checker, error) {
 			}
 		}
 	}
-	if slices.Contains(out.checks, RuleUnitSpace) && slices.Contains(out.checks, RuleUnitCompact) {
-		return nil, errors.New("choose either unit-space or unit-compact")
+	for _, pair := range [][2]RuleID{
+		{RuleUnitSpace, RuleUnitCompact},
+		{RuleJASpace, RuleJACompact},
+		{RuleCounterSpace, RuleCounterCompact},
+	} {
+		if slices.Contains(out.checks, pair[0]) && slices.Contains(out.checks, pair[1]) {
+			return nil, errors.New("choose either " + string(pair[0]) + " or " + string(pair[1]))
+		}
 	}
 	return &out, nil
 }
@@ -43,6 +49,11 @@ var spanChecks = map[RuleID]func(*documentChecks, string, int){
 	RuleUnitCase:       unitCheck(RuleUnitCase),
 	RuleUnitSpace:      unitCheck(RuleUnitSpace),
 	RuleUnitCompact:    unitCheck(RuleUnitCompact),
+	RuleJASpace:        japaneseSpacing(RuleJASpace),
+	RuleJACompact:      japaneseSpacing(RuleJACompact),
+	RuleJAPunctuation:  checkJapanesePunctuation,
+	RuleCounterSpace:   counterSpacing(RuleCounterSpace),
+	RuleCounterCompact: counterSpacing(RuleCounterCompact),
 }
 
 type document struct {

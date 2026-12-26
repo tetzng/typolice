@@ -20,6 +20,7 @@ type Matcher struct {
 	comparison  Comparison
 	root        node
 	literal     node
+	maxLiteral  int
 	skip        func(alias, key, preferred string, literal bool) bool
 }
 
@@ -195,6 +196,7 @@ func (m *Matcher) WithOverlays(overlays ...map[string][]string) *Matcher {
 	for _, dict := range overlays {
 		for name, variants := range dict {
 			for _, variant := range variants {
+				out.maxLiteral = max(out.maxLiteral, len(variant))
 				n := &out.literal
 				for i := 0; i < len(variant); i++ {
 					n = n.ensure(variant[i])
