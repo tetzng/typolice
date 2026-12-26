@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import stat
 import subprocess
 import tarfile
@@ -122,11 +123,25 @@ def local_signature(dist, record, sign):
     print("Verified local rehearsal only. No trusted build identity.")
 
 
+def check_tag(tag, metadata, revision):
+    part = r"(?:0|[1-9][0-9]*)"
+    require(re.fullmatch(rf"v{part}\.{part}\.{part}(?:-rc\.[1-9][0-9]*)?", tag),
+            "Expected vX.Y.Z or vX.Y.Z-rc.N")
+    require(metadata["tag"] == tag and metadata["version"] == tag[1:], "Wrong release tag or version")
+    require(not subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=all"]),
+            "Expected a clean Git checkout")
+    tagged = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}^{{commit}}"],
+                            capture_output=True, text=True)
+    require(tagged.returncode == 0 and tagged.stdout.strip() == revision, f"Expected tag {tag} at HEAD")
+
+
 def check_release(args, tmp):
     dist = Path("dist")
     metadata = json.loads((dist / "metadata.json").read_text())
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    require(metadata["commit"] == revision, "Snapshot is from a different commit")
+    require(metadata["commit"] == revision, "Build is from a different commit")
+    if args.version is not None:
+        check_tag(args.version, metadata, revision)
     version = metadata["version"]
     host = subprocess.check_output(["go", "env", "GOHOSTOS", "GOHOSTARCH"], text=True).split()
     mod = json.loads(subprocess.check_output(["go", "mod", "edit", "-json"]))
@@ -166,6 +181,9 @@ def check_release(args, tmp):
         settings = {item["Key"]: item["Value"] for item in info["Settings"]}
         for key, value in (("GOOS", system), ("GOARCH", arch), ("vcs.revision", revision)):
             require(settings.get(key) == value, f"Wrong {key} in {archive}")
+        if args.version is not None:
+            require(settings.get("vcs.modified") == "false", f"Modified source in {archive}")
+            require(info["Main"]["Version"] == args.version, f"Wrong module version in {archive}")
         toolchains.add(info["GoVersion"])
         modified.add(settings["vcs.modified"])
         print(f"Verified {archive.name}")
@@ -176,7 +194,7 @@ def check_release(args, tmp):
     if args.sign_local or args.verify_local:
         for name in ("metadata.json", "checksums.txt", CASK):
             hashes[name] = sha256(dist / name)
-        local_signature(dist, {
+        record = {
             "purpose": "Local rehearsal only. No GitHub or SLSA attestation.",
             "version": version,
             "revision": revision,
@@ -184,15 +202,24 @@ def check_release(args, tmp):
             "host": metadata["runtime"],
             "toolchain": toolchains.pop(),
             "sha256": hashes,
-        }, args.sign_local)
+        }
+        if args.verify_local:
+            local_signature(dist, record, sign=False)
 
-    output = subprocess.check_output([host_binary, "--stdin"], cwd=tmp, input="Chat GPT\n", text=True)
-    require("Preferred: ChatGPT" in output, "Bundled dictionary check failed")
+    reported = subprocess.check_output([host_binary, "--version"], cwd=tmp, text=True)
+    require(reported == f"typolice v{version}\n", "Wrong CLI version")
+    prose = "Chat GPT is mentioned. Try `Chat GPT`.\n"
+    output = subprocess.check_output([host_binary, "--prose", "--stdin"], cwd=tmp, input=prose, text=True)
+    require(output == "Typo: Chat GPT, Preferred: ChatGPT\nTotal typos found:  1\n",
+            "Bundled dictionary or Markdown check failed")
+    if args.sign_local:
+        local_signature(dist, record, sign=True)
     print(f"Ran {host_binary.name} on {host[0]}/{host[1]}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", metavar="TAG", help="Require a clean build of this exact Git tag")
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--sign-local", action="store_true", help="Sign once with a disposable key")
     action.add_argument("--verify-local", action="store_true", help="Check local evidence and signature")

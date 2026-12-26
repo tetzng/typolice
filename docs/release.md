@@ -60,6 +60,44 @@ The tests use a copy of the snapshot.
 Keep this evidence local. Anyone can replace the public key and sign a new
 record. This rehearsal provides no trusted identity or GitHub or SLSA provenance.
 
+## Rehearse an exact candidate privately
+
+CI builds from source and checks the version, standard input and a clean
+name on all six target platforms. The [hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+use each target's OS and architecture. These tests use a local build
+marked `ci`. Check the packaged executables separately.
+
+Use a fresh local clone of the approved source candidate with no push
+destination. Verify the full commit ID, ensure the candidate tag does
+not exist, and create an annotated tag **only in that disposable clone**.
+Use separate clones for `v0.1.0-rc.1` and `v0.1.0`. Do not push either
+tag. Keep GitHub tokens and release credentials out of this environment.
+
+The following commands use cached dependencies and local tools. Start
+with an empty `dist/` and set `tag` to the exact local tag. GoReleaser
+needs a repository URL for metadata. The command supplies an unusable
+local URL and disables Git transports for the build.
+
+```sh
+export GOPROXY=off GOTOOLCHAIN=local SYFT_CHECK_FOR_APP_UPDATE=false
+make licenses
+goreleaser check
+GIT_ALLOW_PROTOCOL= GIT_CONFIG_COUNT=2 \
+  GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=file:///dev/null/typolice.git \
+  GIT_CONFIG_KEY_1=remote.origin.pushurl GIT_CONFIG_VALUE_1=/dev/null \
+  goreleaser release --skip=publish,announce,sign
+python3 scripts/check-release.py --version "$tag" --sign-local
+python3 scripts/check-release.py --version "$tag" --verify-local
+python3 scripts/test-release.py
+ruby -c dist/homebrew/Casks/typolice.rb
+```
+
+Require a clean source tree, matching tag, commit, package and module
+version for each executable. Check the host CLI version and a real
+dictionary lookup before accepting the build. Inspect the output and
+the local evidence in each clone. Use `--snapshot` only for the earlier
+packaging test. It skips release validation and changes the version.
+
 ## Check an approved release
 
 1. Use a clean tagged checkout. Sign the SHA-256 manifest with the approved
