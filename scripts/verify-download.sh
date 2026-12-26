@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Check an approved v0.1.0 download against a separate, trusted checkout.
+# Check an approved v0.2.0 download against a separate, trusted checkout.
 set -euo pipefail
 
-tag=v0.1.0
+tag=v0.2.0
 repo=tetzng/typolice
 commit=${1:?Pass the approved commit ID}
 source_dir=${2:?Pass a fresh asset directory}

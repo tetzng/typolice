@@ -105,12 +105,13 @@ packaging test. It skips release validation and changes the version.
 ## Publish after approval
 
 The [release workflow](https://github.com/tetzng/typolice/blob/main/.github/workflows/release.yml)
-and `scripts/verify-download.sh` pin a single version. Before the next
-release, update both pins, the confirmation string and the release notes
-in a reviewed pull request. Keep the existing `v0.1.0` tag and assets intact.
+and `scripts/verify-download.sh` pin [v0.2.0](v0.2.0.md). The confirmation
+string is `publish-v0.2.0`. For future releases update both pins, the
+confirmation string and release notes in a reviewed pull request.
+Keep the existing `v0.1.0` tag and assets intact.
 The workflow only accepts a manual dispatch on the approved tag. It
-requires a matching successful push run of the main CI workflow, the full
-reviewed commit ID, and an explicit confirmation. Never use the workflow
+requires successful CI and Accuracy push runs on main for the same
+commit, the full reviewed commit ID and an explicit confirmation. Never use the workflow
 to rehearse a candidate.
 
 1. Complete both private rehearsals. Record the commit, checks, remaining

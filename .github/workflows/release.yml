@@ -1,14 +1,14 @@
-name: Publish v0.1.0
+name: Publish v0.2.0
 
 on:
   workflow_dispatch:
     inputs:
       approved_commit:
-        description: Full commit ID approved for v0.1.0
+        description: Full commit ID approved for v0.2.0
         required: true
         type: string
       confirmation:
-        description: Type publish-v0.1.0 after receiving approval
+        description: Type publish-v0.2.0 after receiving approval
         required: true
         type: string
 
@@ -45,16 +45,18 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_REPOSITORY" = tetzng/typolice
-          test "$GITHUB_REF" = refs/tags/v0.1.0
-          test "$CONFIRMATION" = publish-v0.1.0
+          test "$GITHUB_REF" = refs/tags/v0.2.0
+          test "$CONFIRMATION" = publish-v0.2.0
           [[ "$APPROVED_COMMIT" =~ ^[0-9a-f]{40}$ ]]
           test "$APPROVED_COMMIT" = "$GITHUB_SHA"
-          test "$(gh api repos/tetzng/typolice/commits/v0.1.0 --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api repos/tetzng/typolice/commits/v0.2.0 --jq .sha)" = "$GITHUB_SHA"
           test "$(gh api repos/tetzng/typolice/branches/main --jq .commit.sha)" = "$GITHUB_SHA"
-          conclusion=$(gh run list -R tetzng/typolice --workflow ci.yml --event push --branch main \
-            --commit "$GITHUB_SHA" --limit 1 --json conclusion --jq '.[0].conclusion')
-          test "$conclusion" = success
-          releases=$(gh api --paginate repos/tetzng/typolice/releases --jq '.[] | select(.tag_name=="v0.1.0") | .id')
+          for workflow in ci.yml accuracy.yml; do
+            conclusion=$(gh run list -R tetzng/typolice --workflow "$workflow" --event push --branch main \
+              --commit "$GITHUB_SHA" --limit 1 --json conclusion --jq '.[0].conclusion')
+            test "$conclusion" = success
+          done
+          releases=$(gh api --paginate repos/tetzng/typolice/releases --jq '.[] | select(.tag_name=="v0.2.0") | .id')
           test -z "$releases"
 
   publish:
@@ -101,14 +103,14 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse 'refs/tags/v0.1.0^{commit}')" = "$GITHUB_SHA"
+          test "$(git rev-parse 'refs/tags/v0.2.0^{commit}')" = "$GITHUB_SHA"
           GOMODCACHE=$(mktemp -d)
           export GOMODCACHE
           go mod download
           make verify licenses docs test
           goreleaser check
           goreleaser release --skip=publish,announce,sign
-          python3 scripts/check-release.py --version v0.1.0
+          python3 scripts/check-release.py --version v0.2.0
           python3 scripts/test-release.py
       - name: Sign the artifacts and build provenance
         id: provenance
@@ -132,10 +134,10 @@ jobs:
           cp dist/*.tar.gz dist/*.zip dist/*.sbom.json dist/checksums.txt dist/metadata.json "$assets/"
           cp "$BUNDLE" "$assets/attestation.json"
           bash scripts/verify-download.sh "$GITHUB_SHA" "$assets"
-          test "$(gh api repos/tetzng/typolice/commits/v0.1.0 --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api repos/tetzng/typolice/commits/v0.2.0 --jq .sha)" = "$GITHUB_SHA"
           test "$(gh api repos/tetzng/typolice/branches/main --jq .commit.sha)" = "$GITHUB_SHA"
-          gh release create v0.1.0 --verify-tag --title 'typolice v0.1.0' \
-            --notes-file docs/v0.1.0.md "$assets"/*
+          gh release create v0.2.0 --verify-tag --title 'typolice v0.2.0' \
+            --notes-file docs/v0.2.0.md "$assets"/*
       - name: Check public downloads and module installation
         shell: bash
         env:
@@ -143,11 +145,11 @@ jobs:
         run: |
           set -euo pipefail
           assets=$(mktemp -d)
-          gh release download v0.1.0 --dir "$assets"
+          gh release download v0.2.0 --dir "$assets"
           bash scripts/verify-download.sh "$GITHUB_SHA" "$assets"
           unset GH_TOKEN
           cd "$(mktemp -d)"
           export GOWORK=off GOBIN="$PWD/bin" GOMODCACHE="$PWD/mod" GOCACHE="$PWD/cache"
-          go install github.com/tetzng/typolice/cmd/typolice@v0.1.0
-          test "$("$GOBIN/typolice" --version)" = 'typolice v0.1.0'
+          go install github.com/tetzng/typolice/cmd/typolice@v0.2.0
+          test "$("$GOBIN/typolice" --version)" = 'typolice v0.2.0'
           "$GOBIN/typolice" --prose github | grep -Fx 'Typo: github, Preferred: GitHub'

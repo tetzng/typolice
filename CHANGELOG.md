@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.2.0 (unreleased)
+
+See the [release notes and upgrade guide](docs/v0.2.0.md).
 
 - Review lowercase duplicates before internal capitals with `near-spelling`.
 - Skip partial matches ending in a long vowel inside katakana compounds in `ja-usage`.
