@@ -388,6 +388,30 @@ tag on a protected element can hide the rest of the document.
 In Go, call `checker, err := typolice.NewProseChecker().WithFormat("html")`.
 HTML suggestions always have `SafeToFix` set to `false`.
 
+### Check Go comments
+
+Use `--prose --format go` with a complete Go file. Typolice checks each
+`//` or `/* ... */` comment separately. It skips identifiers, import paths,
+string literals, cgo preambles, and directives such as `//go:build`,
+`//go:generate`, `//line`, and `//nolint`.
+
+```bash
+$ printf 'package p\nvar Gitlab = "Gitlab" // Gitlab\n' | typolice --prose --format go --stdin
+Typo: Gitlab, Preferred: GitLab
+Total typos found:  1
+```
+
+Prose exclusions such as URLs and inline code apply inside each comment.
+Locations refer to the original bytes and physical lines, even with CRLF or
+`//line` directives. Typolice parses the file without loading imports or
+checking types. If parsing fails, the CLI exits with status 1 and omits
+suggestions and parser details.
+
+In Go, call `checker, err := typolice.NewProseChecker().WithFormat("go")`.
+Use `Scan` or `ScanLocated` to receive parse errors. The methods that accept
+a string return no findings on parse errors. Go comments always have
+`SafeToFix` set to `false`.
+
 ### Keep a spelling in an example
 
 With `--prose`, put each directive on its own line outside Markdown code.
