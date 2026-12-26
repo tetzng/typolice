@@ -28,9 +28,8 @@ printf 'Github' | typolice --prose --stdin-filename README.md
 participates in project exclusions. Typolice never opens that path.
 For a set of files, choose [repository patterns](#check-files-in-a-repository).
 
-In a development build, use `--prose=auto` with a single named standard
-input. For example, an editor can pass the current buffer name without
-reading the file from disk.
+Use `--prose=auto` with a single named standard input. For example, an
+editor can pass the current buffer name without reading the file from disk.
 
 ```sh
 printf 'git hub and `Github`' | typolice --prose=auto --stdin-filename draft.md
@@ -48,15 +47,15 @@ Use `--prose` or `--prose=false` to force a mode. Omit `--format` with
 | `--prose` | Use [word boundaries and Markdown protections](rules.md#check-plain-text). |
 | `--check NAME` | Enable a [named check](rules.md) in prose mode. Repeat for each check. |
 | `--format html`, `--format go`, `--format json` | Check one structured format in prose mode. See [HTML](#check-html), [Go comments](#check-go-comments), and [JSON](#check-json-translations). |
-| `--format go-strings` | Check [Go string literals](#check-go-string-literals) in prose mode. Requires a development build. |
-| `--format line-comments` | Check [line comments in fragments](#check-line-comments-in-fragments) in prose mode. Requires a development build. |
+| `--format go-strings` | Check [Go string literals](#check-go-string-literals) in prose mode. Added in v0.2.0. |
+| `--format line-comments` | Check [line comments in fragments](#check-line-comments-in-fragments) in prose mode. Added in v0.2.0. |
 | `--fold-width`, `--nfc`, `--check-glyphs` | Compare Unicode variants or review lookalikes in prose mode. See [Unicode comparisons](rules.md#unicode-comparisons). |
 | `--glossary developer`, `--as-of YYYY-MM-DD` | Add [developer names](rules.md#check-developer-names-for-a-document-date) in prose mode. The date requires the glossary. |
 | `--abbreviations=false` | Keep built-in abbreviations. Explicit aliases still apply. |
 | `--config PATH` | Load one [project configuration](configuration.md). |
 | `--dictionary PATH`, `--dict PATH` | Add [custom aliases](dictionaries.md) in command-line order. |
 | `--inspect ALIAS` | [Inspect one whole alias](dictionaries.md#inspect-one-alias) without input, `--format`, or `--check`. |
-| `--inspect-overlaps TEXT` | [Inspect partial overlaps](dictionaries.md#inspect-partial-overlaps) in `--prose` with optional `--redact` in the development checkout. |
+| `--inspect-overlaps TEXT` | [Inspect partial overlaps](dictionaries.md#inspect-partial-overlaps) in `--prose` with optional `--redact`. |
 | `--import-glossary PATH` | [Convert a CSV file](dictionaries.md#import-a-project-glossary) to JSON. Use this flag alone. |
 
 ## Check files in a repository
@@ -168,7 +167,7 @@ checker reads each document in full because Markdown can span lines.
 
 ### Stream standard input
 
-In a development build, use `--stream --jsonl` with a single `--stdin`
+Use `--stream --jsonl` with a single `--stdin`
 or `--stdin-filename`. For example, pipe Markdown paragraphs into the CLI.
 
 ```sh
@@ -429,7 +428,7 @@ Use `CheckSource`, `Scan`, or `ScanLocated` to receive parse errors.
 
 ## Check line comments in fragments
 
-In a development build, use `--prose --format line-comments` for a fragment
+Use `--prose --format line-comments` for a fragment
 that starts outside a string or comment and contains complete Go tokens.
 Use LF or CRLF line endings. Typolice checks each `//` comment with an
 ASCII space after the slashes, including comments after code.
@@ -452,7 +451,7 @@ findings for that input. Automatic fixes are disabled.
 
 ## Check Go string literals
 
-In a development build, use `--prose --format go-strings` with a complete
+Use `--prose --format go-strings` with a complete
 Go file. The v0.1.0 release only checks Go comments with `--format go`.
 
 ```console

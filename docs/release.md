@@ -108,7 +108,7 @@ The [release workflow](https://github.com/tetzng/typolice/blob/main/.github/work
 and `scripts/verify-download.sh` pin [v0.2.0](v0.2.0.md). The confirmation
 string is `publish-v0.2.0`. For future releases update both pins, the
 confirmation string and release notes in a reviewed pull request.
-Keep the existing `v0.1.0` tag and assets intact.
+Keep existing tags and published assets intact.
 The workflow only accepts a manual dispatch on the approved tag. It
 requires successful CI and Accuracy push runs on main for the same
 commit, the full reviewed commit ID and an explicit confirmation. Never use the workflow
@@ -192,6 +192,10 @@ rehearsal and approval.
 
 Check that the release notes and [migration guide](migration.md) match
 the candidate's version, toolchain, commands and package list.
+Use absolute links in the release notes. GitHub resolves relative links
+from the repository root on the release page, even for a file in `docs/`.
+Check the links on the published page and the version in the bundled
+README's install command.
 
 ## Recover from a failure
 
@@ -208,8 +212,8 @@ the candidate's version, toolchain, commands and package list.
 
 ## Patch and stability policy
 
-For v0.1.x, prefer narrowly scoped fixes for crashes, incorrect results,
-security, packaging and documentation. Add a regression case and list
+For v0.1.x and v0.2.x, prefer narrowly scoped fixes for crashes, incorrect
+results, security, packaging and documentation. Add a regression case and list
 changes to findings or exit behavior. Keep flag meanings, configuration
 fields and public Go signatures compatible. Put new behavior behind an
 explicit option or plan it for a later minor version.

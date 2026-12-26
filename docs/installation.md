@@ -4,9 +4,10 @@
 
 | Source | What to expect |
 | --- | --- |
-| [v0.1.0](v0.1.0.md) | The CLI and Go API used in the [quickstart](quickstart.md) and [Go examples](go-api.md). |
-| `@latest` | The version Go selects from published modules. It resolved to v0.1.0 on 2026-12-26 and can change. |
-| A source checkout | The selected revision, including [changes planned for v0.2.0](v0.2.0.md) on main. |
+| [v0.2.0](v0.2.0.md) | The CLI and Go API used in the [quickstart](quickstart.md) and [Go examples](go-api.md). |
+| `@latest` | The version Go selects from published modules. It resolved to v0.2.0 on 2026-12-26 and can change. |
+| A source checkout | The selected revision. Changes on `main` can differ from a published version. |
+| [v0.1.0](v0.1.0.md) | The previous release. See [upgrading to v0.2.0](v0.2.0.md#upgrading-from-v010) before using new settings. |
 | v0.0.2 and earlier | A single text argument and the original dictionary API. See [migration](migration.md). |
 
 ## Install the release
@@ -14,7 +15,7 @@
 With [Go](https://go.dev/doc/install) 1.26.0 or newer, run
 
 ```sh
-go install github.com/tetzng/typolice/cmd/typolice@v0.1.0
+go install github.com/tetzng/typolice/cmd/typolice@v0.2.0
 go env GOBIN GOPATH
 ```
 
@@ -22,7 +23,7 @@ Add the directory named by `GOBIN` to your shell's search path.
 If it is empty, Go installs to the `bin` directory under the first
 `GOPATH` entry. Use `command -v typolice` in a POSIX shell or
 `Get-Command typolice` in PowerShell. Run `typolice --version` and
-check for `typolice v0.1.0`.
+check for `typolice v0.2.0`.
 
 ## Run from source
 
@@ -73,8 +74,9 @@ To compare them, set a different absolute `GOBIN` for each installation.
 ## Archives
 
 Use the [release guide](release.md) to verify a package before running it.
-Keep `docs/` beside the README when unpacking. A rehearsal build has no
-public download or trusted release signature.
+Keep `docs/` beside the README when unpacking. The v0.2.0 archives contain
+pre-publication guides that still show v0.1.0 in install commands. To install
+this release with Go, use `go install github.com/tetzng/typolice/cmd/typolice@v0.2.0`.
 
 The macOS build does not include Apple Developer ID signing or notarization.
 Even after you verify the archive signature, macOS may block the binary.
