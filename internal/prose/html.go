@@ -20,6 +20,7 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive, error) {
 	headHits, headDirectives := -1, 0
 	depth, foreignDepth, offset := 0, 0, 0
 	objects := 0
+	quotes, blockquotes := 0, 0
 	for {
 		foreign := foreignDepth > objects
 		z.AllowCDATA(foreign)
@@ -40,7 +41,7 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive, error) {
 					raw = strings.TrimSuffix(source[start:offset], "]]>")
 					context = htmlCDATA
 				}
-				hits = m.scanHTMLText(raw, start, context, hits)
+				hits = m.scanHTMLText(raw, start, context, quotes+blockquotes > 0, hits)
 			}
 		case html.CommentToken:
 			if depth == 0 && optional == "" && (!beforeBody || headHits < 0) {
@@ -72,12 +73,19 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive, error) {
 				}
 				optional = ""
 			}
+			if tag == "q" && quotes > 0 {
+				quotes--
+			}
+			if tag == "blockquote" && blockquotes > 0 {
+				blockquotes--
+			}
 			if m.reference != nil {
 				m.htmlBreak(tag, start)
 			}
 			if tag == "head" && headHits >= 0 {
 				// An explicit close discards stray text inside the head.
 				beforeBody = false
+				quotes, blockquotes = 0, 0
 				hits = hits[:headHits]
 				if m.resetHead != nil {
 					m.resetHead()
@@ -141,8 +149,16 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive, error) {
 					image = image || tag == "input" && strings.EqualFold(string(value), "image")
 				}
 			}
-			if m.reference != nil && !hidden {
-				m.htmlBreak(tag, start)
+			if !hidden {
+				switch tag {
+				case "q":
+					quotes++
+				case "blockquote":
+					blockquotes++
+				}
+				if m.reference != nil {
+					m.htmlBreak(tag, start)
+				}
 			}
 			switch tag {
 			case "code":
@@ -155,7 +171,7 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive, error) {
 			case "img", "area", "input":
 				if image && !hidden {
 					if left, right := altRange(source[start:offset], len(tag)+1); left < right {
-						hits = m.scanHTMLText(source[start+left:start+right], start+left, htmlAttribute, hits)
+						hits = m.scanHTMLText(source[start+left:start+right], start+left, htmlAttribute, false, hits)
 					}
 				}
 			default:
@@ -272,7 +288,7 @@ func (m *document) visitHTMLContext(text string, left, right int) {
 	}
 }
 
-func (m *Matcher) scanHTMLText(raw string, start int, context htmlContext, hits []Match) []Match {
+func (m *Matcher) scanHTMLText(raw string, start int, context htmlContext, quoted bool, hits []Match) []Match {
 	if m.observeHTML != nil {
 		if context != htmlAttribute {
 			m.observeHTML(raw, start, context)
@@ -283,7 +299,7 @@ func (m *Matcher) scanHTMLText(raw string, start int, context htmlContext, hits 
 		defer m.enterField(start)()
 	}
 	text, edits := m.comparison.transform(raw, true)
-	doc := document{Matcher: m, source: raw, edits: edits, offset: start, html: context}
+	doc := document{Matcher: m, source: raw, edits: edits, offset: start, html: context, quoted: quoted}
 	first := len(hits)
 	hits = doc.scanInline(text, 0, hits, nil)
 	for i := first; i < len(hits); i++ {

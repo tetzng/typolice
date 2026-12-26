@@ -34,6 +34,7 @@ const (
 	RuleJACompact         RuleID = "ja-compact"
 	RuleJAPunctuation     RuleID = "ja-punctuation"
 	RuleJAUsage           RuleID = "ja-usage"
+	RuleJAParticle        RuleID = "ja-particle"
 	RuleCounterSpace      RuleID = "counter-space"
 	RuleCounterCompact    RuleID = "counter-compact"
 
@@ -45,7 +46,7 @@ func (id RuleID) valid() bool {
 	switch id {
 	case RuleSpelling, RuleAWSPrefix, RuleAbbreviation, RuleRename, RuleAmbiguous, RuleCustom, RuleGlyph,
 		RuleNearSpelling, RuleAcronym, RuleAcronymRedundancy, RuleConsistency, RuleRepeatedWord, RuleProtocol, RuleReleaseVersion,
-		RuleUnitCase, RuleUnitSpace, RuleUnitCompact, RuleJASpace, RuleJACompact, RuleJAPunctuation, RuleJAUsage,
+		RuleUnitCase, RuleUnitSpace, RuleUnitCompact, RuleJASpace, RuleJACompact, RuleJAPunctuation, RuleJAUsage, RuleJAParticle,
 		RuleCounterSpace, RuleCounterCompact, RuleKatakana, RuleJAPunctuationStyle, RuleBrackets:
 		return true
 	}

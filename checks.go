@@ -25,6 +25,9 @@ func (c *Checker) WithChecks(ids ...RuleID) (*Checker, error) {
 			if id == RuleNearSpelling {
 				out.near = c.prose.NearSpellings()
 			}
+			if id == RuleJAParticle {
+				out.particleNames = c.particleNameMatcher()
+			}
 			if id == RuleJAUsage {
 				out.usage = c.usageMatcher()
 			}
@@ -65,6 +68,7 @@ var spanChecks = map[RuleID]func(*documentChecks, string, int){
 	RuleJACompact:      japaneseSpacing(RuleJACompact),
 	RuleJAPunctuation:  checkJapanesePunctuation,
 	RuleJAUsage:        checkJapaneseUsage,
+	RuleJAParticle:     checkJapaneseParticles,
 	RuleCounterSpace:   counterSpacing(RuleCounterSpace),
 	RuleCounterCompact: counterSpacing(RuleCounterCompact),
 
@@ -98,15 +102,17 @@ type documentChecks struct {
 	html  prose.HTMLContext
 	field prose.Field
 	*Checker
-	pairs       []spacedTerm
-	message     *prose.Message
-	source      string
-	repeatQuote lineQuote
-	usageQuote  usageSpan
-	marks       *paragraphMarks
-	defined     []definition
-	terms       map[termKey]termUses
-	extra       []review
+	pairs         []spacedTerm
+	message       *prose.Message
+	source        string
+	repeatQuote   lineQuote
+	usageQuote    usageSpan
+	marks         *paragraphMarks
+	particles     *particleContext
+	particleQuote quoteState[review]
+	defined       []definition
+	terms         map[termKey]termUses
+	extra         []review
 }
 
 func (d *documentChecks) htmlReference(text string, offset int, field prose.Field) {
@@ -114,8 +120,14 @@ func (d *documentChecks) htmlReference(text string, offset int, field prose.Fiel
 		d.field = field
 		checkMarks(d, text, offset)
 	}
-	if text == "\n\n" && d.marks != nil {
-		d.finishParagraph()
+	if text == "\n\n" {
+		if d.marks != nil {
+			d.finishParagraph()
+		}
+		d.flushParticles()
+	} else if slices.Contains(d.checks, RuleJAParticle) {
+		d.field = field
+		checkJapaneseParticles(d, text, offset)
 	}
 	if slices.Contains(d.checks, RuleRepeatedWord) {
 		checkRepeatedWords(d, text, offset)
@@ -143,6 +155,7 @@ func (d *documentChecks) visit(span string, offset int, message *prose.Message, 
 		d.source = message.Text()
 		d.repeatQuote = lineQuote{}
 		d.usageQuote = usageSpan{}
+		d.particles = nil
 	}
 	for _, id := range d.checks {
 		spanChecks[id](d, span, offset)
@@ -151,6 +164,7 @@ func (d *documentChecks) visit(span string, offset int, message *prose.Message, 
 
 func (d *documentChecks) finishMessage() {
 	d.math = nil
+	d.flushParticles()
 	d.finishConsistency()
 	if d.marks != nil {
 		d.finishParagraph()

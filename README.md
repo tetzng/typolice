@@ -659,7 +659,7 @@ Allowing an override of `Github` itself keeps the built-in suggestion disabled.
 Setting `"abbreviation": "off"` lets a custom `GC` alias match inside `GCP`.
 Using `--abbreviations=false` or `checker.WithoutAbbreviations()` keeps `GCP` intact unless a custom alias matches it exactly.
 
-Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, `acronym-redundancy`, `near-spelling`, `consistency`, `katakana`, `repeated-word`, `protocol`, `release-version`, `unit-case`, `unit-space`, `unit-compact`, `ja-space`, `ja-compact`, `ja-punctuation`, `ja-punctuation-style`, `brackets`, `ja-usage`, `counter-space`, and `counter-compact`.
+Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, `acronym-redundancy`, `near-spelling`, `consistency`, `katakana`, `repeated-word`, `protocol`, `release-version`, `unit-case`, `unit-space`, `unit-compact`, `ja-space`, `ja-compact`, `ja-punctuation`, `ja-punctuation-style`, `brackets`, `ja-usage`, `ja-particle`, `counter-space`, and `counter-compact`.
 Lowering confidence prevents a fix. Raising confidence never makes a suggestion eligible for a fix.
 
 In Go, use `typolice.Project` with decoded dictionaries. Its `Allow` map takes an alias as the key
@@ -1033,6 +1033,24 @@ A dollar followed by a digit cannot close inline math, so prices such as $5 and 
 Escape literal dollar signs in ambiguous text. These delimiters are a heuristic for common notation.
 A pair can enclose inline code. Neither check chooses a replacement or applies a fix.
 In Go, call `checker.WithChecks(typolice.RuleJAPunctuationStyle, typolice.RuleBrackets)`.
+
+## Review repeated Japanese particles
+
+```bash
+$ typolice --prose --check ja-particle --locations "設定をを変更する"
+arg[1]:1:3: [review ja-particle] "をを" (possible repeated object particle)
+Total suggestions: 1
+```
+
+This check looks for exactly two adjacent `を` after at least two kanji or katakana characters
+and before common actions such as `変更する`, `保存します`, and `開く`.
+It skips paired quotes, Markdown code, math, and matching project names.
+It also skips HTML `q` and `blockquote` text and simple Markdown `>` paragraphs
+with unmarked continuation lines. Use a blank line to end a quoted paragraph.
+Other particles can start a word, as in `母ははじめに`, so the check leaves them alone.
+It uses a short list of verb forms and cannot identify every name or intentional repetition.
+Review the pair in context. Typolice never suggests a deletion or applies a fix.
+In Go, call `checker.WithChecks(typolice.RuleJAParticle)`.
 
 ## License
 
