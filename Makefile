@@ -41,6 +41,7 @@ smoke:
 
 docs:
 	python3 scripts/check-docs.py
+	python3 -B scripts/test-release.py ArchiveReadmeTest
 
 security:
 	govulncheck ./...

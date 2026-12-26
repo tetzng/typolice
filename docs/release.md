@@ -17,10 +17,18 @@ python3 scripts/check-release.py
 
 Expect six verified archives and one successful run on the host. The checker
 compares the SHA-256 manifest with the archives and their SPDX inventories.
-Each archive must contain one executable and exact copies of `LICENSE`,
-`README.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `THIRD_PARTY_NOTICES.txt`, and every `docs/*.md`
-file. Keep the `docs/` directory when you extract the archive so relative links
-work. The checker rejects missing, extra, duplicate, and non-file entries.
+Each archive must contain one executable, a README and exact copies of
+`LICENSE`, `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`,
+`THIRD_PARTY_NOTICES.txt` and every `docs/*.md` file. Keep the `docs/`
+directory when extracting the archive so relative links work. The checker
+rejects missing, extra, duplicate and non-file entries.
+
+Keep the repository README pinned to the published release. Before building,
+GoReleaser stages a copy at `.release/README.md`. For a release or RC it
+sets the Go install command, expected version and download link to the
+packaged version. A snapshot keeps the published example. The checker reads
+the README from each archive and verifies those three values and the rest
+of the file against the source. A mismatch stops publication before signing.
 
 The checker verifies each executable's package, OS, architecture, and Git
 revision. It compares dependency versions in each binary and SBOM with `go.mod`.
@@ -194,8 +202,7 @@ Check that the release notes and [migration guide](migration.md) match
 the candidate's version, toolchain, commands and package list.
 Use absolute links in the release notes. GitHub resolves relative links
 from the repository root on the release page, even for a file in `docs/`.
-Check the links on the published page and the version in the bundled
-README's install command.
+Check the links on the published page.
 
 ## Recover from a failure
 

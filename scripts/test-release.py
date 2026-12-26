@@ -130,9 +130,9 @@ Try `typolice v0.1.0`.
                                expected.replace(b"/tag/v0.2.0", b"/tag/v0.1.0")):
                     write_archive(archive, [binary, *documents], data={"README.md": readme})
                     with self.assertRaisesRegex(SystemExit, "README.md"):
-                        install(archive, self.root, documents)
+                        install(archive, self.root, documents, "0.2.0")
                 write_archive(archive, [binary, *documents], data={"README.md": expected})
-                install(archive, self.root, documents)
+                install(archive, self.root, documents, "0.2.0")
 
 
 class ReleaseTest(unittest.TestCase):

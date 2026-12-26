@@ -1,6 +1,10 @@
 version: 2
 project_name: typolice
 
+before:
+  hooks:
+    - python3 scripts/check-release.py --stage-readme "{{ .Version }}"
+
 builds:
   - main: ./cmd/typolice
     env: [CGO_ENABLED=0]
@@ -16,7 +20,8 @@ archives:
         formats: [zip]
     files:
       - LICENSE
-      - README.md
+      - src: .release/README.md
+        strip_parent: true
       - SECURITY.md
       - CONTRIBUTING.md
       - CHANGELOG.md
