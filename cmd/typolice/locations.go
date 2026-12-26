@@ -5,11 +5,15 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/tetzng/typolice"
 )
 
 func displayPath(path string) string {
+	if !utf8.ValidString(path) {
+		return strconv.Quote(path)
+	}
 	for _, r := range path {
 		if !strconv.IsPrint(r) {
 			return strconv.Quote(path)

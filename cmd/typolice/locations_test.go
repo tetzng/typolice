@@ -46,3 +46,16 @@ func TestRedactHidesLocations(t *testing.T) {
 		t.Fatalf("exit %d, got %q", code, got)
 	}
 }
+
+func TestLocationPathEncoding(t *testing.T) {
+	for path, label := range map[string]string{
+		"文\uFFFD.md":     "文\uFFFD.md",
+		"priv\x9b31m.md": `"priv\x9b31m.md"`,
+		"two\nlines":     `"two\nlines"`,
+	} {
+		got, code := executeCLI(t, []string{"--locations", "--stdin-filename", path}, "Github")
+		if code != 0 || !strings.HasPrefix(got, label+":1:1: ") {
+			t.Errorf("path %q: exit %d, got %q", path, code, got)
+		}
+	}
+}
