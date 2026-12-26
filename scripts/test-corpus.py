@@ -129,7 +129,8 @@ class CorpusTest(unittest.TestCase):
                 self.assertEqual(self.requests.count(self.after), 2)
                 self.assertEqual(len(self.requests), 3)
 
-    def assert_transfer_failure(self, detail, attempts):
+    def assert_transfer_failure(self, detail, waits=()):
+        attempts = len(waits) + 1
         self.requests.clear()
         self.sleep.reset_mock()
         stdout = StringIO()
@@ -139,32 +140,38 @@ class CorpusTest(unittest.TestCase):
                          f"Corpus transfer failed ({detail}, attempt {attempts}) at manifest line 1 (after)")
         self.assertEqual(stdout.getvalue(), "")
         self.assertEqual(self.requests.count(self.after), attempts)
-        self.assertEqual(self.sleep.call_args_list, [call(1), call(2)][:attempts - 1])
+        self.assertEqual(self.sleep.call_args_list, [call(wait) for wait in waits])
 
     def test_retry_exhaustion_is_private(self):
         for error, detail in ((503, "HTTP 503"), (TimeoutError("private"), "timeout"),
                               (ConnectionResetError("::error::private"), "connection reset")):
             with self.subTest(detail=detail):
-                self.failures = [error] * 3
-                self.assert_transfer_failure(detail, 3)
+                self.failures = [error] * 4
+                self.assert_transfer_failure(detail, (1, 2, 60))
+
+    def test_stop_before_exceeding_the_wait_limit(self):
+        self.retry_after = "81"
+        self.failures = [503] * 3
+        self.assert_transfer_failure("HTTP 503, retry wait limit", (81, 81))
+        self.retry_after = "120"
+        self.failures = [429, 503, TimeoutError("private")]
+        self.assert_transfer_failure("timeout, retry wait limit", (120, 120))
 
     @patch("time.time", return_value=NOW)
     def test_retry_after_respects_server_and_local_backoff(self, _clock):
-        for value, waits in (("2", [2, 2]), ("0", [1, 2]), (" 000120\t", [120, 120]),
+        for value, waits in ((None, [1, 2, 60]), ("1", [1, 2, 60]), ("80", [80, 80, 80]),
+                             ("2", [2, 2]), ("0", [1, 2]), (" 000120\t", [120, 120]),
                              ("Mon, 01 Jan 2024 00:00:05 GMT", [5, 5]),
                              ("Sun, 31 Dec 2023 23:59:59 GMT", [1, 2])):
             with self.subTest(value=value):
                 self.sleep.reset_mock()
                 self.requests.clear()
                 self.retry_after = value
-                self.failures = [503, 429]
+                self.failures = [503] * len(waits)
                 self.assertEqual(corpus.load(), [(ROW, BEFORE.decode(), AFTER.decode())])
                 self.assertEqual(self.sleep.call_args_list, [call(wait) for wait in waits])
-                self.assertEqual(self.requests.count(self.after), 3)
-                self.assertEqual(len(self.requests), 4)
-        self.retry_after = "1"
-        self.failures = [503] * 3
-        self.assert_transfer_failure("HTTP 503", 3)
+                self.assertEqual(self.requests.count(self.after), len(waits) + 1)
+                self.assertEqual(len(self.requests), len(waits) + 2)
 
     @patch("time.time", return_value=NOW)
     def test_unusable_retry_after_is_private_and_terminal(self, _clock):
@@ -175,7 +182,7 @@ class CorpusTest(unittest.TestCase):
             with self.subTest(value=value[:40]):
                 self.retry_after = value
                 self.failures = [429]
-                self.assert_transfer_failure("HTTP 429, unusable Retry-After", 1)
+                self.assert_transfer_failure("HTTP 429, unusable Retry-After")
 
     def test_terminal_failures_are_private_and_never_retried(self):
         for error, detail in ((302, "HTTP 302"), (404, "HTTP 404"), (501, "HTTP 501"),
@@ -184,14 +191,16 @@ class CorpusTest(unittest.TestCase):
                               (IncompleteRead(b"private"), "transport error")):
             with self.subTest(detail=detail):
                 self.failures = [error]
-                self.assert_transfer_failure(detail, 1)
+                self.assert_transfer_failure(detail)
         self.failures = [503, 404]
-        self.assert_transfer_failure("HTTP 404", 2)
+        self.assert_transfer_failure("HTTP 404", (1,))
+        self.failures = [503, 503, 404]
+        self.assert_transfer_failure("HTTP 404", (1, 2))
         self.retry_after = "2"
         self.failures = [404]
-        self.assert_transfer_failure("HTTP 404", 1)
+        self.assert_transfer_failure("HTTP 404")
         self.responses[self.after] = AFTER + b"\n" + b"x" * corpus.MAX_BYTES
-        self.assert_transfer_failure("invalid size or incomplete response", 1)
+        self.assert_transfer_failure("invalid size or incomplete response")
 
 
 if __name__ == "__main__":
