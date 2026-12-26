@@ -30,7 +30,7 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-const usage = "Usage: typolice [--config PATH] [--prose] [--explain] [--locations] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
+const usage = "Usage: typolice [--config PATH] [--prose] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
 
 func positiveLimit(dst *int) func(string) error {
 	return func(value string) error {
@@ -62,6 +62,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		failOn = level
 		return nil
 	})
+	summary := flagSet.Bool("summary", false, "Group repeated suggestions and show input counts")
 	jsonl := flagSet.Bool("jsonl", false, "Write one JSON object per suggestion")
 	var inspect string
 	flagSet.Func("inspect", "Show the winning dictionary and rule for one whole `alias`", func(value string) error {
@@ -119,6 +120,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return fail("%v\n", err)
 	}
 
+	if *summary && (*jsonl || inspect != "") {
+		return fail("use --summary without --jsonl or --inspect\n")
+	}
 	if inspect != "" && (*jsonl || failOn != "") {
 		return fail("use --inspect without --jsonl or --fail-on\n")
 	}
@@ -196,7 +200,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		mode = jsonLines
 	case *redact:
 		mode = redacted
-	case *locations:
+	case *locations || *summary:
 		mode = located
 	case *explain:
 		mode = explained
@@ -222,9 +226,33 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if (*readStdin || stdinFilename != "") && !skipStdin {
 		in.stdin = stdin
 	}
+	if *summary {
+		in.summary = &scanSummary{excluded: numFiles - len(fileValues), redact: *redact, index: make(map[typolice.Diagnostic]int)}
+		if skipStdin {
+			in.summary.excluded++
+		}
+	}
 	reports, err := in.check(checker, mode)
 	if err != nil {
+		if in.summary != nil {
+			_ = in.summary.coverage(stderr, reports, 1)
+		}
 		return fail("%v\n", err)
+	}
+	status := 0
+	if failOn != "" {
+		for _, r := range reports {
+			if (failOn == typolice.HighConfidence && r.high) || (failOn == typolice.NeedsReview && r.total > 0) {
+				status = 2
+				break
+			}
+		}
+	}
+	if in.summary != nil {
+		if err := in.summary.write(stdout, reports); err != nil {
+			return outputError("error writing output", err)
+		}
+		return status
 	}
 	if len(reports) == 0 {
 		if skipStdin || numFiles > len(fileValues) {
@@ -238,8 +266,6 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	multiple := len(reports) > 1 && !*jsonl
-	status := 0
-
 	for idx, report := range reports {
 		if multiple {
 			if _, err := fmt.Fprintf(stdout, "== %s ==\n", report.label); err != nil {
@@ -247,9 +273,6 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			}
 		}
 
-		if (failOn == typolice.HighConfidence && report.high) || (failOn == typolice.NeedsReview && report.total > 0) {
-			status = 2
-		}
 		if err := report.write(stdout, stderr); err != nil {
 			return outputError("error writing output", err)
 		}

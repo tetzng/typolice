@@ -15,21 +15,31 @@ type inputs struct {
 	stdin              io.Reader
 	stdinFilename      string
 	limits             resultLimits
+	summary            *scanSummary
 }
 
 func (in inputs) check(checker *typolice.Checker, mode outputMode) ([]report, error) {
 	var reports []report
+	if in.summary != nil {
+		in.summary.selected = len(in.texts) + len(in.args) + len(in.files)
+		if in.stdin != nil {
+			in.summary.selected++
+		}
+	}
 	check := func(label string, r io.Reader, skipBlank bool) error {
-		report, nonBlank, err := mode.makeReport(checker, label, r, &in.limits)
+		report, nonBlank, err := mode.makeReport(checker, label, r, &in.limits, in.summary)
 		if err == nil && (!skipBlank || nonBlank) {
 			reports = append(reports, report)
+		} else if err == nil && in.summary != nil {
+			in.summary.selected--
+			in.summary.excluded++
 		}
 		return err
 	}
 
 	for i, text := range in.texts {
 		if err := check(fmt.Sprintf("text[%d]", i+1), strings.NewReader(text), true); err != nil {
-			return nil, err
+			return reports, err
 		}
 		if in.limits.stopped() {
 			return reports, nil
@@ -37,7 +47,7 @@ func (in inputs) check(checker *typolice.Checker, mode outputMode) ([]report, er
 	}
 	for i, arg := range in.args {
 		if err := check(fmt.Sprintf("arg[%d]", i+1), strings.NewReader(arg), true); err != nil {
-			return nil, err
+			return reports, err
 		}
 		if in.limits.stopped() {
 			return reports, nil
@@ -45,18 +55,22 @@ func (in inputs) check(checker *typolice.Checker, mode outputMode) ([]report, er
 	}
 	for i, path := range in.files {
 		label := mode.pathLabel(fmt.Sprintf("file[%d]", i+1), path)
+		before := len(reports)
 		file, err := os.Open(path) // #nosec G304 -- The caller selects the input file with --file.
 		if err == nil {
 			err = errors.Join(check(label, file, false), file.Close())
 		}
 		if err != nil {
 			if mode.redacts() {
-				return nil, fmt.Errorf("error reading file[%d]", i+1)
+				return reports[:before], fmt.Errorf("error reading file[%d]", i+1)
 			}
-			return nil, fmt.Errorf("error reading file %s: %w", path, err)
+			return reports[:before], fmt.Errorf("error reading file %s: %w", path, err)
 		}
 		if in.limits.stopped() {
 			return reports, nil
+		}
+		if in.summary != nil {
+			in.summary.files++
 		}
 	}
 	if in.stdin != nil {
@@ -66,9 +80,9 @@ func (in inputs) check(checker *typolice.Checker, mode outputMode) ([]report, er
 		}
 		if err := check(label, in.stdin, len(reports) != 0); err != nil {
 			if mode.redacts() {
-				return nil, errors.New("error reading stdin")
+				return reports, errors.New("error reading stdin")
 			}
-			return nil, fmt.Errorf("error reading stdin: %w", err)
+			return reports, fmt.Errorf("error reading stdin: %w", err)
 		}
 	}
 	return reports, nil
