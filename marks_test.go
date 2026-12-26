@@ -335,3 +335,20 @@ func TestHTMLParagraphsFollowElements(t *testing.T) {
 		checkFindings(t, c, "<p>例、"+middle+"次．</p>", []typolice.CheckResult{{Typo: "．"}})
 	}
 }
+
+func TestHiddenHTMLBlocksDoNotSplitParagraphs(t *testing.T) {
+	c, err := markChecker(t).WithFormat("html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, hidden := range []string{
+		"<section hidden>処理</section>",
+		"<div HIDDEN><p>次．）</p></div>",
+		"<p hidden>次．）</p>",
+		"<pre hidden>次．）</pre>",
+		"<ul hidden><li>次．）</li></ul>",
+	} {
+		checkFindings(t, c, "<div>例、（"+hidden+"）次．</div>", []typolice.CheckResult{{Typo: "．"}})
+	}
+	checkFindings(t, c, "<div>例、（<section>処理</section>）次．</div>", []typolice.CheckResult{{Typo: "（"}, {Typo: "）"}})
+}
