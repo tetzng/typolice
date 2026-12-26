@@ -47,48 +47,46 @@ func (d *documentChecks) findMathSpans() [][]int {
 			slashes = 0
 		}
 	}
-	if d.scanSource != nil || strings.ContainsAny(source, "\n`") || strings.Contains(source, "~~~") {
-		pos := 0
-		maskGap := func(end int) {
-			for ; pos < end; pos++ {
-				if source[pos] == '$' || source[pos] == '\\' {
-					mask(pos)
-				}
+	pos := 0
+	maskGap := func(end int) {
+		for ; pos < end; pos++ {
+			if source[pos] == '$' || source[pos] == '\\' {
+				mask(pos)
 			}
 		}
-		boundary := func(at int) {
-			if at > 0 && (len(boundaries) == 0 || at > boundaries[len(boundaries)-1]) {
-				boundaries = append(boundaries, at)
-			}
-		}
-		fieldStart := func(start int) func() {
-			boundary(start)
-			return func() { boundary(pos) }
-		}
-		reference := func(text string, offset int) {
-			if text == "\n\n" {
-				boundary(offset)
-			}
-		}
-		scanner := new(prose.Matcher).WithMathDelimiters().WithSpan(func(span string, offset int, _ *prose.Message, field prose.Field) {
-			if field.FenceBoundary > pos {
-				boundary(field.FenceBoundary)
-			}
-			maskGap(offset)
-			pos = offset + len(span)
-		}, fieldStart, nil, reference)
-		switch {
-		case d.message != nil:
-			d.message.VisitText(scanner)
-		case d.scanSource != nil:
-			if _, _, err := d.scanSource(scanner, source); err != nil {
-				return nil
-			}
-		default:
-			scanner.ScanDocument(source)
-		}
-		maskGap(len(source))
 	}
+	boundary := func(at int) {
+		if at > 0 && (len(boundaries) == 0 || at > boundaries[len(boundaries)-1]) {
+			boundaries = append(boundaries, at)
+		}
+	}
+	fieldStart := func(start int) func() {
+		boundary(start)
+		return func() { boundary(pos) }
+	}
+	reference := func(text string, offset int) {
+		if text == "\n\n" {
+			boundary(offset)
+		}
+	}
+	scanner := new(prose.Matcher).WithMathDelimiters().WithSpan(func(span string, offset int, _ *prose.Message, field prose.Field) {
+		if field.FenceBoundary > pos {
+			boundary(field.FenceBoundary)
+		}
+		maskGap(offset)
+		pos = offset + len(span)
+	}, fieldStart, nil, reference)
+	switch {
+	case d.message != nil:
+		d.message.VisitText(scanner)
+	case d.scanSource != nil:
+		if _, _, err := d.scanSource(scanner, source); err != nil {
+			return nil
+		}
+	default:
+		scanner.ScanDocument(source)
+	}
+	maskGap(len(source))
 	if masked != nil {
 		source = string(masked)
 	}

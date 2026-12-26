@@ -225,3 +225,16 @@ func TestUsageBeforeEscapedJSONMarks(t *testing.T) {
 		checkFindings(t, c, text, []typolice.CheckResult{{Typo: `申込\u307f`}, {Typo: "申し込み"}})
 	}
 }
+
+func TestMathDelimitersInLinks(t *testing.T) {
+	c := markChecker(t)
+	for _, s := range []string{
+		"例、[最初](https://example.com/$first) 本文．閉じ） [次](https://example.com/$second)",
+		"例、https://example.com/$first 本文．閉じ） https://example.com/$second",
+		"例、[最初](a/$first) 本文．閉じ） [次](b/$second)",
+	} {
+		for _, end := range []string{"", "\n", "\r\n"} {
+			checkFindings(t, c, s+end, []typolice.CheckResult{{Typo: "．"}, {Typo: "）"}})
+		}
+	}
+}
