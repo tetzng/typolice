@@ -151,7 +151,7 @@ func ReviewReason(line string) string {
 
 // Recognize a single emphasized word fragment, such as the "hub" in Git**hub**.
 func emphasis(text string, i int) (closeAt, width int) {
-	if i > 0 && text[i-1] == '*' {
+	if (i > 0 && text[i-1] == '*') || escaped(text, i) {
 		return 0, 0
 	}
 	width = runLength(text[i:])

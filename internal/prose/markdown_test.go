@@ -51,6 +51,7 @@ func TestSplitEmphasis(t *testing.T) {
 	for _, text := range []string{
 		"Git**Hub** **Git**Hub Git*H*ub", "Git**hub Git*hub** Git***hub***",
 		"myGit**hub** Git**hub**Client", "Github**Client** my**Github** **Github**Client",
+		`\*Git*hub \**Git**hub \\\*Git*hub`,
 		"G**CP**", "Git** hub** Git**hu b**",
 		"`Git**hub**` [link](Git**hub**) https://example.com/Git**hub**",
 		"npm install git**hub**\n$ echo Git**hub**",
@@ -61,11 +62,25 @@ func TestSplitEmphasis(t *testing.T) {
 	}
 }
 
-func TestUnpairedStarsKeepWordBoundaries(t *testing.T) {
+func TestEmphasisAfterEscapedBackslash(t *testing.T) {
 	m := matcher(t)
-	for _, text := range []string{"Gitlab*1 2*GITHUB", "Gitlab**1 2**GITHUB", "Gitlab*1** 2*GITHUB"} {
+	for _, text := range []string{`\\*Git*hub`, `\\**Git**hub`} {
+		want := []prose.Match{{Start: 2, End: len(text), Preferred: "GitHub"}}
+		if got := m.Scan(text); !slices.Equal(got, want) {
+			t.Errorf("%q got %v want %v", text, got, want)
+		}
+	}
+}
+
+func TestLiteralStarsKeepWordBoundaries(t *testing.T) {
+	m := matcher(t)
+	for _, text := range []string{
+		"Gitlab*1 2*GITHUB", "Gitlab**1 2**GITHUB", "Gitlab*1** 2*GITHUB",
+		`\*Gitlab*Github`, `\**Gitlab**Github`, `\\\*Gitlab*Github`, `\*Gitlab**Github`,
+	} {
+		i := strings.Index(text, "Gitlab")
 		want := []prose.Match{
-			{Start: 0, End: 6, Preferred: "GitLab"},
+			{Start: i, End: i + 6, Preferred: "GitLab"},
 			{Start: len(text) - 6, End: len(text), Preferred: "GitHub"},
 		}
 		if got := m.Scan(text); !slices.Equal(got, want) {
