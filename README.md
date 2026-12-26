@@ -96,6 +96,43 @@ other suggestions on a second scan cause status 1.
 In Go, call `updated, err := checker.Preview(text)` on a prose checker.
 Check the error before using the returned text.
 
+### Apply one suggestion in an editor
+
+Capture the buffer ID, its version, and its UTF-8 text together. Call
+`checker.Diagnostics(text)` on a prose checker. When the user picks a
+suggestion, keep its `Finding` and the version from that list. Read the
+current text and version from the same buffer.
+
+```go
+selection := typolice.EditorSelection{Version: listedVersion, Finding: picked.Finding}
+edit, err := checker.EditorEdit(currentText, currentVersion, selection)
+```
+
+On error, discard the selection. The method requires the same version and
+an exact match for a safe correction. It checks the effect on other
+suggestions just like `Preview`. It returns a single edit without writing
+to disk. The line and columns start at zero. Columns count UTF-16 code
+units and the end is exclusive.
+
+For example, use Neovim's `changedtick` as the version. Keep the original
+buffer ID and pass the returned fields to this Lua function. It checks the
+version again just before the edit. Use `u` to undo.
+
+```lua
+local function apply_typolice(buf, edit)
+    local api = vim.api
+    if not api.nvim_buf_is_loaded(buf) or api.nvim_buf_get_changedtick(buf) ~= edit.Version then
+        return false
+    end
+    local row = edit.Line
+    local line = api.nvim_buf_get_lines(buf, row, row + 1, true)[1]
+    local first = vim.str_byteindex(line, "utf-16", edit.Start)
+    local last = vim.str_byteindex(line, "utf-16", edit.End)
+    api.nvim_buf_set_text(buf, row, first, row, last, { edit.NewText })
+    return true
+end
+```
+
 ### Apply corrections to one file
 
 On Linux and macOS, run `typolice --prose --fix --file note.md` to apply
