@@ -5,45 +5,40 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/cloudflare/ahocorasick"
 )
 
 const mixedLine = "Chat GPT follows AWS S3 and Gitlab in this text.\n"
 
 func BenchmarkMatcher(b *testing.B) {
-	var aliases []string
-	for _, dict := range []map[string][]string{baseAWSVariants, baseFormatVariants} {
-		for _, variants := range dict {
-			aliases = append(aliases, variants...)
-		}
-	}
-	slices.Sort(aliases)
-	aliases = slices.Compact(aliases)
-
+	mixed := []CheckResult{{"Chat GPT", "ChatGPT"}, {"AWS S3", "Amazon S3"}, {"Gitlab", "GitLab"}}
 	b.Run("Build", func(b *testing.B) {
-		var matcher *ahocorasick.Matcher
+		var checker *Checker
 		b.ReportAllocs()
 		for b.Loop() {
-			matcher = ahocorasick.NewStringMatcher(aliases)
+			checker = compileChecker(baseAWSVariants, baseFormatVariants, nil)
 		}
-		if got := matcher.Match([]byte(strings.Join(aliases, "\n"))); len(got) != len(aliases) {
-			b.Fatalf("matched %d of %d aliases", len(got), len(aliases))
+		if got := checker.Check(mixedLine); !slices.Equal(got, mixed) {
+			b.Fatalf("got %v, want %v", got, mixed)
 		}
 	})
 
 	b.Run("Search", func(b *testing.B) {
-		matcher := ahocorasick.NewStringMatcher(aliases)
-		text := []byte(strings.Repeat(mixedLine, 1024))
+		checker := compileChecker(baseAWSVariants, baseFormatVariants, nil)
+		text := strings.Repeat(mixedLine, 1024)
 		b.ReportAllocs()
 		b.SetBytes(int64(len(text)))
-		var got []int
+		var got []occurrence
 		for b.Loop() {
-			got = matcher.Match(text)
+			got = checker.occurrences(text)
 		}
-		want := []int{slices.Index(aliases, "Chat GPT"), slices.Index(aliases, "AWS S3"), slices.Index(aliases, "Gitlab")}
-		if !slices.Equal(got, want) {
-			b.Fatalf("matched alias indexes %v, want %v", got, want)
+		want := slices.Repeat(mixed, 1024)
+		if len(got) != len(want) {
+			b.Fatalf("got %d matches, want %d", len(got), len(want))
+		}
+		for i, h := range got {
+			if *h.result != want[i] {
+				b.Fatalf("match %d: got %v, want %v", i, *h.result, want[i])
+			}
 		}
 	})
 }

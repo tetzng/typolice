@@ -55,7 +55,6 @@ func searches(rules []typolice.CheckResult, overlays ...map[string][]string) []m
 	return []method{
 		{"Checker", typolice.NewChecker(overlays...).Findings},
 		{"Trie", trie(rules)},
-		{"ReverseAC", positional(rules)},
 		{"Words", words(rules)},
 		{"RegexTrie", limitedRegex(rules)},
 	}

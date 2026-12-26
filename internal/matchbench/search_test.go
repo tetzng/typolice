@@ -25,21 +25,16 @@ func findings(hits []occurrence) []typolice.Finding {
 }
 
 type node struct {
-	next         [256]*node
-	rule         *typolice.CheckResult
-	fail, output *node
+	next [256]*node
+	rule *typolice.CheckResult
 }
 
-func tree(rules []typolice.CheckResult, backward bool) *node {
+func trie(rules []typolice.CheckResult) scan {
 	root := new(node)
 	for i, r := range rules {
 		n := root
 		for j := 0; j < len(r.Typo); j++ {
-			k := j
-			if backward {
-				k = len(r.Typo) - 1 - j
-			}
-			c := r.Typo[k]
+			c := r.Typo[j]
 			if n.next[c] == nil {
 				n.next[c] = new(node)
 			}
@@ -47,11 +42,6 @@ func tree(rules []typolice.CheckResult, backward bool) *node {
 		}
 		n.rule = &rules[i]
 	}
-	return root
-}
-
-func trie(rules []typolice.CheckResult) scan {
-	root := tree(rules, false)
 	return func(text string) []typolice.Finding {
 		var out []occurrence
 		for i := 0; i < len(text); i++ {
@@ -66,45 +56,6 @@ func trie(rules []typolice.CheckResult) scan {
 				}
 			}
 		}
-		return findings(out)
-	}
-}
-
-func positional(rules []typolice.CheckResult) scan {
-	root := tree(rules, true)
-	queue := []*node{root}
-	for len(queue) > 0 {
-		n := queue[0]
-		queue = queue[1:]
-		for c, child := range &n.next {
-			fallback := root
-			if n != root {
-				fallback = n.fail.next[c]
-			}
-			if child == nil {
-				n.next[c] = fallback
-				continue
-			}
-			child.fail = fallback
-			child.output = child.fail
-			if child.output.rule == nil {
-				child.output = child.fail.output
-			}
-			queue = append(queue, child)
-		}
-	}
-	return func(text string) []typolice.Finding {
-		var out []occurrence
-		n := root
-		for i := len(text) - 1; i >= 0; i-- {
-			n = n.next[text[i]]
-			for it := n; it != nil; it = it.output {
-				if it.rule != nil {
-					out = append(out, occurrence{i, it.rule})
-				}
-			}
-		}
-		slices.Reverse(out)
 		return findings(out)
 	}
 }

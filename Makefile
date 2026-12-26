@@ -47,7 +47,7 @@ licenses:
 	printf '%s\n' "$$notices" | diff -u THIRD_PARTY_NOTICES.txt -
 
 fuzz:
-	go test -run='^$$' -fuzz='^FuzzFindAllOccurrences$$' -fuzztime=3s -parallel=2 .
+	go test -run='^$$' -fuzz='^FuzzLiteralFindings$$' -fuzztime=3s -parallel=2 .
 	go test -run='^$$' -fuzz='^FuzzProseDocument$$' -fuzztime=3s -parallel=2 .
 	go test -run='^$$' -fuzz='^FuzzScan$$' -fuzztime=3s -parallel=2 ./internal/prose
 
