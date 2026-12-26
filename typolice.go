@@ -114,7 +114,7 @@ func (p Project) compileProse() (*prose.Matcher, error) {
 		}
 		names.General = append(names.General, extra...)
 	}
-	return prose.New(names)
+	return prose.NewWithRequiredSpaces(names, p.RequiredSpaces)
 }
 
 // NewProseChecker matches built-in names at word boundaries with flexible ASCII

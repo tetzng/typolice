@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Set `requiredSpaces` for individual gaps in built-in prose names.
+  Enable `allowTabs` to review tab-separated spellings without applying fixes.
+
 ## v0.1.0 (2026-12-26)
 
 See the [release notes](docs/v0.1.0.md) and [migration guide](docs/migration.md).

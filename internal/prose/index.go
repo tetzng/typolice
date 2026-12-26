@@ -39,8 +39,17 @@ type edge struct {
 type term struct {
 	preferred string
 	exact     string
-	breaks    []bool
+	breaks    []spacePolicy
+	required  int
 }
+
+type spacePolicy uint8
+
+const (
+	noSpace spacePolicy = iota
+	optionalSpace
+	requiredSpace
+)
 
 var extraBreaks = map[string]string{
 	"Cloudflare":       "Cloud flare",
@@ -57,7 +66,7 @@ var aliases = map[string][]string{
 	"Nuxt":                      {"Nuxt.js", "Nuxt JS"},
 	"Vue.js":                    {"Vue JS"},
 	"AWS X-Ray":                 {"AWS X Ray"},
-	"AWS Well-Architected Tool": {"AWS WellArchitectedTool"},
+	"AWS Well-Architected Tool": {"AWS WellArchitected Tool"},
 }
 
 // Names separates ordinary spellings from services that accept both prefixes.
@@ -108,10 +117,29 @@ func DecodeNames(data []byte) (Names, error) {
 
 // New compiles preferred spellings and reports conflicting rules.
 func New(names Names) (*Matcher, error) {
+	return NewWithRequiredSpaces(names, nil)
+}
+
+// NewWithRequiredSpaces compiles selected word boundaries into each spelling.
+func NewWithRequiredSpaces(names Names, required map[string][]int) (*Matcher, error) {
+	for name, positions := range required {
+		if !slices.Contains(names.General, name) && !slices.Contains(names.Services, name) {
+			return nil, errors.New("requiredSpaces expects an active preferred name")
+		}
+		count := strings.Count(name, " ")
+		if len(positions) == 0 || len(positions) > count {
+			return nil, errors.New("requiredSpaces expects a nonempty subset of the spaces in a name")
+		}
+		for i, pos := range positions {
+			if pos < 1 || pos > count || slices.Contains(positions[:i], pos) {
+				return nil, errors.New("requiredSpaces expects unique one-based space positions")
+			}
+		}
+	}
 	m := new(Matcher)
 	var problems []error
 	add := func(form, name string) {
-		if err := m.insert(form, name); err != nil {
+		if err := m.insert(form, name, required[name]); err != nil {
 			problems = append(problems, err)
 		}
 	}
@@ -217,23 +245,29 @@ func (m *Matcher) WithOverlays(overlays ...map[string][]string) *Matcher {
 	return out
 }
 
-func (m *Matcher) insert(form, name string) error {
-	t := &term{preferred: name, breaks: make([]bool, len(form))}
+func (m *Matcher) insert(form, name string, required []int) error {
+	t := &term{preferred: name, breaks: make([]spacePolicy, len(form))}
 	if name == "Google Cloud" && form != name {
 		t.exact = form
 	}
 	n := &m.root
-	depth := 0
+	depth, ordinal := 0, 0
 	for i := 0; i < len(form); i++ {
 		c := form[i]
 		if c == ' ' {
+			ordinal++
+			t.breaks[depth] = optionalSpace
+			if slices.Contains(required, ordinal) {
+				t.breaks[depth] = requiredSpace
+				t.required++
+			}
 			continue
 		}
 		if c >= 128 {
 			return fmt.Errorf("invalid spelling %q", form)
 		}
-		if i > 0 {
-			t.breaks[depth] = boundary(form[i-1], c)
+		if i > 0 && implicitBreak(form[i-1], c) {
+			t.breaks[depth] = optionalSpace
 		}
 		n = n.ensure(fold(c))
 		depth++
@@ -248,9 +282,9 @@ func (m *Matcher) insert(form, name string) error {
 	return nil
 }
 
-func boundary(a, b byte) bool {
+func implicitBreak(a, b byte) bool {
 	upper := 'A' <= b && b <= 'Z'
-	return a == ' ' || ('a' <= a && a <= 'z' && (upper || digit(b))) || (digit(a) && upper)
+	return ('a' <= a && a <= 'z' && (upper || digit(b))) || (digit(a) && upper)
 }
 
 func digit(c byte) bool {

@@ -27,17 +27,30 @@ func (output outputMode) inspectAlias(out io.Writer, alias string, loaded *loade
 			continue
 		}
 		group.only.FoldWidth, group.only.NFC = project.FoldWidth, project.NFC
-		group.only.CheckGlyphs = project.CheckGlyphs
+		group.only.CheckGlyphs, group.only.AllowTabs = project.CheckGlyphs, project.AllowTabs
 		builtin, err := group.only.NewChecker(prose)
 		if err != nil {
 			return err
 		}
-		if d, _ := builtin.InspectAlias(alias); d.RuleID != "" {
-			if group.skip {
-				disabled = group.name
-			} else {
-				sources = append(sources, group.name)
+		d, _ := builtin.InspectAlias(alias)
+		if d.RuleID == "" {
+			continue
+		}
+		// Each probe can validate positions only for its own dictionary.
+		if positions := project.RequiredSpaces[d.Preferred]; len(positions) > 0 {
+			group.only.RequiredSpaces = map[string][]int{d.Preferred: positions}
+			constrained, err := group.only.NewChecker(prose)
+			if err != nil {
+				return err
 			}
+			if match, _ := constrained.InspectAlias(alias); match.RuleID == "" {
+				continue
+			}
+		}
+		if group.skip {
+			disabled = group.name
+		} else {
+			sources = append(sources, group.name)
 		}
 	}
 	comparison := prosematch.Comparison{FoldWidth: project.FoldWidth, NFC: project.NFC}

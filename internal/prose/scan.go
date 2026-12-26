@@ -112,7 +112,7 @@ func (m *document) longest(text string, start int) (best Match, correct bool) {
 		if next == n {
 			// An invisible character can precede a space in the name.
 			// Glyph checks the original spacing against the preferred form.
-			pos = skipSpaces(text, pos)
+			pos = m.skipSpaces(text, pos)
 			continue
 		}
 		n = next
@@ -135,7 +135,7 @@ func (m *document) longest(text string, start int) (best Match, correct bool) {
 		if len(n.edges) == 0 {
 			break
 		}
-		if end := skipSpaces(text, pos); end != pos {
+		if end := m.skipSpaces(text, pos); end != pos {
 			gaps = append(gaps, depth)
 			pos = end
 		}
@@ -151,18 +151,22 @@ func (t *term) accepts(raw string, gaps []int, glyph bool) bool {
 	if t.exact != "" {
 		return raw == t.exact
 	}
+	missing := t.required
 	for _, gap := range gaps {
-		if !t.breaks[gap] {
+		switch t.breaks[gap] {
+		case noSpace:
 			return false
+		case requiredSpace:
+			missing--
 		}
 	}
-	return true
+	return missing == 0
 }
 
-func skipSpaces(text string, i int) int {
+func (m *Matcher) skipSpaces(text string, i int) int {
 	for i < len(text) {
 		switch {
-		case text[i] == ' ':
+		case text[i] == ' ' || m.comparison.AllowTabs && text[i] == '\t':
 			i++
 		case strings.HasPrefix(text[i:], "\u00a0"):
 			i += len("\u00a0")

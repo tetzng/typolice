@@ -86,7 +86,8 @@ Total typos found:  3
 Prose mode accepts Japanese text next to a name. Latin letters, digits, and underscores block a match.
 It ignores ASCII case for built-in names. The aliases `GCP` and `Google Cloud Platform` require exact spelling.
 Spaces can repeat or disappear at allowed breaks, as in `Chat　GPT`, `Git Hub`, and `VSCode`.
-Ordinary, nonbreaking, and full-width spaces count. Tabs and newlines separate names.
+Ordinary, nonbreaking, and full-width spaces count. Tabs and newlines separate names by default.
+The development checkout lets you [require spaces or review tabs](configuration.md#control-spacing-in-prose).
 Only registered names accept punctuation variants or alternate AWS and Amazon prefixes.
 
 The earliest match wins. At the same position, the longest name wins.

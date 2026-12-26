@@ -35,6 +35,8 @@ Typolice rejects unknown and duplicate keys.
 | --- | --- |
 | `builtins` | List `"general"`, `"aws"`, both, or `[]` for neither built-in dictionary. |
 | `dictionaries` | List project dictionaries in order, such as `["team.json", "docs/style.json"]`. |
+| `requiredSpaces` | [Require specific spaces](#control-spacing-in-prose) in selected built-in names with `--prose`. |
+| `allowTabs` | Set to `true` to [review tabs inside names](#control-spacing-in-prose) with `--prose`. |
 | `jaUsage` | Map preferred forms to exact Japanese examples for [`--check ja-usage`](rules.md#review-japanese-usage). |
 | `allow` | Map each preferred form to accepted aliases. Both sides must match exactly, even with `--prose`. |
 | `rules` | Use `"off"` to suppress a rule. Set the confidence of eligible dictionary suggestions to `"review"` or `"high"`. |
@@ -60,6 +62,32 @@ For example, if you allow a project alias `Github Team`, typolice can still sugg
 Allowing an override of `Github` itself keeps the built-in suggestion disabled.
 Setting `"abbreviation": "off"` lets a custom `GC` alias match inside `GCP`.
 Using `--abbreviations=false` or `checker.WithoutAbbreviations()` keeps `GCP` intact unless a custom alias matches it exactly.
+
+## Control spacing in prose
+
+The development checkout supports two optional settings for `--prose`.
+
+```json
+{
+  "requiredSpaces": {"Amazon EC2 Auto Scaling": [1]},
+  "allowTabs": true
+}
+```
+
+Use the exact preferred name from an enabled built-in dictionary.
+Number its spaces from left to right, starting at 1. List at least one position without duplicates.
+This example matches `Amazon EC2AutoScaling` but skips `AmazonEC2AutoScaling` as a spelling of that service.
+The first space also applies to the alternate prefix in `AWS EC2AutoScaling`.
+Other names and literal aliases keep their usual matching rules.
+Ordinary, nonbreaking, and full-width spaces can repeat or mix at each allowed break.
+
+Keep `allowTabs` off for tab-separated data. In prose, turn it on to match a tab
+between `Git` and `Hub` or at any other allowed break.
+Matches that contain a tab stay at `review` even if the rule level is `high`.
+Automatic corrections preserve the tab. Matches cannot cross line breaks or code spans.
+
+In Go, set `Project.RequiredSpaces` to a `map[string][]int` and `Project.AllowTabs` to a boolean.
+Call `project.NewChecker(true)` to validate and snapshot the settings.
 
 ## Set rule levels
 

@@ -135,6 +135,21 @@ func (cfg *projectConfig) apply(key string, value json.RawMessage, budget *dicti
 				cfg.exclude[filepath.Join(cfg.dir, file)] = true
 			}
 		}
+	case "allowTabs":
+		if string(value) != "true" && string(value) != "false" {
+			return errors.New("allowTabs expects a boolean")
+		}
+		cfg.project.AllowTabs = string(value) == "true"
+	case "requiredSpaces":
+		cfg.project.RequiredSpaces = make(map[string][]int)
+		return readObject(value, func(name string, raw json.RawMessage) error {
+			var positions []int
+			if err := json.Unmarshal(raw, &positions); err != nil || positions == nil {
+				return errors.New("requiredSpaces expects arrays of integers")
+			}
+			cfg.project.RequiredSpaces[name] = positions
+			return nil
+		})
 	case "jaUsage":
 		dict, err := budget.Read(bytes.NewReader(value))
 		if err != nil {

@@ -159,3 +159,94 @@ func TestInspectAlias(t *testing.T) {
 		}
 	}
 }
+
+func TestRequiredSpaces(t *testing.T) {
+	const service = "Amazon EC2 Auto Scaling"
+	p := typolice.Project{
+		RequiredSpaces: map[string][]int{
+			service: {1}, "Mac OS X": {2, 1}, "AWS Well-Architected Tool": {2}, "Google Cloud": {1},
+		},
+		FoldWidth: true,
+	}
+	c, err := p.NewChecker(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.RequiredSpaces[service][0] = 2
+	clear(p.RequiredSpaces)
+	for alias, want := range map[string]string{
+		"Amazon EC2AutoScaling": service, "AmazonEC2AutoScaling": "",
+		"Amazon  \u00a0\u3000EC2AutoScaling": service, "AWS EC2AutoScaling": service,
+		"AWSEC2 Auto Scaling": "", "ＡＷＳ　EC2AutoScaling": service,
+		"AmazonEC2": "Amazon EC2", "VSCode": "VS Code",
+		"MacOS X": "", "Mac OSX": "", "mac  os　x": "Mac OS X",
+		"AWS WellArchitectedTool": "", "AWSWellArchitected Tool": "AWS Well-Architected Tool",
+		"GoogleCloud": "", "GCP": "Google Cloud",
+	} {
+		if got, reason := c.InspectAlias(alias); got.Preferred != want || reason != "" {
+			t.Errorf("inspect %q: got %+v, %q, want %q", alias, got, reason, want)
+		}
+	}
+	if got := c.Check("AWSEC2 Auto Scaling"); !slices.Equal(got, []typolice.CheckResult{{Typo: "AWSEC2", Preferred: "Amazon EC2"}}) {
+		t.Errorf("shorter match: %v", got)
+	}
+	if got := typolice.NewProseChecker().Check("AmazonEC2AutoScaling"); len(got) != 1 || got[0].Preferred != service {
+		t.Errorf("default checker: %v", got)
+	}
+}
+
+func TestRequiredSpacesDictionaryPrecedence(t *testing.T) {
+	aws := typolice.Project{RequiredSpaces: map[string][]int{"Amazon S3": {1}}}
+	if _, err := aws.NewChecker(true, map[string][]string{"Team": {"Amazon S3"}}); err == nil {
+		t.Error("accepted chain from AWS S3 through Amazon S3")
+	}
+	p := typolice.Project{RequiredSpaces: map[string][]int{"VS Code": {1}}}
+	if _, err := p.NewChecker(true, map[string][]string{"vs code": {"Team"}}); err == nil {
+		t.Error("accepted chain to active prose alias")
+	}
+	c, err := p.NewChecker(true, map[string][]string{"VSCode": {"Team"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Check("Team VSCode"); !slices.Equal(got, []typolice.CheckResult{{Typo: "Team", Preferred: "VSCode"}}) {
+		t.Errorf("inactive alias: %v", got)
+	}
+}
+
+func TestProseTabReview(t *testing.T) {
+	const text = "例 Ｇit\t Hub and Open\tAI, AWS\tS3, Github"
+	p := typolice.Project{
+		AllowTabs: true, FoldWidth: true, RequiredSpaces: map[string][]int{"Amazon S3": {1}},
+		Rules: map[typolice.RuleID]string{typolice.RuleSpelling: "high", typolice.RuleAWSPrefix: "high", typolice.RuleAmbiguous: "high"},
+	}
+	c, err := p.NewChecker(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := c.Diagnostics(text)
+	if len(got) != 4 {
+		t.Fatalf("got %+v", got)
+	}
+	for i, want := range []struct {
+		raw, name string
+		id        typolice.RuleID
+	}{
+		{"Ｇit\t Hub", "GitHub", typolice.RuleSpelling},
+		{"Open\tAI", "OpenAI", typolice.RuleAmbiguous},
+		{"AWS\tS3", "Amazon S3", typolice.RuleAWSPrefix},
+	} {
+		d := got[i]
+		if d.RuleID != want.id || d.Typo != want.raw || d.Preferred != want.name || text[d.Start:d.End] != d.Typo || d.SafeToFix || d.Confidence != typolice.NeedsReview {
+			t.Errorf("got %+v, want %+v for review", d, want)
+		}
+	}
+	if preview, err := c.Preview(text); err != nil || preview != "例 Ｇit\t Hub and Open\tAI, AWS\tS3, GitHub" {
+		t.Errorf("preview: %q, %v", preview, err)
+	}
+	if hits := c.Check("G\titHub\nGit\t\nHub\nGit\t\r\nHub\n\tGit\tHub\n`Git\tHub`\nGit\t`x`Hub\n~~~\nGit\tHub\n~~~"); len(hits) != 0 {
+		t.Errorf("unexpected tab matches: %v", hits)
+	}
+	if hits := typolice.NewProseChecker().Check("Git\tHub\nAWS\tS3"); len(hits) != 0 {
+		t.Errorf("default TSV: %v", hits)
+	}
+}
