@@ -30,7 +30,7 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-const usage = "Usage: typolice [--config PATH] [--prose] [--explain] [--redact] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
+const usage = "Usage: typolice [--config PATH] [--prose] [--explain] [--locations] [--redact] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
 
 func positiveLimit(dst *int) func(string) error {
 	return func(value string) error {
@@ -71,6 +71,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	})
 	prose := flagSet.Bool("prose", false, "Match built-in names at word boundaries with flexible case and spacing")
 	explain := flagSet.Bool("explain", false, "Explain each suggestion and show its confidence")
+	locations := flagSet.Bool("locations", false, "Show the source, one-based line and Unicode column, and visible spaces")
 	redact := flagSet.Bool("redact", false, "Hide input text, replacements, and paths in output and errors")
 	abbreviations := flagSet.Bool("abbreviations", true, "Suggest expansions for built-in abbreviations such as GCP")
 	readStdin := flagSet.Bool("stdin", false, "Read input from standard input")
@@ -175,9 +176,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	mode := plain
-	if *redact {
+	switch {
+	case *redact:
 		mode = redacted
-	} else if *explain {
+	case *locations:
+		mode = located
+	case *explain:
 		mode = explained
 	}
 	outputError := func(message string, err error) int {

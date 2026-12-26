@@ -81,12 +81,30 @@ incomplete even if the last match ends at EOF. Literal mode can read ahead
 by a window. Prose mode checks the entire current document before reporting
 its first match. A read error before the stop still discards all reports.
 
+### Find a suggestion in the source
+
+Use `--locations` to show the source, line, and column with each explanation.
+
+```bash
+$ printf 'Title\r\n🍎 Chat　GPT' | typolice --prose --locations --stdin-filename README.md
+README.md:2:3: [high spelling] "Chat⟨U+3000⟩GPT" -> "ChatGPT" (extra space)
+Total suggestions: 1
+```
+
+Lines and columns start at one. LF and CRLF each start a new line.
+Columns count Unicode code points. Each tab, 🍎, or malformed UTF-8 byte counts as one.
+Editors that count bytes, UTF-16 units, or display cells can show different columns.
+
+The markers `⟨space⟩`, `⟨U+3000⟩`, and `⟨NBSP⟩` distinguish ordinary, full-width, and nonbreaking spaces.
+Custom aliases can also contain `⟨tab⟩`, `⟨CR⟩`, and `⟨LF⟩`.
+Only the display uses these markers. The original text and byte offsets stay intact.
+
 ### Keep text out of logs
 
 Use `--redact` to hide matches, replacements, input paths, and raw I/O errors.
 Each suggestion shows its confidence, rule ID, and starting byte position, counted from one.
 Multiple inputs keep numbered labels such as `file[2]`.
-Redaction takes precedence over `--explain` and also applies to `--inspect`.
+Redaction takes precedence over `--locations` and `--explain`. It also applies to `--inspect`.
 
 ```bash
 $ printf 'Try Github' | typolice --redact --stdin
