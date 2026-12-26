@@ -14,7 +14,6 @@ from pathlib import Path
 
 
 MODULE = "github.com/tetzng/typolice"
-CASK = "homebrew/Casks/typolice.rb"
 
 
 def require(condition, message):
@@ -25,26 +24,6 @@ def require(condition, message):
 def sha256(path):
     require(path.is_file() and not path.is_symlink(), f"Expected regular file at {path}")
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def check_cask(path, version, targets, hashes):
-    text = path.read_text().replace("#{version}", version)
-    lines = [line.strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")]
-    require('binary "typolice"' in lines, "Wrong cask binary")
-    start = lines.index('binary "typolice"')
-    require(f'version "{version}"' in lines[:start], "Wrong cask version")
-    require(not any(line.startswith(("on_", "url ", "sha256 ")) for line in lines[:start]),
-            "Wrong cask targets before binary")
-    entries = iter(lines[start + 1:])
-    for system, os_selector in (("darwin", "on_macos"), ("linux", "on_linux")):
-        require(next(entries, None) == f"{os_selector} do", f"Wrong cask selector for {system}")
-        for arch, cpu_selector in (("amd64", "on_intel"), ("arm64", "on_arm")):
-            archive = targets[system, arch]
-            url = f"https://github.com/tetzng/typolice/releases/download/v{version}/{archive.name}"
-            for line in (f"{cpu_selector} do", f'url "{url}"', f'sha256 "{hashes[archive.name]}"', "end"):
-                require(next(entries, None) == line, f"Wrong cask for {archive}")
-        require(next(entries, None) == "end", f"Wrong cask targets for {system}")
-    require(list(entries) == ["end"], "Wrong cask targets")
 
 
 def check_sbom(archive, digest, info, dependencies):
@@ -160,7 +139,6 @@ def check_release(args, tmp):
     require(sorted(manifest) == sorted(f"{digest}  {name}" for name, digest in hashes.items()),
             "SHA-256 manifest differs from snapshot")
     require(tuple(host) in targets, f"No host archive for {host}")
-    check_cask(dist / CASK, version, targets, hashes)
 
     documents = release_documents()
     toolchains = set()
@@ -192,7 +170,7 @@ def check_release(args, tmp):
 
     require(len(toolchains) == len(modified) == 1, "Inconsistent Go builds")
     if args.sign_local or args.verify_local:
-        for name in ("metadata.json", "checksums.txt", CASK):
+        for name in ("metadata.json", "checksums.txt"):
             hashes[name] = sha256(dist / name)
         record = {
             "purpose": "Local rehearsal only. No GitHub or SLSA attestation.",

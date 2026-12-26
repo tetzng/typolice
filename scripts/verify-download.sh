@@ -9,7 +9,7 @@ source_dir=${2:?Pass a fresh asset directory}
 [[ "$commit" =~ ^[0-9a-f]{40}$ && "$(git rev-parse HEAD)" == "$commit" ]]
 [[ "$(git rev-parse --verify "refs/tags/$tag^{commit}")" == "$commit" ]]
 source_dir=$(cd "$source_dir" && pwd)
-files=(checksums.txt typolice.rb metadata.json)
+files=(checksums.txt metadata.json)
 for os in darwin linux windows; do
   extension=tar.gz
   if [[ "$os" == windows ]]; then extension=zip; fi
@@ -24,7 +24,7 @@ trap 'rm -rf -- "$scratch"' EXIT
 git clone -c core.autocrlf=false --quiet --local --no-hardlinks . "$scratch/src"
 cd "$scratch/src"
 git checkout --quiet --detach "$commit"
-mkdir -p dist/homebrew/Casks
+mkdir dist
 for name in "${files[@]}"; do
   [[ -f "$source_dir/$name" && ! -L "$source_dir/$name" ]]
   cp "$source_dir/$name" "dist/$name"
@@ -33,6 +33,5 @@ for name in "${files[@]}"; do
     --signer-workflow "$repo/.github/workflows/release.yml" \
     --source-ref "refs/tags/$tag" --source-digest "$commit"
 done
-mv dist/typolice.rb dist/homebrew/Casks/typolice.rb
 unset GH_TOKEN GITHUB_TOKEN
 python3 scripts/check-release.py --version "$tag"

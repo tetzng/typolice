@@ -35,15 +35,3 @@ release:
   github:
     owner: tetzng
     name: typolice
-
-homebrew_casks:
-  - name: typolice
-    homepage: https://github.com/tetzng/typolice
-    description: Find typos in text
-    binaries: [typolice]
-    skip_upload: true
-    url:
-      template: "https://github.com/tetzng/typolice/releases/download/v{{ .Version }}/{{ .ArtifactName }}"
-    repository:
-      owner: tetzng
-      name: homebrew-tap

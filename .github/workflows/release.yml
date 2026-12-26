@@ -121,7 +121,6 @@ jobs:
             dist/*.sbom.json
             dist/checksums.txt
             dist/metadata.json
-            dist/homebrew/Casks/typolice.rb
       - name: Verify signatures and publish to the existing tag
         shell: bash
         env:
@@ -130,8 +129,7 @@ jobs:
         run: |
           set -euo pipefail
           assets=$(mktemp -d)
-          cp dist/*.tar.gz dist/*.zip dist/*.sbom.json dist/checksums.txt dist/metadata.json \
-            dist/homebrew/Casks/typolice.rb "$assets/"
+          cp dist/*.tar.gz dist/*.zip dist/*.sbom.json dist/checksums.txt dist/metadata.json "$assets/"
           cp "$BUNDLE" "$assets/attestation.json"
           bash scripts/verify-download.sh "$GITHUB_SHA" "$assets"
           test "$(gh api repos/tetzng/typolice/commits/v0.1.0 --jq .sha)" = "$GITHUB_SHA"
