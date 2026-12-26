@@ -87,3 +87,22 @@ func TestGoSyntaxErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestGoCgoPreamblePrecedence(t *testing.T) {
+	checker, err := typolice.NewProseChecker().WithFormat("go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const source = `package p
+// Gitlab integration
+import (
+	// #define Github 1
+	"C"
+)
+var x = C.Github
+`
+	got := checker.Findings(source)
+	if len(got) != 1 || got[0].Start != strings.Index(source, "Gitlab") || got[0].Preferred != "GitLab" {
+		t.Fatalf("unexpected findings %+v", got)
+	}
+}

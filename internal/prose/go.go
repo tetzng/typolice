@@ -66,8 +66,9 @@ func cgoPreambles(file *ast.File) map[*ast.CommentGroup]bool {
 		for _, spec := range group.Specs {
 			imp := spec.(*ast.ImportSpec)
 			if path, _ := strconv.Unquote(imp.Path.Value); path == "C" {
-				preambles[imp.Doc] = true
-				if len(group.Specs) == 1 {
+				if imp.Doc != nil {
+					preambles[imp.Doc] = true
+				} else if len(group.Specs) == 1 {
 					preambles[group.Doc] = true
 				}
 			}
