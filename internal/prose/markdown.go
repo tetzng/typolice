@@ -7,7 +7,9 @@ import (
 )
 
 // ScanDocument returns matches and standalone directives in reading order.
-func (m *Matcher) ScanDocument(text string) ([]Match, []Directive) {
+func (matcher *Matcher) ScanDocument(source string) ([]Match, []Directive) {
+	text, edits := matcher.comparison.transform(source, true)
+	m := document{matcher, source, edits}
 	var directives []Directive
 	var hits []Match
 	var fence string
@@ -47,6 +49,11 @@ func (m *Matcher) ScanDocument(text string) ([]Match, []Directive) {
 		offset = end
 	}
 	hits = m.scanInline(text, start, hits, &directives)
+	if len(edits) > 0 {
+		for i, h := range hits {
+			hits[i].Start, hits[i].End = edits.original(h.Start), edits.original(h.End)
+		}
+	}
 	return hits, directives
 }
 
@@ -132,7 +139,7 @@ var commandSecondByteOrMarkup = [256]byte{
 	'$': ' ', '%': ' ', 'a': 'w', 'n': 'p', 'i': 'm', 'f': 'r', 'r': 'e', 'c': 'a', 'e': 'c', 'p': 'r',
 }
 
-func (m *Matcher) scanInline(text string, start int, hits []Match, directives *[]Directive) []Match {
+func (m *document) scanInline(text string, start int, hits []Match, directives *[]Directive) []Match {
 	last := make(map[int]int)
 	var labels int
 	for i := start; i < len(text); {
@@ -173,8 +180,16 @@ func (m *Matcher) scanInline(text string, start int, hits []Match, directives *[
 		switch {
 		case text[i] == '<':
 			if d, ok := directive(text, i); ok {
-				*directives = append(*directives, d)
 				right = d.End
+				if len(m.edits) > 0 {
+					// Only the original comment can enable a suppression.
+					d, ok = directive(m.source, m.edits.original(i))
+					if !ok {
+						i++
+						continue
+					}
+				}
+				*directives = append(*directives, d)
 				labels = 0
 			}
 		case next != markup:

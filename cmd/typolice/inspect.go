@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/tetzng/typolice"
+	prosematch "github.com/tetzng/typolice/internal/prose"
 )
 
 func wholeAlias(c *typolice.Checker, alias string) (typolice.Diagnostic, bool) {
@@ -23,6 +24,7 @@ func (output outputMode) inspectAlias(out io.Writer, alias string, checker *typo
 ) error {
 	var sources []string
 	var disabled string
+	var winner typolice.Diagnostic
 	for _, group := range []struct {
 		name string
 		only typolice.Project
@@ -31,22 +33,27 @@ func (output outputMode) inspectAlias(out io.Writer, alias string, checker *typo
 		{"aws", typolice.Project{SkipGeneral: true}, project.SkipAWS},
 		{"general", typolice.Project{SkipAWS: true}, project.SkipGeneral},
 	} {
+		group.only.FoldWidth, group.only.NFC = project.FoldWidth, project.NFC
 		builtin, err := group.only.NewChecker(prose)
 		if err != nil {
 			return err
 		}
-		if _, found := wholeAlias(builtin, alias); found {
+		if d, found := wholeAlias(builtin, alias); found {
 			if group.skip {
 				disabled = group.name
 			} else {
+				winner = d
 				sources = append(sources, group.name)
 			}
 		}
 	}
+	comparison := prosematch.Comparison{FoldWidth: project.FoldWidth, NFC: project.NFC}
+	key := comparison.Key(alias)
 	add := func(label string, dictionaries []map[string][]string) {
 		for i, dict := range dictionaries {
-			for _, aliases := range dict {
-				if slices.Contains(aliases, alias) {
+			for preferred, aliases := range dict {
+				if slices.ContainsFunc(aliases, func(a string) bool { return comparison.Key(a) == key }) {
+					winner = typolice.Diagnostic{Finding: typolice.Finding{Preferred: preferred}, RuleID: typolice.RuleCustom}
 					sources = append(sources, fmt.Sprintf("%s %d", label, i+1))
 					break
 				}
@@ -81,12 +88,8 @@ func (output outputMode) inspectAlias(out io.Writer, alias string, checker *typo
 		return printDiagnostic(out, &d)
 	}
 
-	// Only look behind exemptions when the configured checker has no match.
-	raw := typolice.NewChecker
-	if prose {
-		raw = typolice.NewProseChecker
-	}
-	d, found := wholeAlias(raw(slices.Concat(project.Dictionaries, explicit)...), alias)
+	d := winner
+	found := d.Preferred != alias
 	var reason string
 	switch {
 	case found && !abbreviations && d.RuleID == typolice.RuleAbbreviation:

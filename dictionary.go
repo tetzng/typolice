@@ -43,8 +43,22 @@ func validateDictionaries(dictionaries []map[string][]string, rules *projectRule
 	}
 	if rules != nil {
 		for alias, r := range resolved {
-			if rules.skip(alias, r.preferred, r.file >= 2) {
+			if rules.skip(alias, rules.comparison.Key(alias), r.preferred, r.file >= 2) {
 				delete(resolved, alias)
+			}
+		}
+	}
+
+	for _, r := range resolved {
+		r.next = resolved[r.preferred]
+		if rules != nil && (rules.comparison.FoldWidth || rules.comparison.NFC) {
+			key := rules.comparison.Key(r.preferred)
+			if target := resolved[key]; target != nil {
+				r.next = target
+			}
+			// A normalized alias can equal its own preferred spelling.
+			if r.next != nil && (r.next.preferred == r.preferred || rules.skip(r.preferred, key, r.next.preferred, r.next.file >= 2)) {
+				r.next = nil
 			}
 		}
 	}
@@ -52,16 +66,16 @@ func validateDictionaries(dictionaries []map[string][]string, rules *projectRule
 	var chain *rule
 	for _, alias := range order {
 		start := resolved[alias]
-		if start == nil || start.visitedBy != nil || resolved[start.preferred] == nil {
+		if start == nil || start.visitedBy != nil || start.next == nil {
 			continue
 		}
 		if chain == nil {
 			chain = start
 		}
-		for r := start; r != nil; r = resolved[r.preferred] {
+		for r := start; r != nil; r = r.next {
 			if r.visitedBy == start {
 				path := []string{r.String()}
-				for next := resolved[r.preferred]; next != r; next = resolved[next.preferred] {
+				for next := r.next; next != r; next = next.next {
 					path = append(path, next.String())
 				}
 				return fmt.Errorf("dictionary cycle: %s -> %s", strings.Join(path, " -> "), r)
@@ -73,7 +87,7 @@ func validateDictionaries(dictionaries []map[string][]string, rules *projectRule
 		}
 	}
 	if chain != nil {
-		return fmt.Errorf("dictionary chain: %s -> %s", chain, resolved[chain.preferred])
+		return fmt.Errorf("dictionary chain: %s -> %s", chain, chain.next)
 	}
 	return nil
 }
@@ -98,7 +112,7 @@ func addProseRules(resolved map[string]*rule, matcher *prose.Matcher) {
 type rule struct {
 	preferred        string
 	file, key, alias int
-	visitedBy        *rule
+	visitedBy, next  *rule
 }
 
 func (r *rule) String() string {

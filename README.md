@@ -278,10 +278,33 @@ Only registered names accept punctuation variants or alternate AWS and Amazon pr
 
 The earliest match wins. At the same position, the longest name wins.
 A correct name protects its entire range without a warning.
-Custom aliases still match exact substrings, even inside identifiers.
+By default, custom aliases match exact substrings, even inside identifiers.
 For the same range, the last matching dictionary overrides the built-in suggestion.
 
-In Go, use `typolice.NewProseChecker(overlays...)` with `Check` or `Findings`.
+Two optional flags change how prose mode compares text and aliases.
+Use either flag or both.
+
+- `--fold-width` compares fullwidth ASCII letters and digits with their ASCII forms.
+  It leaves halfwidth kana, punctuation, and keycap emoji alone.
+- `--nfc` applies Unicode NFC. For example, a custom alias `Café` also matches
+  `Cafe` followed by the combining acute accent U+0301.
+
+```bash
+$ typolice --prose --fold-width --explain "ＧｉｔＨｕｂ"
+[review spelling] "ＧｉｔＨｕｂ" -> "GitHub" (Unicode spelling)
+Total suggestions: 1
+```
+
+Typolice folds width before NFC. It never applies NFKC.
+Dictionary precedence and rule IDs use the comparison spelling.
+Two aliases in one dictionary cannot have the same comparison spelling.
+Preferred forms, `allow` entries, suppression comments, and reported ranges keep their original spelling or bytes.
+A match whose spelling changed during comparison defaults to `review` and cannot qualify for automatic fixes,
+even if a project sets its confidence to `high`.
+
+In Go, set `typolice.Project{FoldWidth: true, NFC: true}` and call `project.NewChecker(true, overlays...)`.
+Both options require prose mode.
+For ordinary prose, use `typolice.NewProseChecker(overlays...)` with `Check` or `Findings`.
 Offsets refer to the original bytes. Malformed UTF-8 interrupts a built-in name.
 Prose mode skips ASCII URLs, email addresses, mentions, and paths with slashes or backslashes.
 It also skips common host and file suffixes such as `github.com` and `github.md`.
@@ -579,7 +602,7 @@ typolice uses the [MIT license](LICENSE). Include [third-party notices](THIRD_PA
 
 When you update dependencies, run `go mod download` and `make licenses`.
 Review the license terms and any additional notices before updating `THIRD_PARTY_NOTICES.txt`.
-The check compares the Go license and each module's root `LICENSE` file with the bundled text.
+The check compares the Go license and the root `LICENSE` of each module used to build the CLI with the bundled text.
 
 ## Author
 

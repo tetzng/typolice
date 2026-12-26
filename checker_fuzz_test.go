@@ -19,7 +19,13 @@ func TestProseInterruptedNames(t *testing.T) {
 }
 
 func FuzzProseDocument(f *testing.F) {
-	checker := typolice.NewProseChecker(map[string][]string{"Team": {"TeamX"}})
+	dict := map[string][]string{"Team": {"TeamX", "Café"}}
+	ordinary := typolice.NewProseChecker(dict)
+	normalized, err := (typolice.Project{FoldWidth: true, NFC: true}).NewChecker(true, dict)
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Add("🍎\xffＧｉｔＨｕｂ Cafe\u0301 [TeamＸ](TeamＸ)")
 	f.Add("Git\xffHub [TeamX](https://example.org/Github")
 	f.Add("Chat" + strings.Repeat(" ", 2048) + "GPT\n```sh\nGithub")
 	f.Add("<!-- typolice:ignore-next-line spelling -- example -->\r\nGithub AWS S3\nGit**hub**")
@@ -27,20 +33,22 @@ func FuzzProseDocument(f *testing.F) {
 		if len(text) > 4096 {
 			t.Skip()
 		}
-		doc, _ := checker.CheckDocument(text)
-		findings, results := checker.Findings(text), checker.Check(text)
-		if len(doc) != len(findings) || len(doc) != len(results) || !slices.Equal(doc, checker.Diagnostics(text)) {
-			t.Fatal("inconsistent document results")
-		}
-		end := 0
-		for i, d := range doc {
-			if d.Start < end || d.Start >= d.End || d.End > len(text) || text[d.Start:d.End] != d.Typo {
-				t.Fatalf("invalid range: %+v", d)
+		for _, checker := range []*typolice.Checker{ordinary, normalized} {
+			doc, _ := checker.CheckDocument(text)
+			findings, results := checker.Findings(text), checker.Check(text)
+			if len(doc) != len(findings) || len(doc) != len(results) || !slices.Equal(doc, checker.Diagnostics(text)) {
+				t.Fatal("inconsistent document results")
 			}
-			if d.Finding != findings[i] || d.Typo != results[i].Typo || d.Preferred != results[i].Preferred {
-				t.Fatalf("suggestion %d: %+v, finding %+v, result %+v", i, d, findings[i], results[i])
+			end := 0
+			for i, d := range doc {
+				if d.Start < end || d.Start >= d.End || d.End > len(text) || text[d.Start:d.End] != d.Typo {
+					t.Fatalf("invalid range: %+v", d)
+				}
+				if d.Finding != findings[i] || d.Typo != results[i].Typo || d.Preferred != results[i].Preferred {
+					t.Fatalf("suggestion %d: %+v, finding %+v, result %+v", i, d, findings[i], results[i])
+				}
+				end = d.End
 			}
-			end = d.End
 		}
 	})
 }

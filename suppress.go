@@ -50,7 +50,7 @@ func (c *Checker) suppress(text string, hits []prose.Match, directives []prose.D
 		for len(hits) > 0 && hits[0].Start < end {
 			h := hits[0]
 			hits = hits[1:]
-			alias := text[h.Start:h.End]
+			alias := c.aliasKey(text[h.Start:h.End])
 			if h.Start >= d.End && h.End <= end && ruleID(alias, h.Preferred, c.custom[alias]) == RuleID(d.Rule) {
 				used = true
 				continue
