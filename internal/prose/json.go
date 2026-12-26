@@ -70,6 +70,9 @@ type Message struct {
 	cursor, previous jsonCursor
 }
 
+// Text returns the decoded string whose offsets the checks receive.
+func (msg *Message) Text() string { return msg.cursor.value }
+
 // Original returns the byte offset in the input document.
 func (msg *Message) Original(i int) int {
 	if msg == nil {

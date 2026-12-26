@@ -33,6 +33,7 @@ func (c *Checker) WithChecks(ids ...RuleID) (*Checker, error) {
 var spanChecks = map[RuleID]func(*documentChecks, string, int){
 	RuleAcronym:      checkAcronyms,
 	RuleNearSpelling: checkNearSpelling,
+	RuleRepeatedWord: checkRepeatedWords,
 }
 
 type document struct {
@@ -58,9 +59,11 @@ type review struct {
 
 type documentChecks struct {
 	*Checker
-	message *prose.Message
-	defined []definition
-	extra   []review
+	message     *prose.Message
+	source      string
+	quotedUntil int
+	defined     []definition
+	extra       []review
 }
 
 type definition struct {
@@ -69,7 +72,11 @@ type definition struct {
 }
 
 func (d *documentChecks) visit(span string, offset int, message *prose.Message) {
-	d.message = message
+	if message != d.message {
+		d.message = message
+		d.source = message.Text()
+		d.quotedUntil = 0
+	}
 	for _, id := range d.checks {
 		spanChecks[id](d, span, offset)
 	}
@@ -99,7 +106,10 @@ func (d *documentChecks) merge(text string, hits []prose.Match) ([]prose.Match, 
 	if len(d.extra) == 0 {
 		return hits, nil
 	}
-	slices.SortStableFunc(d.extra, func(a, b review) int { return cmp.Compare(a.Start, b.Start) })
+	// Prefer each misspelling over a repeated pair at the same offset.
+	slices.SortStableFunc(d.extra, func(a, b review) int {
+		return cmp.Or(cmp.Compare(a.Start, b.Start), cmp.Compare(a.End, b.End))
+	})
 	reviews := d.extra[:0]
 	out := make([]prose.Match, 0, len(hits)+len(d.extra))
 	for _, r := range d.extra {

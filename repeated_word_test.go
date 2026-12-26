@@ -1,0 +1,120 @@
+package typolice_test
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/tetzng/typolice"
+)
+
+func withRepeatedWords(t *testing.T, base *typolice.Checker) *typolice.Checker {
+	t.Helper()
+	c, err := base.WithChecks(typolice.RuleRepeatedWord)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func TestRepeatedWords(t *testing.T) {
+	const text = "日 the the the the. GitHub\tGitHub."
+	base := typolice.NewProseChecker()
+	if got := base.Check(text); len(got) > 0 {
+		t.Fatalf("changed default: %+v", got)
+	}
+	c := withRepeatedWords(t, base)
+	want := []typolice.Finding{
+		{Start: 4, End: 11, Typo: "the the", Preferred: "the"},
+		{Start: 21, End: 34, Typo: "GitHub\tGitHub", Preferred: "GitHub"},
+	}
+	if got := c.Findings(text); !slices.Equal(got, want) {
+		t.Fatalf("unexpected ranges: %+v", got)
+	}
+	for _, d := range c.Diagnostics(text) {
+		if d.RuleID != typolice.RuleRepeatedWord || d.SafeToFix || d.Confidence != typolice.NeedsReview || d.Reason == "" {
+			t.Errorf("unexpected review: %+v", d)
+		}
+	}
+}
+
+func TestRepeatedWordBoundaries(t *testing.T) {
+	c := withRepeatedWords(t, typolice.NewProseChecker())
+	for _, text := range []string{
+		"the, the. the\nthe. The the. had had. that that. very very.",
+		"| the | the |\nfoo_bar bar. two two2. caféthe the. the theé.",
+		"> the the\n  > `code` the the\n> https://example.org the the",
+		"\"the the\" and 'don't say the the' and “the the” and 「the the」",
+		"[the the](https://example.org) and the `code` the. `the the`",
+		"the https://example.org the\n~~~\nthe the\n~~~",
+	} {
+		if got := c.Check(text); len(got) != 0 {
+			t.Errorf("%q: %+v", text, got)
+		}
+	}
+}
+
+func TestRepeatedWordPrecedence(t *testing.T) {
+	p := typolice.Project{
+		Allow: map[string]string{"the the": "the"},
+		Rules: map[typolice.RuleID]string{typolice.RuleRepeatedWord: "high"},
+	}
+	base, err := p.NewChecker(true, map[string][]string{"Local": {"word word"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const text = "<!-- typolice:ignore-next-line repeated-word -- private -->\nwe we\nthe the. word word. Github Github. it it"
+	got, issues := withRepeatedWords(t, base).CheckDocument(text)
+	if len(issues) != 0 || len(got) != 4 || got[0].RuleID != typolice.RuleCustom ||
+		got[1].RuleID != typolice.RuleSpelling || got[2].RuleID != typolice.RuleSpelling ||
+		got[3].Typo != "it it" || got[3].Confidence != typolice.NeedsReview || got[3].SafeToFix {
+		t.Fatalf("unexpected diagnostics: %+v, %+v", got, issues)
+	}
+}
+
+func TestRepeatedWordQuoteScope(t *testing.T) {
+	const text = "‘don’t say the the’ we we and \"the `code` the the\" it it"
+	c := withRepeatedWords(t, typolice.NewProseChecker())
+	checkFindings(t, c, text, []typolice.CheckResult{
+		{Typo: "we we", Preferred: "we"}, {Typo: "it it", Preferred: "it"},
+	})
+}
+
+func TestRepeatedWordTranslations(t *testing.T) {
+	base, err := typolice.NewProseChecker().WithFormat("json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const text = `{"the the":["> {x} the the","we we","\"the {name} the the\" it it","\u003e test test\nthe\u0020the","the {name} the"]}`
+	got := withRepeatedWords(t, base).Diagnostics(text)
+	want := []string{"we we", "it it", `the\u0020the`}
+	if len(got) != len(want) {
+		t.Fatalf("unexpected diagnostics: %+v", got)
+	}
+	for i, d := range got {
+		if d.Typo != want[i] || text[d.Start:d.End] != want[i] || d.RuleID != typolice.RuleRepeatedWord {
+			t.Errorf("wrong translation: %+v", d)
+		}
+	}
+}
+
+func TestRepeatedWordAndNearSpelling(t *testing.T) {
+	const text = `["GtiHub GtiHub. the the. Git\u0048ub GitHub"]`
+	for _, ids := range [][]typolice.RuleID{
+		{typolice.RuleRepeatedWord, typolice.RuleNearSpelling},
+		{typolice.RuleNearSpelling, typolice.RuleRepeatedWord},
+	} {
+		base, err := typolice.NewProseChecker().WithFormat("json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := base.WithChecks(ids...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := c.Diagnostics(text)
+		if len(got) != 4 || got[0].RuleID != typolice.RuleNearSpelling || got[1].RuleID != typolice.RuleNearSpelling ||
+			got[2].Typo != "the the" || got[3].Typo != `Git\u0048ub GitHub` {
+			t.Errorf("%v: unexpected diagnostics: %+v", ids, got)
+		}
+	}
+}

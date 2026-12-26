@@ -422,6 +422,27 @@ Plain output counts `API interface` and `PIN number` separately as style suggest
 Both acronym rules require review and never qualify for automatic fixes.
 In Go, call `checker, err := typolice.NewProseChecker().WithChecks(typolice.RuleAcronym)`.
 
+### Check repeated words
+
+Use `--prose --check repeated-word` to review adjacent words with identical spelling and case.
+
+```bash
+$ typolice --prose --check repeated-word --explain "Read the the GitHub GitHub guide."
+[review repeated-word] "the the" -> "the" (the same word appears twice)
+[review repeated-word] "GitHub GitHub" -> "GitHub" (the same word appears twice)
+Total suggestions: 2
+```
+
+The check compares words made of ASCII letters separated by spaces or tabs.
+It reports the first pair in each run. Punctuation, table cell boundaries, and line breaks end a run.
+The check skips single-line quotes, lines marked with `>`, and bracketed text such as Markdown link labels.
+In JSON, quotes inside one decoded value have no effect on other values.
+It also skips common deliberate repetitions of `had`, `that`, `very`, `so`, `no`, and `bye`.
+Dictionary matches take precedence. For example, `Github Github` still produces two spelling suggestions.
+When `near-spelling` is enabled, `GtiHub GtiHub` also produces two spelling suggestions.
+Repeated words never qualify for automatic fixes.
+In Go, call `checker, err := typolice.NewProseChecker().WithChecks(typolice.RuleRepeatedWord)`.
+
 ### Check HTML
 
 Use `--prose --format html` to check body text and the first `alt` label on each
@@ -632,7 +653,7 @@ Allowing an override of `Github` itself keeps the built-in suggestion disabled.
 Setting `"abbreviation": "off"` lets a custom `GC` alias match inside `GCP`.
 Using `--abbreviations=false` or `checker.WithoutAbbreviations()` keeps `GCP` intact unless a custom alias matches it exactly.
 
-Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, `acronym-redundancy`, and `near-spelling`.
+Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, `acronym-redundancy`, `near-spelling`, and `repeated-word`.
 Lowering confidence prevents a fix. Raising confidence never makes a suggestion eligible for a fix.
 
 In Go, use `typolice.Project` with decoded dictionaries. Its `Allow` map takes an alias as the key
