@@ -718,6 +718,40 @@ In Go, call `typolice.ValidateOverlays(overlays...)` to check for alias conflict
 For prose, use `typolice.ValidateProseOverlays(overlays...)` to include generated matches that span the whole preferred form.
 `RunWithOverlays` still reports single-step suggestions without running this check.
 
+### Import a project glossary
+
+Export a UTF-8 CSV file with the header `preferred,alias` or `preferred,alias,id`.
+Give each human spelling its own row. Repeat the preferred name for each alias.
+The optional `id` column holds a machine identifier. Typolice ignores it when building the dictionary.
+
+```csv
+preferred,alias,id
+Orbit Desk,OrbitDesk,orbit_desk
+Orbit Desk,Orbit desk,orbit_desk
+```
+
+Use `--import-glossary` alone. Typolice writes a candidate dictionary to standard output.
+The shell opens the output file, so use a new path and enable overwrite protection.
+
+```bash
+$ (set -C; typolice --import-glossary products.csv > candidate.json)
+glossary line 2: sorted key 1, alias 1
+glossary line 3: sorted key 1, alias 2
+$ cat candidate.json
+{"Orbit Desk":["OrbitDesk","Orbit desk"]}
+$ typolice --dict candidate.json --inspect OrbitDesk
+literal: --dictionary 1
+[review custom] "OrbitDesk" -> "Orbit Desk" (custom dictionary entry)
+```
+
+Review the JSON before you use it. Standard error links each alias to its CSV line.
+Keys sort by UTF-8 byte order. Aliases keep their row order.
+Typolice rejects duplicate aliases, whole-alias matches in the built-in literal dictionaries,
+chains, and cycles. It does not load project dictionaries or prose rules during import.
+
+Use a regular file up to 256 KiB. Fill every field without surrounding spaces or control characters.
+The [custom dictionary limits](#custom-dictionary-limits) also apply to the generated JSON.
+
 ### Custom dictionary limits
 
 The CLI counts all custom files together, including repeated files and aliases that later files override.
