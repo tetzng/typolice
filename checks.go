@@ -109,7 +109,11 @@ type documentChecks struct {
 	extra       []review
 }
 
-func (d *documentChecks) htmlReference(text string, offset int) {
+func (d *documentChecks) htmlReference(text string, offset int, field prose.Field) {
+	if field.End != 0 && (slices.Contains(d.checks, RuleBrackets) || slices.Contains(d.checks, RuleJAPunctuationStyle)) {
+		d.field = field
+		checkMarks(d, text, offset)
+	}
 	if text == "\n\n" && d.marks != nil {
 		d.finishParagraph()
 	}

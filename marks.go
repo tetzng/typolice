@@ -12,7 +12,7 @@ import (
 
 type paragraphMarks struct {
 	punctuation, brackets bool
-	spanEnd, previous     int
+	next, previous        int
 	math                  [][]int
 	styles                uint8
 	stack                 []opening
@@ -44,10 +44,11 @@ func checkMarks(d *documentChecks, span string, offset int) {
 		}
 	}
 	m := d.marks
-	if offset < m.spanEnd {
+	if offset < m.next {
 		return
 	}
-	m.spanEnd = offset + len(span)
+	// Both rule IDs can visit the same source offset.
+	m.next = offset + 1
 	for i, r := range span {
 		if bracketEnd[r] == 0 && !strings.ContainsRune("、。，．)）]］」』】〉》", r) {
 			continue
@@ -89,8 +90,9 @@ func (d *documentChecks) checkStyle(at int, r rune) {
 	const japanese, western = 1, 2
 	style := uint8(japanese)
 	if r == '，' || r == '．' {
-		left, _ := utf8.DecodeLastRuneInString(d.source[:at])
-		right, _ := utf8.DecodeRuneInString(d.source[at+utf8.RuneLen(r):])
+		before, after := d.field.Around(d.source, &d.html, at, prose.MarkEnd(d.source, at, utf8.RuneLen(r)))
+		left, _ := utf8.DecodeLastRuneInString(before)
+		right, _ := utf8.DecodeRuneInString(after)
 		if unicode.IsDigit(left) && unicode.IsDigit(right) ||
 			r == '．' && unicode.Is(unicode.Latin, left) && unicode.Is(unicode.Latin, right) {
 			return
@@ -107,7 +109,7 @@ func (d *documentChecks) checkStyle(at int, r rune) {
 }
 
 func (d *documentChecks) markRange(at int, r rune) prose.Match {
-	return prose.Match{Start: d.message.Original(at), End: d.message.Original(at + utf8.RuneLen(r))}
+	return prose.Match{Start: d.message.Original(at), End: d.message.Original(prose.MarkEnd(d.source, at, utf8.RuneLen(r)))}
 }
 
 func (d *documentChecks) checkBracket(at int, r rune) {

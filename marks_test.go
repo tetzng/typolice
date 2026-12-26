@@ -256,3 +256,33 @@ func TestJSONDisplayMath(t *testing.T) {
 		checkFindings(t, c, s, nil)
 	}
 }
+
+func TestMarksHTMLReferences(t *testing.T) {
+	c, err := markChecker(t).WithFormat("html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{
+		"<p>Check (GitHub&rpar;</p>",
+		"<p>&lpar;GitHub)</p>",
+		"<p>例、&#49;&#65294;&#50; と ３．&#52;。</p>",
+		"<img alt='&#12289;A&#65294;B'>",
+		"<p>例、&#12300;説明．&#12301;。</p>",
+		"<p>&lpar;<img alt='&#65288;説明）'>&rpar;</p>",
+	} {
+		if got := c.Diagnostics(text); len(got) != 0 {
+			t.Errorf("%q: %+v", text, got)
+		}
+	}
+	text := "<p>例&#12289;次．（説明&#65289;</p><p>例、次&#xff0e;（例&rpar;</p><img alt='&lsqb;'>"
+	got := c.Diagnostics(text)
+	want := []string{"．", "&#xff0e;", "&rpar;", "&lsqb;"}
+	if len(got) != len(want) {
+		t.Fatalf("got %+v", got)
+	}
+	for i, d := range got {
+		if d.Typo != want[i] || text[d.Start:d.End] != want[i] || d.SafeToFix {
+			t.Errorf("diagnostic %d: %+v", i, d)
+		}
+	}
+}

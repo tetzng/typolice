@@ -64,7 +64,7 @@ func (d *documentChecks) findMathSpans() [][]int {
 		boundary(start)
 		return func() { boundary(pos) }
 	}
-	reference := func(text string, offset int) {
+	reference := func(text string, offset int, _ prose.Field) {
 		if text == "\n\n" {
 			boundary(offset)
 		}

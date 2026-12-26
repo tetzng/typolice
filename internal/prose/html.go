@@ -250,9 +250,9 @@ func (context htmlContext) referenceLength(text string) int {
 
 func (m *Matcher) htmlBreak(tag string, start int) {
 	if tag == "br" {
-		m.reference("\n", start)
+		m.reference("\n", start, Field{})
 	} else if slices.Contains(optionalEnds["p"].siblings, tag) {
-		m.reference("\n\n", start)
+		m.reference("\n\n", start, Field{})
 	}
 }
 
@@ -261,7 +261,7 @@ func (m *Matcher) htmlBreak(tag string, start int) {
 func (m *document) visitHTMLContext(text string, left, right int) {
 	decoded := html.UnescapeString(text[left:right])
 	if decoded != text[left:right] {
-		m.reference(decoded, m.offset+m.edits.original(left))
+		m.reference(decoded, m.offset+m.edits.original(left), m.field())
 	}
 }
 
@@ -286,7 +286,7 @@ func (m *Matcher) scanHTMLText(raw string, start int, context htmlContext, hits 
 	return hits
 }
 
-// MarkEnd returns the source end of a visited quotation mark. The HTML
+// MarkEnd returns the source end of a visited punctuation mark. The HTML
 // visitor passes a decoded mark even when its source was a reference.
 func MarkEnd(source string, start, size int) int {
 	if source[start] == '&' {

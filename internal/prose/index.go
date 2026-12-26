@@ -18,7 +18,7 @@ type Matcher struct {
 	visit       func(string, int, *Message, Field)
 	enterField  func(int) func()
 	resetHead   func()
-	reference   func(string, int)
+	reference   func(string, int, Field)
 	comparison  Comparison
 	root        node
 	literal     node
@@ -180,7 +180,7 @@ func (m *document) field() Field {
 // enterField isolates an HTML label or Go comment and returns a function to restore its surroundings.
 // resetHead discards checks performed before an explicit closing head tag.
 // reference supplies decoded HTML references and block breaks to context checks.
-func (m Matcher) WithSpan(visit func(string, int, *Message, Field), enterField func(int) func(), resetHead func(), reference func(string, int)) *Matcher {
+func (m Matcher) WithSpan(visit func(string, int, *Message, Field), enterField func(int) func(), resetHead func(), reference func(string, int, Field)) *Matcher {
 	m.visit = visit
 	m.enterField = enterField
 	m.resetHead = resetHead
