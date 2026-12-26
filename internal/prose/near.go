@@ -53,6 +53,9 @@ func lettersOnly(name string) bool {
 	return true
 }
 
+// CustomNames returns the preferred names of active overlay aliases.
+func (m *Matcher) CustomNames() iter.Seq[string] { return m.literal.names() }
+
 func (n *node) names() iter.Seq[string] {
 	return func(yield func(string) bool) {
 		stack := []*node{n}

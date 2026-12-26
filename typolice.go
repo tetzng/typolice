@@ -67,6 +67,7 @@ type Checker struct {
 	rules             *projectRules
 	checks            []RuleID
 	near              map[string]string
+	katakanaNames     map[string]bool
 }
 
 var builtInChecker = sync.OnceValue(func() *Checker { return compileChecker(baseAWSVariants, baseFormatVariants, nil) })
