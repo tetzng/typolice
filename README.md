@@ -378,8 +378,10 @@ Inline prose protections still apply to URLs, commands, and code spans.
 
 Each match stays within one text token or label. Tags and character references
 such as `&amp;` interrupt a name. Locations refer to the original HTML bytes.
-The tokenizer does not evaluate CSS or run scripts. An unclosed protected
-element can hide the rest of the document.
+Typolice recognizes common omitted end tags. For example, in
+`<ul><li hidden>Github<li>Github</ul>`, it checks only the second item.
+The tokenizer does not evaluate CSS or run scripts. A missing required end
+tag on a protected element can hide the rest of the document.
 
 In Go, call `checker, err := typolice.NewProseChecker().WithFormat("html")`.
 HTML suggestions always have `SafeToFix` set to `false`.

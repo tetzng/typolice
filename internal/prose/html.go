@@ -2,6 +2,7 @@ package prose
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 
 	"golang.org/x/net/html"
@@ -13,7 +14,8 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive) {
 	z := html.NewTokenizer(strings.NewReader(source))
 	var hits []Match
 	var directives []Directive
-	var blocked string
+	var blocked, optional string
+	beforeBody := true
 	headHits, headDirectives := -1, 0
 	depth, offset := 0, 0
 	for {
@@ -24,20 +26,33 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive) {
 		case html.ErrorToken:
 			return hits, directives
 		case html.TextToken:
-			if depth == 0 {
+			if depth == 0 && optional == "" {
+				if beforeBody && strings.Trim(source[start:offset], " \t\r\n\f") != "" {
+					beforeBody = false
+				}
 				hits = m.scanHTMLText(source[start:offset], start, hits)
 			}
 		case html.CommentToken:
-			if depth == 0 {
+			if depth == 0 && optional == "" && (!beforeBody || headHits < 0) {
 				if d, ok := directive(source, start); ok {
 					directives = append(directives, d)
 				}
 			}
 		case html.EndTagToken:
 			name, _ := z.TagName()
-			if depth > 0 && string(name) == blocked {
-				depth--
-			} else if depth == 0 && string(name) == "head" && headHits >= 0 {
+			tag := string(name)
+			switch {
+			case depth > 0:
+				if tag == blocked {
+					depth--
+				}
+			case optional != "":
+				if tag == optional || optional == "p" || slices.Contains(optionalEnds[optional].parents, tag) {
+					optional = ""
+				}
+			case tag == "head" && headHits >= 0:
+				// An explicit close discards stray text inside the head.
+				beforeBody = false
 				hits = hits[:headHits]
 				directives = directives[:headDirectives]
 				headHits = -1
@@ -54,6 +69,28 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive) {
 				}
 				continue
 			}
+			if optional != "" && slices.Contains(optionalEnds[optional].siblings, tag) {
+				optional = ""
+			}
+			if optional != "" {
+				// A nested list or table owns its own optional end tags.
+				// Skip each explicitly closed child as a single unit.
+				if _, ok := optionalEnds[tag]; !ok && !voidElement(tag) {
+					blocked, depth = tag, 1
+				}
+				continue
+			}
+			if beforeBody && tag != "html" {
+				switch tag {
+				case "head", "base", "link", "meta", "title", "noscript", "noframes", "script", "style", "template":
+					// Metadata can start the head even without a <head> tag.
+					if headHits < 0 {
+						headHits, headDirectives = len(hits), len(directives)
+					}
+				default:
+					beforeBody = false
+				}
+			}
 			hidden, image := false, tag == "img" || tag == "area"
 			for more {
 				key, value, next := z.TagAttr()
@@ -66,10 +103,6 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive) {
 				}
 			}
 			switch tag {
-			case "head":
-				// Both </head> and <body> can be omitted. Protect metadata
-				// elements individually and discard the rest on explicit close.
-				headHits, headDirectives = len(hits), len(directives)
 			case "code", "pre", "script", "style", "template", "noscript", "iframe", "noembed", "noframes", "title", "textarea", "xmp", "plaintext":
 				blocked, depth = tag, 1
 			case "img", "area", "input":
@@ -78,15 +111,45 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive) {
 						hits = m.scanHTMLText(source[start+left:start+right], start+left, hits)
 					}
 				}
-			case "base", "br", "col", "embed", "hr", "link", "meta", "param", "source", "track", "wbr":
-				// Void elements have no children to hide.
 			default:
-				if hidden {
-					blocked, depth = tag, 1
+				if hidden && tag != "head" && !voidElement(tag) {
+					if _, ok := optionalEnds[tag]; ok {
+						optional = tag
+					} else {
+						blocked, depth = tag, 1
+					}
 				}
 			}
 		}
 	}
+}
+
+// A following sibling or an enclosing end tag can close a hidden element.
+// A paragraph can end at the end of its parent regardless of the parent's tag.
+var optionalEnds = map[string]struct{ siblings, parents []string }{
+	"p":        {strings.Fields("address article aside blockquote dd details dialog div dl dt fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr li main menu nav ol p pre search section table tbody td tfoot th tr ul"), nil},
+	"li":       {strings.Fields("li"), strings.Fields("ul ol menu")},
+	"dt":       {strings.Fields("dt dd"), strings.Fields("dl div")},
+	"dd":       {strings.Fields("dt dd"), strings.Fields("dl div")},
+	"rt":       {strings.Fields("rt rp"), strings.Fields("ruby")},
+	"rp":       {strings.Fields("rt rp"), strings.Fields("ruby")},
+	"option":   {strings.Fields("option optgroup hr"), strings.Fields("select optgroup datalist")},
+	"optgroup": {strings.Fields("optgroup hr"), strings.Fields("select")},
+	"colgroup": {strings.Fields("colgroup thead tbody tfoot tr"), strings.Fields("table")},
+	"thead":    {strings.Fields("tbody tfoot"), strings.Fields("table")},
+	"tbody":    {strings.Fields("tbody tfoot"), strings.Fields("table")},
+	"tfoot":    {nil, strings.Fields("table")},
+	"tr":       {strings.Fields("tr tbody tfoot"), strings.Fields("thead tbody tfoot table")},
+	"td":       {strings.Fields("td th tr tbody tfoot"), strings.Fields("tr thead tbody tfoot table")},
+	"th":       {strings.Fields("td th tr tbody tfoot"), strings.Fields("tr thead tbody tfoot table")},
+}
+
+func voidElement(tag string) bool {
+	switch tag {
+	case "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr":
+		return true
+	}
+	return false
 }
 
 // TagAttr returns a decoded value without its location. Walk complete

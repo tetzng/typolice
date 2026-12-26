@@ -73,6 +73,44 @@ func TestHTMLLabelsAndText(t *testing.T) {
 	}
 }
 
+func TestHTMLOmittedEndTags(t *testing.T) {
+	checker, err := typolice.NewProseChecker().WithFormat("html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ prefix, suffix string }{
+		{`<ul><li hidden>Github<li>`, `</ul>`},
+		{`<ol><li hidden><ol><li>Github<li>Github</ol>Github</ol><p>`, `</p>`},
+		{`<div hidden><ul><li hidden>Github<li>Github</ul>Github</div>`, ""},
+		{`<ul><li hidden><template><li>Github</li></template>Github<li>`, `</ul>`},
+		{`<ul><li><p hidden>Github<li>`, `</ul>`},
+		{`<section><p hidden>Github<strong>Github</strong>Github<p>`, `</section>`},
+		{`<div><p hidden><img alt=Github>Github</div><img alt="`, `">`},
+		{`<p hidden>Github<section>`, `</section>`},
+		{`<dl><dt hidden>Github<dd>`, `</dl>`},
+		{`<dl><dt>A<dd hidden><div>Github</div>Github</dl>`, ""},
+		{`<ruby>A<rt hidden>Github<rp>`, `</ruby>`},
+		{`<select><option hidden>Github<option>`, `</select>`},
+		{`<select><optgroup hidden label="A"><option>Github<optgroup label="B"><option>`, `</select>`},
+		{`<table><tr><td hidden>Github<th>`, `</table>`},
+		{`<table><tr hidden><td>Github<tr><td>`, `</table>`},
+		{`<table><thead hidden><tr><th>Github<tbody><tr><td>`, `</table>`},
+		{`<table><tr><td hidden><table><tr><td>Github</table>Github</table>`, ""},
+		{`<table><colgroup hidden><col><tr><td>`, `</table>`},
+		{"<title>Github</title>\n<!-- typolice:ignore-next-line spelling -- head -->\n<body>", "</body>"},
+		{"<head><title>Github</title>\n<!-- typolice:ignore-next-line spelling -- head -->\n<body>", "</body>"},
+		{"<head><title>Github</title>\n<!-- typolice:ignore-next-line spelling -- head -->\n<p>", "</p>"},
+		{"<head>\n<!-- typolice:ignore-next-line spelling -- head -->\n</head><body>", "</body>"},
+		{"<head><title>Github</title><body>\n<!-- typolice:ignore-next-line spelling -- body -->\nGithub\n", "</body>"},
+	} {
+		text := tc.prefix + "Github" + tc.suffix
+		got, issues := checker.CheckDocument(text)
+		if len(issues) > 0 || len(got) != 1 || got[0].Start != len(tc.prefix) || got[0].End != len(tc.prefix)+6 {
+			t.Errorf("%q: got %+v, issues %+v", text, got, issues)
+		}
+	}
+}
+
 func TestFormatErrors(t *testing.T) {
 	if _, err := typolice.NewChecker().WithFormat("html"); err == nil {
 		t.Error("literal checker accepted HTML")
