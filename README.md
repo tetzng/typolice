@@ -658,7 +658,7 @@ Allowing an override of `Github` itself keeps the built-in suggestion disabled.
 Setting `"abbreviation": "off"` lets a custom `GC` alias match inside `GCP`.
 Using `--abbreviations=false` or `checker.WithoutAbbreviations()` keeps `GCP` intact unless a custom alias matches it exactly.
 
-Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, `acronym-redundancy`, `near-spelling`, `repeated-word`, `protocol`, `release-version`, `unit-case`, `unit-space`, and `unit-compact`.
+Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, `acronym-redundancy`, `near-spelling`, `consistency`, `repeated-word`, `protocol`, `release-version`, `unit-case`, `unit-space`, and `unit-compact`.
 Lowering confidence prevents a fix. Raising confidence never makes a suggestion eligible for a fix.
 
 In Go, use `typolice.Project` with decoded dictionaries. Its `Allow` map takes an alias as the key
@@ -855,6 +855,35 @@ Dictionary matches take precedence. Every suggestion requires review and never q
 
 In Go, call `checker, err := typolice.NewProseChecker().WithChecks(typolice.RuleUnitCase, typolice.RuleUnitSpace)`.
 Use `typolice.RuleUnitCompact` for the opposite convention.
+
+## Review inconsistent names in one document
+
+Use `--prose --check consistency --locations` to see both spellings, their counts,
+and each occurrence. For example, save `{"builtins":[]}` in `consistency.json`
+to check consistency alone. This also disables the usual suggestion for a lone `Open AI`.
+
+```bash
+$ typolice --config consistency.json --prose --check consistency --locations "OpenAI and Open AI"
+arg[1]:1:1: [review consistency] "OpenAI" (consider OpenAI (1) or Open AI (1) for your dictionary)
+arg[1]:1:12: [review consistency] "Open⟨space⟩AI" (consider OpenAI (1) or Open AI (1) for your dictionary)
+Total suggestions: 2
+```
+
+The check also finds names outside the dictionary, such as `FooBar` and `Foo Bar`.
+It compares two capitalized ASCII words with and without one ordinary space.
+The second word can be an uppercase acronym. Letter case must match.
+Both forms must appear in the same input or the same JSON string value.
+Markdown code and link destinations do not count.
+
+Counts include all occurrences in checked prose before suppressions.
+Dictionary suggestions take priority where ranges overlap.
+Choose the spelling for your project and add the other form as an alias in
+[your dictionary](#custom-dictionaries). Typolice never picks a winner by frequency.
+JSON Lines includes the counts in `reason` and omits `preferred`.
+With `--redact`, the report hides both names and the reason.
+
+In Go, call `checker.WithChecks(typolice.RuleConsistency)` and read
+`Diagnostic.Reason`. These reviews leave `Preferred` empty and `SafeToFix` false.
 
 ## License
 

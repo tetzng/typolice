@@ -22,6 +22,7 @@ const (
 	RuleNearSpelling      RuleID = "near-spelling"
 	RuleAcronym           RuleID = "acronym"
 	RuleAcronymRedundancy RuleID = "acronym-redundancy"
+	RuleConsistency       RuleID = "consistency"
 	RuleRepeatedWord      RuleID = "repeated-word"
 	RuleProtocol          RuleID = "protocol"
 	RuleReleaseVersion    RuleID = "release-version"
@@ -33,7 +34,7 @@ const (
 func (id RuleID) valid() bool {
 	switch id {
 	case RuleSpelling, RuleAWSPrefix, RuleAbbreviation, RuleRename, RuleAmbiguous, RuleCustom, RuleGlyph,
-		RuleNearSpelling, RuleAcronym, RuleAcronymRedundancy, RuleRepeatedWord, RuleProtocol, RuleReleaseVersion,
+		RuleNearSpelling, RuleAcronym, RuleAcronymRedundancy, RuleConsistency, RuleRepeatedWord, RuleProtocol, RuleReleaseVersion,
 		RuleUnitCase, RuleUnitSpace, RuleUnitCompact:
 		return true
 	}
