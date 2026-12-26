@@ -88,6 +88,31 @@ Reordering names produces no output. Conflicts stop the comparison and
 return a nonzero status. Both sides use the current prose matcher. Run
 `go test ./...` separately to check changes to matching rules.
 
+## Score labeled text offline
+
+Keep private examples outside the repository. Label every correction in
+each complete document before you run the built-in prose checker.
+Use one UTF-8 JSON object per line, under 16 MiB, with a unique string
+`id` and a category safe to print.
+
+```jsonl
+{"id":"1","category":"docs","text":"Try Github","expected":[{"start":4,"end":10,"typo":"Github","preferred":"GitHub"}]}
+{"id":"2","category":"code","format":"go","text":"package p\n// Try GitHub","expected":[]}
+```
+
+Use zero-based byte offsets with an exclusive end. Use `[]` for a clean
+document. The default format is `markdown`. Set `format` to `go` to check
+comments in a complete Go file.
+
+```sh
+go run ./internal/evaluate < labels.jsonl
+```
+
+The JSON report counts exact matches by span, typo, and replacement.
+Each suggestion can match one label. A wrong replacement counts as both
+a false positive and a missed correction. The report gives precision and
+recall overall and by category. A zero denominator yields `null`.
+
 ## Submit a pull request
 
 Describe the behavior change and include a regression test for a bug
