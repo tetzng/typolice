@@ -144,7 +144,7 @@ Use one UTF-8 JSON object per line, under 16 MiB, with a unique string
 
 Use zero-based byte offsets with an exclusive end. Use `[]` for a clean
 document. The default format is `markdown`. Set `format` to `go` to check
-comments in a complete Go file.
+comments in a complete Go file. Use `line-comments` for [code fragments](docs/cli.md#check-line-comments-in-fragments).
 
 To apply a Japanese style policy to one example, add a nonempty
 `jaUsage` object such as `{"GitHub":["ギットハブ"]}`. Each key is a

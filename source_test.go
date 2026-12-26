@@ -45,6 +45,9 @@ func TestCheckSourceRejectsPartialResults(t *testing.T) {
 	for _, tc := range []struct{ format, input string }{
 		{"go", "// Github\npackage private\nfunc ("},
 		{"go-strings", "package p\nvar s = \"Github\"\nvar x = \"private\\q\""},
+		{"line-comments", "// Github\n/* private"},
+		{"line-comments", "// Github\rvar private = 0"},
+		{"line-comments", "// Github\n// private\xff"},
 		{"json", `["Github", "private"`},
 	} {
 		checker, err := typolice.NewProseChecker().WithFormat(tc.format)

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"go/ast"
 	"go/parser"
+	"go/scanner"
 	"go/token"
 	"regexp"
 	"strconv"
@@ -29,39 +30,71 @@ func (m *Matcher) ScanGo(source string) ([]Match, []Directive, error) {
 			continue
 		}
 		for _, comment := range group.List {
-			start := files.PositionFor(comment.Pos(), false).Offset + 2
-			body := source[start:]
-			if source[start-1] == '/' {
-				if end := strings.IndexByte(body, '\n'); end >= 0 {
-					body = body[:end+1]
-				}
-			} else {
-				body, _, _ = strings.Cut(body, "*/")
-			}
-			if goDirective.MatchString(body) {
-				continue
-			}
-			found, scopes := m.scanComment(body, start)
-			for _, h := range found {
-				h.Start += start
-				h.End += start
-				hits = append(hits, h)
-			}
-			for _, d := range scopes {
-				d.Start += start
-				d.End += start
-				directives = append(directives, d)
-			}
+			offset := files.PositionFor(comment.Pos(), false).Offset
+			hits, directives = m.appendComment(source, offset, hits, directives)
 		}
 	}
 	return hits, directives, nil
 }
 
-func (m *Matcher) scanComment(body string, start int) ([]Match, []Directive) {
+// ScanLineComments accepts fragments with complete Go tokens. Requiring
+// a space after // excludes URL delimiters and compact directives.
+func (m *Matcher) ScanLineComments(source string) ([]Match, []Directive, error) {
+	// Go treats a bare CR as part of the comment, which can expose code
+	// on the next line in fragments that use CR as a line ending.
+	if strings.Count(source, "\r") != strings.Count(source, "\r\n") {
+		return nil, nil, errors.New("invalid line comment fragment")
+	}
+	file := token.NewFileSet().AddFile("", -1, len(source))
+	var lexer scanner.Scanner
+	lexer.Init(file, []byte(source), nil, scanner.ScanComments)
+	var hits []Match
+	var directives []Directive
+	for {
+		pos, tok, _ := lexer.Scan()
+		if lexer.ErrorCount != 0 {
+			return nil, nil, errors.New("invalid line comment fragment")
+		}
+		if tok == token.EOF {
+			return hits, directives, nil
+		}
+		if tok == token.COMMENT {
+			offset := file.Offset(pos)
+			if strings.HasPrefix(source[offset:], "// ") {
+				hits, directives = m.appendComment(source, offset, hits, directives)
+			}
+		}
+	}
+}
+
+func (m *Matcher) appendComment(source string, offset int, hits []Match, directives []Directive) ([]Match, []Directive) {
+	start := offset + 2
+	body := source[start:]
+	if source[start-1] == '/' {
+		if end := strings.IndexByte(body, '\n'); end >= 0 {
+			body = body[:end+1]
+		}
+	} else {
+		body, _, _ = strings.Cut(body, "*/")
+	}
+	if goDirective.MatchString(body) {
+		return hits, directives
+	}
 	if m.enterField != nil {
 		defer m.enterField(start)()
 	}
-	return m.scanDocument(body, start)
+	found, scopes := m.scanDocument(body, start)
+	for _, h := range found {
+		h.Start += start
+		h.End += start
+		hits = append(hits, h)
+	}
+	for _, d := range scopes {
+		d.Start += start
+		d.End += start
+		directives = append(directives, d)
+	}
+	return hits, directives
 }
 
 func cgoPreambles(file *ast.File) map[*ast.CommentGroup]bool {

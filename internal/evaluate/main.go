@@ -69,7 +69,7 @@ func parse(line []byte) (example, error) {
 		"id": &ex.id, "category": &ex.category, "text": &ex.text,
 		"format": &format, "expected": &labels, "jaUsage": &ex.jaUsage,
 	}) || strings.TrimSpace(ex.id) == "" || strings.TrimSpace(ex.category) == "" ||
-		strings.TrimSpace(ex.text) == "" || labels == nil || format == nil || (*format != "markdown" && *format != "go") {
+		strings.TrimSpace(ex.text) == "" || labels == nil || format == nil || (*format != "markdown" && *format != "go" && *format != "line-comments") {
 		return example{}, errors.New("invalid example")
 	}
 	ex.format = *format
@@ -169,7 +169,7 @@ func run(input io.Reader, output io.Writer, opts options) error {
 			}
 			checkers[string(ex.jaUsage)] = checker
 		}
-		if ex.format == "go" {
+		if ex.format != "markdown" {
 			checker, err = checker.WithFormat(ex.format)
 			if err != nil {
 				return fmt.Errorf("line %d: %w", line, err)
