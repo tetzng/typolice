@@ -63,7 +63,7 @@ Inspection ignores partial matches and exits with status 0 even when no suggesti
 
 ## Inspect partial overlaps
 
-In the development checkout, use `--prose --inspect-overlaps TEXT` to see why
+Use `--prose --inspect-overlaps TEXT` to see why
 one dictionary suggestion took precedence over another. Use a short synthetic
 example. Command arguments can appear in shell history even with `--redact`.
 

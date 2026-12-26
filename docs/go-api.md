@@ -1,6 +1,6 @@
 # Go API
 
-In a Go module, run `go get github.com/tetzng/typolice@v0.1.0`.
+In a Go module, run `go get github.com/tetzng/typolice@v0.2.0`.
 The v0.0.2 release predates the checker API.
 To try a complete example, save it as `example.go` outside the checkout.
 Run `go run /path/to/example.go` from your module or a typolice checkout.
@@ -58,7 +58,7 @@ before building maps from untrusted files.
 Use `checker.InspectAlias(alias)` to see the dictionary match for one
 whole alias and the reason for any suppression. It skips document checks.
 
-In the development checkout, use `checker.InspectOverlaps(text)` on a prose checker
+Use `checker.InspectOverlaps(text)` on a prose checker
 to inspect [partial overlaps](dictionaries.md#inspect-partial-overlaps).
 Each `Overlap` pairs two findings, `Selected` and `Skipped`, with zero-based byte
 offsets in the original text. Only `Selected` appears in ordinary dictionary results.
@@ -68,9 +68,9 @@ Literal and structured checkers return `nil`. Inspection skips optional document
 
 Use `WithFormat` on a prose checker for HTML text and alternative labels
 (`"html"`), Go comments (`"go"`), or JSON translation values (`"json"`).
-Development builds also accept [Go string literals](cli.md#check-go-string-literals)
+Since v0.2.0, you can also check [Go string literals](cli.md#check-go-string-literals)
 with `WithFormat("go-strings")` and [line comments in fragments](cli.md#check-line-comments-in-fragments)
-with `WithFormat("line-comments")`. Both options are unavailable in v0.1.0.
+with `WithFormat("line-comments")`.
 Call `CheckSource` so a parse failure cannot look like a clean check.
 
 ```go
@@ -144,7 +144,7 @@ column.
 
 ## Stream prose before EOF
 
-In the development checkout, use `ScanStream` with the same callback as `ScanLocated` for plain text
+Use `ScanStream` with the same callback as `ScanLocated` for plain text
 or Markdown. Each blank line or code block ends a paragraph. An open
 `ignore-start` range delays diagnostics until the closing paragraph ends
 or the input ends. A later directive can invalidate the range.

@@ -66,7 +66,7 @@ Using `--abbreviations=false` or `checker.WithoutAbbreviations()` keeps `GCP` in
 
 ## Normalize selected custom aliases
 
-In the development checkout, use `normalize` with `--prose` to compare Unicode variants
+Use `normalize` with `--prose` to compare Unicode variants
 for specific entries in project and command-line dictionaries.
 For example, save `{"Team":["Café"],"Product":["V2"],"Other":["V3"]}` as `team.json`.
 Use this project file.
@@ -98,7 +98,7 @@ In Go, set `Project.Normalize` to a `map[string][]string` and call `project.NewC
 
 ## Control spacing in prose
 
-The development checkout supports two optional settings for `--prose`.
+In v0.2.0, `--prose` supports two optional spacing settings.
 
 ```json
 {

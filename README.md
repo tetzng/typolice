@@ -18,12 +18,12 @@ With Go 1.26.0 or newer and the Go binary directory on your `PATH`,
 install the version used in these examples.
 
 ```sh
-go install github.com/tetzng/typolice/cmd/typolice@v0.1.0
+go install github.com/tetzng/typolice/cmd/typolice@v0.2.0
 typolice --version
 ```
 
-Expect `typolice v0.1.0`. You can also download a
-[release archive](https://github.com/tetzng/typolice/releases/tag/v0.1.0).
+Expect `typolice v0.2.0`. You can also download a
+[release archive](https://github.com/tetzng/typolice/releases/tag/v0.2.0).
 See [Installation](docs/installation.md) for verification, `@latest` and PATH setup.
 
 To try development changes instead, run these commands from a source checkout.
@@ -33,8 +33,8 @@ go install ./cmd/typolice
 typolice --version
 ```
 
-Both methods install the same command. See the [migration guide](docs/migration.md)
-if you used v0.0.2 or earlier.
+Both methods install the same command. See the [v0.2.0 upgrade notes](docs/v0.2.0.md#upgrading-from-v010)
+or the [migration guide](docs/migration.md) for v0.0.2 and earlier.
 
 ## Check a sentence
 
