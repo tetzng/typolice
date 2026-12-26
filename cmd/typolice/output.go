@@ -46,7 +46,7 @@ type report struct {
 	order      []byte
 }
 
-func (mode outputMode) makeReport(checker *typolice.Checker, label string, r io.Reader, limits *resultLimits) (report, bool, error) {
+func (mode outputMode) makeReport(checker *typolice.Checker, label string, r io.Reader, limits *resultLimits, summary *scanSummary) (report, bool, error) {
 	out := report{label: label, mode: mode}
 	seen := make(map[typolice.Diagnostic]uint64)
 	previous := 0
@@ -74,7 +74,9 @@ func (mode outputMode) makeReport(checker *typolice.Checker, label string, r io.
 		limits.seen++
 		out.total++
 		out.high = out.high || d.Confidence == typolice.HighConfidence
-		if limits.show() {
+		if summary != nil {
+			summary.add(d, label, pos, limits.maxResults)
+		} else if limits.show() {
 			store(d)
 			if mode.locations() {
 				out.order = binary.AppendVarint(out.order, int64(pos.Line))

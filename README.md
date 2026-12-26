@@ -81,6 +81,31 @@ incomplete even if the last match ends at EOF. Literal mode can read ahead
 by a window. Prose mode checks the entire current document before reporting
 its first match. A read error before the stop still discards all reports.
 
+### Group repeated suggestions
+
+Use `--summary` to see each input's count, then the count and first location of each distinct suggestion.
+For example, if `a.md` contains `Github Github` and `b.md` contains `Github`, the report groups all three matches.
+
+```bash
+$ typolice --summary --file a.md --file b.md
+a.md: 2
+b.md: 1
+3x a.md:1:1: [high spelling] "Github" -> "GitHub" (letter case)
+Total suggestions: 3
+Inputs: 2 checked (files: 2), 0 excluded, 0 failed, 0 incomplete
+```
+
+Use `--locations` without `--summary` to see every occurrence.
+With `--redact`, the summary groups suggestions by rule and confidence and shows only input labels and byte positions.
+`--max-results=N` keeps the first N groups and counts every occurrence.
+`--fail-on` includes hidden groups. Omit `--jsonl` and `--inspect` with `--summary`.
+
+The checked count includes empty files. A summary with no inputs reports zero checked and exits with status 0.
+Excluded inputs include paths skipped by the project and blank arguments or standard input skipped by the CLI.
+The incomplete count includes an input interrupted by `--stop-after` and any inputs left unread.
+On the first read failure, typolice writes coverage and the error to standard error.
+It exits with status 1 and prints no suggestions.
+
 ### Find a suggestion in the source
 
 Use `--locations` to show the source, line, and column with each explanation.
