@@ -105,19 +105,7 @@ func (doc *document) proseMatches(text string) ([]prose.Match, []SuppressionIssu
 		bomLen = len(utf8BOM)
 		text = text[bomLen:]
 	}
-	m := c.prose
-	if c.rules != nil {
-		m = m.WithFilter(func(alias, key, preferred string, literal bool) bool {
-			if !literal && len(c.rules.normalized) > 0 {
-				key = c.aliasKey(alias)
-			}
-			if c.acceptsAbbreviation(key) {
-				return false
-			}
-			custom := c.custom[key]
-			return !literal && custom || c.rules.suppression(alias, key, preferred, custom) != ""
-		})
-	}
+	m := c.proseMatcher()
 	var checks *documentChecks
 	if len(c.checks) > 0 {
 		checks = &documentChecks{Checker: c, source: text}
@@ -134,11 +122,7 @@ func (doc *document) proseMatches(text string) ([]prose.Match, []SuppressionIssu
 			return nil, nil, err
 		}
 	}
-	if c.skipAbbreviations {
-		hits = slices.DeleteFunc(hits, func(h prose.Match) bool {
-			return c.acceptsAbbreviation(c.aliasKey(h.Alias(text)))
-		})
-	}
+	hits = c.filterAbbreviations(text, hits)
 	if checks != nil {
 		hits, doc.reviews = checks.merge(text, hits)
 	}
@@ -154,6 +138,32 @@ func (doc *document) proseMatches(text string) ([]prose.Match, []SuppressionIssu
 		}
 	}
 	return hits, issues, nil
+}
+
+func (c *Checker) proseMatcher() *prose.Matcher {
+	m := c.prose
+	if c.rules != nil {
+		m = m.WithFilter(func(alias, key, preferred string, literal bool) bool {
+			if !literal && len(c.rules.normalized) > 0 {
+				key = c.aliasKey(alias)
+			}
+			if c.acceptsAbbreviation(key) {
+				return false
+			}
+			custom := c.custom[key]
+			return !literal && custom || c.rules.suppression(alias, key, preferred, custom) != ""
+		})
+	}
+	return m
+}
+
+func (c *Checker) filterAbbreviations(text string, hits []prose.Match) []prose.Match {
+	if c.skipAbbreviations {
+		hits = slices.DeleteFunc(hits, func(h prose.Match) bool {
+			return c.acceptsAbbreviation(c.aliasKey(h.Alias(text)))
+		})
+	}
+	return hits
 }
 
 func customAliases(overlays []map[string][]string) map[string]bool {
@@ -233,6 +243,11 @@ func (c *Checker) CheckSource(text string) ([]Diagnostic, []SuppressionIssue, er
 	}
 	doc := document{Checker: c}
 	hits, issues, err := doc.proseMatches(text)
+	return doc.diagnostics(text, hits, true), issues, err
+}
+
+func (doc *document) diagnostics(text string, hits []prose.Match, first bool) []Diagnostic {
+	c := doc.Checker
 	out := make([]Diagnostic, len(hits))
 	var lineEnd int
 	var review string
@@ -246,14 +261,14 @@ func (c *Checker) CheckSource(text string) ([]Diagnostic, []SuppressionIssue, er
 			start := lineEnd + strings.LastIndexByte(text[lineEnd:f.Start], '\n') + 1
 			line, _, _ := strings.Cut(text[start:], "\n")
 			lineEnd = start + len(line) + 1
-			if start == 0 {
+			if first && start == 0 {
 				line = strings.TrimPrefix(line, utf8BOM)
 			}
 			review = prose.ReviewReason(line)
 		}
 		out[i] = c.diagnose(f, h.Alias(text), review)
 	}
-	return out, issues, err
+	return out
 }
 
 func (c *Checker) diagnose(f Finding, alias, review string) Diagnostic {
