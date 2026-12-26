@@ -31,7 +31,7 @@ func TestPreviewRejectsUnsafeInputs(t *testing.T) {
 			t.Errorf("previewed %q: %q, %v", text, got, err)
 		}
 	}
-	for _, format := range []string{"", "json", "html", "go"} {
+	for _, format := range []string{"", "json", "html", "go", "go-strings"} {
 		other := NewChecker()
 		if format != "" {
 			var err error

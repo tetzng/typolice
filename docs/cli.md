@@ -34,7 +34,8 @@ For a set of files, choose [repository patterns](#check-files-in-a-repository).
 | --- | --- |
 | `--prose` | Use [word boundaries and Markdown protections](rules.md#check-plain-text). |
 | `--check NAME` | Enable a [named check](rules.md) in prose mode. Repeat for each check. |
-| `--format html`, `--format go`, `--format json` | Check one structured format in prose mode. See [HTML](#check-html), [Go](#check-go-comments), and [JSON](#check-json-translations). |
+| `--format html`, `--format go`, `--format json` | Check one structured format in prose mode. See [HTML](#check-html), [Go comments](#check-go-comments), and [JSON](#check-json-translations). |
+| `--format go-strings` | Check [Go string literals](#check-go-string-literals) in prose mode. Requires a development build. |
 | `--fold-width`, `--nfc`, `--check-glyphs` | Compare Unicode variants or review lookalikes in prose mode. See [Unicode comparisons](rules.md#unicode-comparisons). |
 | `--glossary developer`, `--as-of YYYY-MM-DD` | Add [developer names](rules.md#check-developer-names-for-a-document-date) in prose mode. The date requires the glossary. |
 | `--abbreviations=false` | Keep built-in abbreviations. Explicit aliases still apply. |
@@ -384,6 +385,27 @@ In Go, call `checker, err := typolice.NewProseChecker().WithFormat("go")`.
 Use `CheckSource`, `Scan`, or `ScanLocated` to receive parse errors.
 `Check` and `Diagnostics` return no findings on parse errors. Go comments always have
 `SafeToFix` set to `false`.
+
+## Check Go string literals
+
+In a development build, use `--prose --format go-strings` with a complete
+Go file. The v0.1.0 release only checks Go comments with `--format go`.
+
+```console
+$ printf 'package p\nvar s = "Try Github" // Gitlab\n' | typolice --prose --format go-strings --stdin
+Typo: Github, Preferred: GitHub
+Total typos found:  1
+```
+
+Typolice checks each literal separately, even in concatenations. It skips
+comments, import paths, and struct tags. It reads raw strings as written,
+including carriage returns. For double-quoted strings, it decodes escapes
+before checking prose and skips values that contain invalid UTF-8.
+Locations and typo text refer to the original source. For example,
+`Git\u0068ub` spans 11 bytes and suggests `GitHub`.
+
+Use `--redact` if matches could reveal sensitive text. The same parse
+errors and restrictions on automatic fixes apply as for [Go comments](#check-go-comments).
 
 ## Check JSON translations
 

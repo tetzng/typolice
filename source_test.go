@@ -44,6 +44,7 @@ func ExampleChecker_ScanLocated() {
 func TestCheckSourceRejectsPartialResults(t *testing.T) {
 	for _, tc := range []struct{ format, input string }{
 		{"go", "// Github\npackage private\nfunc ("},
+		{"go-strings", "package p\nvar s = \"Github\"\nvar x = \"private\\q\""},
 		{"json", `["Github", "private"`},
 	} {
 		checker, err := typolice.NewProseChecker().WithFormat(tc.format)

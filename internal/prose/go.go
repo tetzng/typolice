@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 var goDirective = regexp.MustCompile(`^(?:(?:line|extern|export)[ \t]|[a-z0-9]+:[a-z0-9]|[ \t]*(?:\+build\b|go:|nolint\b|lint:|#cgo\b|Code generated .* DO NOT EDIT\.))`)
@@ -82,4 +83,41 @@ func cgoPreambles(file *ast.File) map[*ast.CommentGroup]bool {
 		}
 	}
 	return preambles
+}
+
+// ScanGoStrings checks each Go string literal in isolation.
+func (m *Matcher) ScanGoStrings(source string) ([]Match, []Directive, error) {
+	files := token.NewFileSet()
+	file, err := parser.ParseFile(files, "", source, parser.SkipObjectResolution)
+	if err != nil {
+		return nil, nil, errors.New("invalid Go source")
+	}
+	var hits []Match
+	ast.PreorderStack(file, nil, func(node ast.Node, stack []ast.Node) bool {
+		lit, ok := node.(*ast.BasicLit)
+		if !ok || lit.Kind != token.STRING {
+			return true
+		}
+		switch stack[len(stack)-1].(type) {
+		case *ast.ImportSpec, *ast.Field:
+			return false // Import path or struct tag.
+		}
+		start := files.PositionFor(lit.Pos(), false).Offset + 1
+		var cursor messageCursor
+		if lit.Value[0] == '`' {
+			// The parser drops carriage returns from raw string literals.
+			cursor.raw, _, _ = strings.Cut(source[start:], "`")
+			cursor.value = cursor.raw
+		} else {
+			cursor.raw = lit.Value[1 : len(lit.Value)-1]
+			value, err := strconv.Unquote(lit.Value)
+			if err != nil || !utf8.ValidString(value) {
+				return false
+			}
+			cursor.value = value
+		}
+		hits = append(hits, m.scanMessage(&cursor, start)...)
+		return false
+	})
+	return hits, nil, nil
 }

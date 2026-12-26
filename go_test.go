@@ -106,3 +106,52 @@ var x = C.Github
 		t.Fatalf("unexpected findings %+v", got)
 	}
 }
+
+func TestGoStringRanges(t *testing.T) {
+	base := typolice.NewProseChecker(map[string][]string{"Escape": {"u0068"}})
+	checker, err := base.WithFormat("go-strings")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const header = "package p\r\nimport \"Github\"\r\n//line private:200\r\n" +
+		"type Github struct { Name string `json:\"Github\"`; Other int \"Github\" } // Github\r\n"
+	for _, tc := range []struct{ prefix, typo, suffix string }{
+		{"var Github = \"See ", "Github", "\""},
+		{"var x = `Try\r\n🍎 ", "Github", "\r\n`"},
+		{`func f(){ println("\U0001F34E \"\n`, `Git\u0068ub`, `\t") }`},
+		{`var x = "\xf0\x9f\x8d\x8e `, `\107it\x68ub`, `"`},
+		{`var x = "\u0060Github\u0060 https:\x2f\x2fexample.com/Github `, "Github", `"`},
+		{`var x = "Git" + "hub" + "\xff Github" + "`, "Github", `"`},
+		{"var x = `<!-- typolice:ignore-next-line spelling -- demo -->`\nvar y = `", "Github", "`"},
+	} {
+		source := header + tc.prefix + tc.typo + tc.suffix
+		start := len(header + tc.prefix)
+		got, issues, err := checker.CheckSource(source)
+		want := typolice.Finding{Start: start, End: start + len(tc.typo), Typo: tc.typo, Preferred: "GitHub"}
+		if err != nil || len(issues) > 0 || len(got) != 1 || got[0].Finding != want || got[0].SafeToFix {
+			t.Errorf("%q: got %+v, issues %+v, err %v", source, got, issues, err)
+		}
+	}
+}
+
+func TestGoStringChecks(t *testing.T) {
+	base, err := (typolice.Project{CheckGlyphs: true}).NewChecker(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checker, err := base.WithFormat("go-strings")
+	if err != nil {
+		t.Fatal(err)
+	}
+	checker, err = checker.WithChecks(typolice.RuleRepeatedWord)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const source = `package p
+var s = "word" + "word" + "\x47it\u200bHub \ntry\x20try"`
+	got := checker.Diagnostics(source)
+	if len(got) != 2 || got[0].RuleID != typolice.RuleGlyph || got[0].Reason != "invisible character U+200B at byte 6 of match" ||
+		got[1].RuleID != typolice.RuleRepeatedWord || got[1].Typo != `try\x20try` {
+		t.Fatalf("got %+v", got)
+	}
+}

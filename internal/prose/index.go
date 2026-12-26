@@ -192,7 +192,7 @@ func (n *node) ensure(key byte) *node {
 	return child
 }
 
-// Field bounds the original prose, comment, HTML token or decoded JSON value.
+// Field bounds the original prose, comment, HTML token or decoded string.
 // An inline exclusion splits a span without creating a new field.
 type Field struct {
 	Start, End int
@@ -210,7 +210,7 @@ func (m *document) field() Field {
 	return Field{Start: m.offset, End: m.offset + len(m.source), FenceBoundary: m.fenceBoundary, Quoted: m.quoted, html: m.html}
 }
 
-// WithSpan visits unprotected text and its offset. JSON offsets refer to the decoded message.
+// WithSpan visits unprotected text and its offset. Message offsets refer to the decoded string.
 // enterField isolates an HTML label or Go comment and returns a function to restore its surroundings.
 // resetHead discards checks performed before an explicit closing head tag.
 // reference supplies decoded HTML references and block breaks to context checks.

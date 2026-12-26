@@ -80,7 +80,7 @@ func (c Comparison) GlyphReason(raw, source, preferred string) string {
 	pos := edits.original(i)
 	r, _ := utf8.DecodeRuneInString(raw[pos:])
 	if raw != source {
-		cursor := jsonCursor{raw: source, value: raw}
+		cursor := messageCursor{raw: source, value: raw}
 		pos = cursor.original(pos)
 	}
 	return fmt.Sprintf("%s %U at byte %d of match", kind, r, pos)
