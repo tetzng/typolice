@@ -14,7 +14,6 @@ from pathlib import Path
 
 MODULE = "github.com/tetzng/typolice"
 CASK = "homebrew/Casks/typolice.rb"
-DOCUMENTS = ("LICENSE", "README.md", "THIRD_PARTY_NOTICES.txt")
 
 
 def require(condition, message):
@@ -60,10 +59,23 @@ def check_sbom(archive, digest, info, dependencies):
     require(checksum in packages.get(archive.name, {}).get("checksums", []), f"Wrong archive in {sbom}")
 
 
-def install(archive, directory):
+def release_documents():
+    docs = Path("docs")
+    require(docs.is_dir() and not docs.is_symlink(), "Expected a docs directory")
+    paths = [Path(name) for name in ("LICENSE", "README.md", "SECURITY.md", "THIRD_PARTY_NOTICES.txt")]
+    paths.extend(p for p in (Path("CONTRIBUTING.md"), Path("CHANGELOG.md")) if p.exists() or p.is_symlink())
+    paths.extend(docs.glob("*.md"))
+    documents = {}
+    for path in paths:
+        require(path.is_file() and not path.is_symlink(), f"Expected regular file at {path}")
+        documents[path.as_posix()] = path.read_bytes()
+    return documents
+
+
+def install(archive, directory, documents):
     windows = archive.suffix == ".zip"
     binary = directory / ("typolice.exe" if windows else "typolice")
-    expected = sorted((*DOCUMENTS, binary.name))
+    expected = sorted((*documents, binary.name))
     if windows:
         with zipfile.ZipFile(archive) as files:
             require(sorted(files.namelist()) == expected, f"Wrong archive members in {archive}")
@@ -78,8 +90,8 @@ def install(archive, directory):
                 require(item.isfile(), f"Non-file {item.name} in {archive}")
             require(files.getmember(binary.name).mode & 0o100, f"Bad executable in {archive}")
             contents = {name: files.extractfile(name).read() for name in expected}
-    for name in DOCUMENTS:
-        require(contents[name] and contents[name] == Path(name).read_bytes(), f"Wrong {name} in {archive}")
+    for name, data in documents.items():
+        require(data and contents[name] == data, f"Wrong {name} in {archive}")
     with open(binary, "xb", opener=lambda path, flags: os.open(path, flags, 0o700)) as output:
         output.write(contents[binary.name])
     return binary
@@ -135,13 +147,14 @@ def check_release(args, tmp):
     require(tuple(host) in targets, f"No host archive for {host}")
     check_cask(dist / CASK, version, targets, hashes)
 
+    documents = release_documents()
     toolchains = set()
     modified = set()
     for (system, arch), archive in targets.items():
         digest = hashes[archive.name]
         directory = tmp / f"{system}_{arch}"
         directory.mkdir()
-        binary = install(archive, directory)
+        binary = install(archive, directory, documents)
         info = json.loads(subprocess.check_output(["go", "version", "-m", "-json", binary]))
         require(info["Path"] == MODULE + "/cmd/typolice" and info["Main"]["Path"] == MODULE,
                 f"Wrong module in {archive}")

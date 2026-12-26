@@ -17,8 +17,10 @@ python3 scripts/check-release.py
 
 Expect six verified archives and one successful run on the host. The checker
 compares the SHA-256 manifest with the archives and their SPDX inventories.
-Each archive must contain one regular executable and exact copies of `LICENSE`,
-`README.md`, and `THIRD_PARTY_NOTICES.txt`.
+Each archive must contain one executable and exact copies of `LICENSE`,
+`README.md`, `SECURITY.md`, `THIRD_PARTY_NOTICES.txt`, and every `docs/*.md`
+file. Keep the `docs/` directory when you extract the archive so relative links
+work. The checker rejects missing, extra, duplicate, and non-file entries.
 
 The checker verifies each executable's package, OS, architecture, and Git
 revision. It compares dependency versions in each binary and SBOM with `go.mod`.

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import runpy
 import shutil
 import stat
 import subprocess
@@ -12,6 +13,9 @@ import unittest
 import warnings
 import zipfile
 from pathlib import Path
+
+
+CHECKER = Path(__file__).with_name("check-release.py").resolve()
 
 
 def sha256(path):
@@ -40,8 +44,11 @@ class ReleaseTest(unittest.TestCase):
         scratch = tempfile.TemporaryDirectory(dir=".")
         self.addCleanup(scratch.cleanup)
         self.root = Path(scratch.name)
-        for name in ("go.mod", "LICENSE", "README.md", "THIRD_PARTY_NOTICES.txt"):
-            shutil.copy(name, self.root)
+        shutil.copy("go.mod", self.root)
+        self.documents = runpy.run_path(str(CHECKER))["release_documents"]()
+        (self.root / "docs").mkdir()
+        for name, data in self.documents.items():
+            (self.root / name).write_bytes(data)
         self.dist = self.root / "dist"
         shutil.copytree("dist", self.dist, ignore=shutil.ignore_patterns("local-evidence"))
         self.cask = self.dist / "homebrew/Casks/typolice.rb"
@@ -49,7 +56,7 @@ class ReleaseTest(unittest.TestCase):
 
     def check(self, *flags, error=None):
         result = subprocess.run(
-            [sys.executable, Path(__file__).with_name("check-release.py").resolve(), *flags],
+            [sys.executable, CHECKER, *flags],
             cwd=self.root, capture_output=True, text=True,
         )
         if error is None:
@@ -87,6 +94,8 @@ class ReleaseTest(unittest.TestCase):
             (next(self.dist.glob("*.sbom.json")), "SHA-256"),
             (self.manifest, "SHA-256"),
             (self.root / "LICENSE", "Wrong LICENSE"),
+            (self.root / "SECURITY.md", "Wrong SECURITY.md"),
+            (self.root / "docs/release.md", "Wrong docs/release.md"),
             (self.root / "THIRD_PARTY_NOTICES.txt", "Wrong THIRD_PARTY_NOTICES.txt"),
         ):
             with self.subTest(path=path.name):
@@ -159,19 +168,23 @@ class ReleaseTest(unittest.TestCase):
             archive = next(self.dist.glob(f"*.{ext}"))
             original = archive.read_bytes()
             executable = "typolice.exe" if ext == "zip" else "typolice"
-            for name in (executable, "LICENSE", "THIRD_PARTY_NOTICES.txt"):
-                for duplicate in (True, False):
-                    with self.subTest(archive=ext, member=name, duplicate=duplicate):
-                        old = sha256(archive)
-                        names = [executable, "LICENSE", "THIRD_PARTY_NOTICES.txt", "README.md"]
-                        if duplicate:
-                            names.append(name)
-                        write_archive(archive, names, link=None if duplicate else name)
-                        self.update_digest(archive, old)
-                        self.check(error="Wrong archive members" if duplicate else f"Non-file {name}")
-                        old = sha256(archive)
-                        archive.write_bytes(original)
-                        self.update_digest(archive, old)
+            names = [executable, *self.documents]
+            cases = [
+                ("missing", [n for n in names if n != "docs/release.md"], None),
+                ("extra", [*names, "docs/extra.md"], None),
+            ]
+            for name in (executable, "LICENSE", "THIRD_PARTY_NOTICES.txt", "docs/release.md"):
+                cases.append((f"duplicate {name}", [*names, name], None))
+                cases.append((f"symlink {name}", names, name))
+            for case, members, link in cases:
+                with self.subTest(archive=ext, case=case):
+                    old = sha256(archive)
+                    write_archive(archive, members, link)
+                    self.update_digest(archive, old)
+                    self.check(error=f"Non-file {link}" if link else "Wrong archive members")
+                    old = sha256(archive)
+                    archive.write_bytes(original)
+                    self.update_digest(archive, old)
 
 
 if __name__ == "__main__":

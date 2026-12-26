@@ -486,7 +486,7 @@ Typo: postgres95, Preferred: Postgres95
 Total typos found:  1
 ```
 
-The [glossary](internal/prose/glossary.go) records each source, check date, and coverage period.
+The [glossary](https://github.com/tetzng/typolice/blob/main/internal/prose/glossary.go) records each source, check date, and coverage period.
 These dates define when typolice checks a spelling. They do not specify product launch dates.
 
 - In 1995, check `Postgres95`. Skip the 1996 transition year.
@@ -890,7 +890,7 @@ Custom dictionaries can add both rows and columns. See the
 
 ## Development
 
-Use the [Go version in CI](.github/workflows/ci.yml) and install [arbitre 3.1.0](https://github.com/jdx/arbitre/releases/tag/v3.1.0)
+Use the [Go version in CI](https://github.com/tetzng/typolice/blob/main/.github/workflows/ci.yml) and install [arbitre 3.1.0](https://github.com/jdx/arbitre/releases/tag/v3.1.0)
 and [golangci-lint 2.16.0](https://github.com/golangci/golangci-lint/releases/tag/v2.16.0).
 Install govulncheck and put your Go binary directory on `PATH`.
 
@@ -914,7 +914,7 @@ Use repeated local runs for timing comparisons.
 
 ### Review built-in names
 
-Edit [data/preferred.json](data/preferred.json) to change prose mode.
+Edit [data/preferred.json](https://github.com/tetzng/typolice/blob/main/data/preferred.json) to change prose mode.
 Add each spelling once. Use `services` for names that accept both AWS and Amazon prefixes.
 Use `general` for other names. The matcher derives case and spacing variants.
 Keep `data/format_variants.json` and `data/aws_service_names.json` frozen for the default literal mode.
