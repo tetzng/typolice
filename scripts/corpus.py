@@ -7,7 +7,9 @@ from http.client import HTTPSConnection, HTTPException
 import json
 from pathlib import Path
 import re
+from socket import timeout
 import sys
+import time
 from urllib.parse import quote, urlsplit
 
 
@@ -16,6 +18,10 @@ HOST = "raw.githubusercontent.com"
 MAX_BYTES = 256 * 1024
 # Pairs, documents, and pull requests per split.
 EXPECTED = {"development": (56, 49, 47), "evaluation": (35, 30, 28)}
+
+
+class CorpusError(ValueError):
+    """A public diagnosis without source text, paths or exception details."""
 
 
 def counts(rows):
@@ -73,15 +79,34 @@ def sources():
 
 
 def fetch(url):
-    with closing(HTTPSConnection(HOST, timeout=15)) as connection:
-        connection.request("GET", urlsplit(url).path)
-        with connection.getresponse() as response:
-            if response.status != 200:
-                raise ValueError("source unavailable")
-            data = response.read(MAX_BYTES + 1)
-            if len(data) > MAX_BYTES or response.length:
-                raise ValueError("oversized or incomplete source")
-            return data
+    for attempt, delay in enumerate((1, 2, None), start=1):
+        try:
+            with closing(HTTPSConnection(HOST, timeout=15)) as connection:
+                connection.request("GET", urlsplit(url).path)
+                with connection.getresponse() as response:
+                    status = response.status
+                    if status == 200:
+                        data = response.read(MAX_BYTES + 1)
+                        if len(data) > MAX_BYTES or response.length:
+                            reason = "invalid size or incomplete response"
+                            break
+                        return data
+                    if type(status) is not int or not 100 <= status <= 599:
+                        raise ValueError
+                    reason = f"HTTP {status}"
+                    if (status not in (408, 429, 500, 502, 503, 504)
+                            or response.getheader("Retry-After") is not None):
+                        break
+        except (TimeoutError, timeout):
+            reason = "timeout"
+        except ConnectionResetError:
+            reason = "connection reset"
+        except (OSError, HTTPException, ValueError):
+            reason = "transport error"
+            break
+        if delay is not None:
+            time.sleep(delay)
+    raise CorpusError(f"Corpus transfer failed ({reason}, attempt {attempt})")
 
 
 def correction(row, before, after):
@@ -98,6 +123,7 @@ def correction(row, before, after):
 
 def load():
     """Return (metadata, before, after) triples in manifest order or fail as a unit."""
+    stage = "manifest"
     try:
         rows = sources()
         requests = {}
@@ -107,7 +133,12 @@ def load():
                 requests.setdefault(url, []).append((i, side, row[number]))
 
         def read_document(url):
-            data = fetch(url)
+            try:
+                data = fetch(url)
+            except CorpusError as error:
+                first, side, _ = requests[url][0]
+                revision = "after" if side else "before"
+                raise CorpusError(f"{error} at manifest line {first + 1} ({revision})") from None
             lines = data.split(b"\n", max(n for _, _, n in requests[url]))
             selected = {}
             for i, side, n in requests[url]:
@@ -119,19 +150,22 @@ def load():
                 selected[i, side] = line
             return selected
 
+        stage = "row verification"
         lines = {}
         with ThreadPoolExecutor(max_workers=4) as pool:
             for selected in pool.map(read_document, requests):
                 lines.update(selected)
         return [correction(row, lines[i, 0], lines[i, 1]) for i, row in enumerate(rows)]
-    except (OSError, HTTPException, ValueError, TypeError, LookupError, AttributeError, OverflowError):
-        raise ValueError("Corpus verification failed") from None
+    except CorpusError:
+        raise
+    except (OSError, ValueError, TypeError, LookupError, AttributeError, OverflowError, RecursionError):
+        raise CorpusError(f"Corpus {stage} failed") from None
 
 
 def main():
     try:
         rows = [row for row, _, _ in load()]
-    except ValueError as error:
+    except CorpusError as error:
         sys.exit(str(error))
     pairs, docs, prs = counts(rows)
     print(f"examples={2 * pairs} pairs={pairs} documents={docs} pull_requests={prs}")
