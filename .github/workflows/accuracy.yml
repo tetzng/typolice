@@ -33,8 +33,11 @@ jobs:
         run: |
           python3 scripts/test-corpus.py
           python3 scripts/test-accuracy.py
+      - name: Build the accuracy scorer
+        shell: bash
+        run: go build -mod=readonly -o "$RUNNER_TEMP/evaluate" ./internal/evaluate
       - name: Compare historical corrections and generated examples with the baseline
         shell: bash
         run: |
           set -o pipefail
-          python3 -u scripts/accuracy.py 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -u scripts/accuracy.py --scorer "$RUNNER_TEMP/evaluate" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"

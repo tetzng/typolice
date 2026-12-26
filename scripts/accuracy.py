@@ -2,6 +2,7 @@
 
 import argparse
 from collections import defaultdict
+from contextlib import contextmanager
 import json
 from pathlib import Path
 import re
@@ -20,6 +21,17 @@ PROFILES = {
     "policy": ["-near-spelling", "-developer"],
     "configured": ["-near-spelling", "-developer"],
 }
+
+
+@contextmanager
+def checking(stage):
+    try:
+        yield
+    except corpus.CorpusError as error:
+        sys.exit(str(error))
+    except (OSError, ValueError, TypeError, LookupError, AttributeError, OverflowError,
+            RuntimeError, subprocess.SubprocessError):
+        sys.exit(f"Accuracy {stage} failed")
 
 
 def pair(row, before, after, configured, markdown_code):
@@ -112,7 +124,8 @@ def evaluate(scorer, markdown_code):
                 summary(name, group, values, docs, pairs)
             results.update({f"{name}/{key}": v for key, v in scores.items()})
     for split in ("tuning", "held-out"):
-        examples = generated(split)
+        with checking("fixtures"):
+            examples = generated(split)
         for profile in ("prose", "near", "configured"):
             name = f"generated/{split}/{profile}"
             scores = score(scorer, profile, examples)
@@ -154,21 +167,20 @@ def main():
     mode.add_argument("--write-baseline", type=Path, metavar="PATH")
     mode.add_argument("--report-only", action="store_true")
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory() as directory:
+    with checking("scorer"), tempfile.TemporaryDirectory() as directory:
         scorer = args.scorer or Path(directory) / "evaluate"
         if not args.scorer:
-            subprocess.run(["go", "build", "-mod=readonly", "-o", scorer, "./internal/evaluate"],
-                           cwd=ROOT, check=True, capture_output=True)
+            with checking("scorer build"):
+                subprocess.run(["go", "build", "-mod=readonly", "-o", scorer, "./internal/evaluate"],
+                               cwd=ROOT, check=True, capture_output=True)
         results = evaluate(scorer.resolve(), args.markdown_code)
-    if args.write_baseline:
-        lines = (json.dumps([k, *v], separators=(",", ":")) + "\n" for k, v in sorted(results.items()))
-        args.write_baseline.write_text("".join(lines), encoding="utf-8")
-    elif not args.report_only:
-        compare(results, args.baseline)
+    with checking("baseline"):
+        if args.write_baseline:
+            lines = (json.dumps([k, *v], separators=(",", ":")) + "\n" for k, v in sorted(results.items()))
+            args.write_baseline.write_text("".join(lines), encoding="utf-8")
+        elif not args.report_only:
+            compare(results, args.baseline)
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except (OSError, ValueError, TypeError, LookupError, subprocess.SubprocessError):
-        sys.exit("Accuracy check failed. Check source availability, scorer, fixtures and baseline.")
+    main()

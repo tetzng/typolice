@@ -35,8 +35,17 @@ examples=182 pairs=91 documents=79 pull_requests=75
 The loader sends anonymous HTTPS requests to `raw.githubusercontent.com`.
 GitHub sees your IP address and the requested paths. The loader uses up
 to four workers, a 15-second socket timeout, and a 256 KiB limit per file.
-It rejects redirects and fails the entire run if a source is unavailable
-or a pair fails verification.
+After a timeout, a connection reset or HTTP 408, 429, 500, 502, 503 or 504,
+the loader retries just that document. It waits one second before the
+second attempt and two seconds before the third. If an HTTP error includes
+`Retry-After`, the loader stops to avoid retrying too soon.
+Redirects, invalid certificates, oversized files and failed content checks
+also stop the run. The loader never scores a partial set.
+
+For a failed transfer, look up the reported line in `sources.jsonl`.
+The message identifies the first row that needs the document and whether
+it uses the parent revision (before) or the correction (after). It omits
+URLs, source text and exception details.
 
 A Python script in `scripts/` can call `corpus.load()` after `import corpus`.
 It returns a list of `(metadata, before, after)` tuples in manifest order.
@@ -77,6 +86,9 @@ and avoid extrapolating them to whole documents.
 ## Compare the results
 
 The Accuracy job runs on pull requests and pushes to main. Use Python 3.10 or later.
+CI builds the scorer in a separate step. The comparison reports which
+stage failed, including manifest loading, transfer, row verification,
+scoring, generated fixtures or baseline handling.
 Run these commands from the repository root to reproduce the checks. The first two
 tests work offline. The last command needs the Go toolchain, the module
 dependencies and access to the pinned public sources.
