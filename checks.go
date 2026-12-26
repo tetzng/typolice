@@ -60,6 +60,7 @@ type review struct {
 }
 
 type documentChecks struct {
+	html  prose.HTMLContext
 	field prose.Field
 	*Checker
 	message     *prose.Message

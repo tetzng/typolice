@@ -110,3 +110,26 @@ func TestReleaseNeedsCompleteLine(t *testing.T) {
 		}
 	}
 }
+
+func TestHTMLVersionInlineContext(t *testing.T) {
+	c, err := versionChecker(t, typolice.Project{}).WithFormat("html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, src := range []string{
+		`<p>Version: v1..2 <em>for macOS</em></p><p><strong>Current</strong> Release: v1..2</p>`,
+		`<p>HTTP 2<em>.1</em> and OAuth2.0<span>.1</span></p>`,
+		`<p>HTTP 2.<em>1</em> and OAuth2.0<span>.</span>1</p>`,
+		`<p>my<em>HTTP 2</em> and OAuth2.0<span>Client</span></p>`,
+		`<p>HTTP 2&#46;1 and OAuth2.0&#46;1</p>`,
+	} {
+		if got := c.Check(src); len(got) != 0 {
+			t.Errorf("%s: %+v", src, got)
+		}
+	}
+	const src = `<p> <span hidden>old</span><strong>Version: v3..4</strong> </p><div><b>HTTP 2</b> and <i>OAuth2.0</i>.</div>`
+	got := c.Check(src)
+	if len(got) != 3 || got[0].Typo != "v3..4" || got[1].Typo != "HTTP 2" || got[2].Typo != "OAuth2.0" {
+		t.Errorf("%s: %+v", src, got)
+	}
+}

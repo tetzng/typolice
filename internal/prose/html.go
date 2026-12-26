@@ -253,6 +253,12 @@ func (m *document) visitHTMLContext(text string, left, right int) {
 }
 
 func (m *Matcher) scanHTMLText(raw string, start int, context htmlContext, hits []Match) []Match {
+	if m.observeHTML != nil {
+		if context == htmlText {
+			m.observeHTML(raw, start)
+		}
+		return hits
+	}
 	if context == htmlAttribute && m.enterField != nil {
 		defer m.enterField(start)()
 	}

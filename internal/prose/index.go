@@ -12,14 +12,15 @@ import (
 
 // Matcher holds a read-only index safe for concurrent scans.
 type Matcher struct {
-	visit      func(string, int, *Message, Field)
-	enterField func(int) func()
-	resetHead  func()
-	reference  func(string, int)
-	comparison Comparison
-	root       node
-	literal    node
-	skip       func(alias, key, preferred string, literal bool) bool
+	observeHTML func(string, int)
+	visit       func(string, int, *Message, Field)
+	enterField  func(int) func()
+	resetHead   func()
+	reference   func(string, int)
+	comparison  Comparison
+	root        node
+	literal     node
+	skip        func(alias, key, preferred string, literal bool) bool
 }
 
 type node struct {
@@ -163,9 +164,12 @@ func (n *node) ensure(key byte) *node {
 // An inline exclusion splits a span without creating a new field.
 type Field struct {
 	Start, End int
+	HTML       bool
 }
 
-func (m *document) field() Field { return Field{m.offset, m.offset + len(m.source)} }
+func (m *document) field() Field {
+	return Field{m.offset, m.offset + len(m.source), m.html == htmlText}
+}
 
 // WithSpan visits unprotected text and its offset. JSON offsets refer to the decoded message.
 // enterField isolates an HTML label or Go comment and returns a function to restore its surroundings.
