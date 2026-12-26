@@ -32,7 +32,7 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-const usage = "Usage: typolice [--config PATH] [--prose [--check NAME] [--glossary developer [--as-of YYYY-MM-DD]] [--format html|go|json] [--fold-width] [--nfc] [--check-glyphs]] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--emit-baseline | --baseline PATH] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
+const usage = "Usage: typolice [--config PATH] [--prose [--check NAME] [--glossary developer [--as-of YYYY-MM-DD]] [--format html|go|json] [--fold-width] [--nfc] [--check-glyphs]] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--emit-baseline | --baseline PATH] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]\n       typolice --import-glossary PATH"
 
 func positiveLimit(dst *int) func(string) error {
 	return func(value string) error {
@@ -66,6 +66,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	})
 	summary := flagSet.Bool("summary", false, "Group repeated suggestions and show input counts")
 	jsonl := flagSet.Bool("jsonl", false, "Write one JSON object per suggestion")
+	var importPath string
+	flagSet.Func("import-glossary", "Convert a glossary CSV at this `path` to a candidate dictionary on stdout", func(value string) error {
+		if importPath != "" || strings.TrimSpace(value) == "" {
+			return errors.New("expected one glossary path")
+		}
+		importPath = value
+		return nil
+	})
 	var inspect string
 	flagSet.Func("inspect", "Show the winning dictionary and rule for one whole `alias`", func(value string) error {
 		if inspect != "" || strings.TrimSpace(value) == "" {
@@ -163,6 +171,16 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	remainingArgs, err := positionalText(flagSet, args)
 	if err != nil {
 		return fail("%v\n", err)
+	}
+
+	if importPath != "" {
+		if flagSet.NFlag() != 1 || len(remainingArgs) != 0 {
+			return fail("use --import-glossary alone\n")
+		}
+		if err := importGlossary(importPath, stdout, stderr); err != nil {
+			return fail("glossary: %v\n", err)
+		}
+		return 0
 	}
 
 	if len(checks) > 0 && inspect != "" {
