@@ -304,6 +304,27 @@ even if a project sets its confidence to `high`.
 
 In Go, set `typolice.Project{FoldWidth: true, NFC: true}` and call `project.NewChecker(true, overlays...)`.
 Both options require prose mode.
+
+Use `--prose --check-glyphs` to review lookalikes and invisible characters in built-in names.
+In Go, set `typolice.Project{CheckGlyphs: true}` and call `project.NewChecker(true)`.
+
+```bash
+$ typolice --prose --check-glyphs --explain "0penAI"
+[review glyph] "0penAI" -> "OpenAI" (digit/letter lookalike U+0030 at byte 0 of match)
+Total suggestions: 1
+```
+
+The `glyph` rule checks for these characters.
+
+- Zero-width spaces and joiners, word joiners, soft hyphens, and U+FEFF inside a name.
+- U+2010 through U+2014, U+2212, and U+FF0D in place of an ASCII hyphen, as in `AWS X‑Ray`.
+- `0` in place of `O`, `O` in place of `0`, and `1` in place of `I` or `l` when the next letter is unambiguous.
+
+The rest of the name must match a preferred spelling, including spaces, apart from ASCII case and any enabled Unicode comparisons.
+Custom aliases keep their usual precedence. Use `--explain` to see the first suspect character
+and its zero-based byte offset within the original match. Glyph suggestions always require review,
+even if you set `"glyph": "high"`. They never qualify for automatic fixes.
+
 For ordinary prose, use `typolice.NewProseChecker(overlays...)` with `Check` or `Findings`.
 Offsets refer to the original bytes. Malformed UTF-8 interrupts a built-in name.
 Prose mode skips ASCII URLs, email addresses, mentions, and paths with slashes or backslashes.
@@ -465,7 +486,7 @@ Allowing an override of `Github` itself keeps the built-in suggestion disabled.
 Setting `"abbreviation": "off"` lets a custom `GC` alias match inside `GCP`.
 Using `--abbreviations=false` or `checker.WithoutAbbreviations()` keeps `GCP` intact unless a custom alias matches it exactly.
 
-Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, and `custom`.
+Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, and `glyph`.
 Lowering confidence prevents a fix. Raising confidence never makes a suggestion eligible for a fix.
 
 In Go, use `typolice.Project` with decoded dictionaries. Its `Allow` map takes an alias as the key

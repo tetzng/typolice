@@ -66,10 +66,11 @@ func (m *document) longest(text string, start int) (best Match, correct bool) {
 		return best, false
 	}
 	var closeAt, width int
+	var glyph bool
 	n := &m.root
 	var local [8]int
 	gaps := local[:0]
-	for pos, depth := start, 0; pos < len(text); depth++ {
+	for pos, depth := start, 0; pos < len(text); {
 		if text[pos] == '*' && width == 0 {
 			closeAt, width = emphasis(text, pos)
 			end := closeAt + width
@@ -78,15 +79,27 @@ func (m *document) longest(text string, start int) (best Match, correct bool) {
 			}
 			pos += width
 		}
-		n = n.next(fold(text[pos]))
-		if n == nil {
+		next, size := n.next(fold(text[pos])), 1
+		if next == nil && m.comparison.CheckGlyphs && width == 0 {
+			next, size = n.glyph(text[pos:])
+			glyph = true
+		}
+		if next == nil {
 			break
 		}
-		pos++
+		pos += size
+		if next == n {
+			// An invisible character can precede a space in the name.
+			// Glyph checks the original spacing against the preferred form.
+			pos = skipSpaces(text, pos)
+			continue
+		}
+		n = next
+		depth++
 		if pos == closeAt {
 			pos += width
 		}
-		if n.term != nil && pos >= closeAt && n.term.accepts(text[start:pos], gaps) &&
+		if n.term != nil && pos >= closeAt && n.term.accepts(text[start:pos], gaps, glyph) &&
 			(pos == len(text) || !wordAfter(text[pos:]) && (text[pos] != '*' || !joinsName(text, pos))) {
 			alias := m.original(start, pos)
 			raw := alias
@@ -102,14 +115,18 @@ func (m *document) longest(text string, start int) (best Match, correct bool) {
 			break
 		}
 		if end := skipSpaces(text, pos); end != pos {
-			gaps = append(gaps, depth+1)
+			gaps = append(gaps, depth)
 			pos = end
 		}
 	}
 	return best, correct
 }
 
-func (t *term) accepts(raw string, gaps []int) bool {
+func (t *term) accepts(raw string, gaps []int, glyph bool) bool {
+	if glyph {
+		_, kind := Glyph(raw, t.preferred)
+		return kind != ""
+	}
 	if t.exact != "" {
 		return raw == t.exact
 	}

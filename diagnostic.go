@@ -18,11 +18,12 @@ const (
 	RuleRename       RuleID = "rename"
 	RuleAmbiguous    RuleID = "ambiguous"
 	RuleCustom       RuleID = "custom"
+	RuleGlyph        RuleID = "glyph"
 )
 
 func (id RuleID) valid() bool {
 	switch id {
-	case RuleSpelling, RuleAWSPrefix, RuleAbbreviation, RuleRename, RuleAmbiguous, RuleCustom:
+	case RuleSpelling, RuleAWSPrefix, RuleAbbreviation, RuleRename, RuleAmbiguous, RuleCustom, RuleGlyph:
 		return true
 	}
 	return false
@@ -137,7 +138,14 @@ func (c *Checker) CheckDocument(text string) ([]Diagnostic, []SuppressionIssue) 
 
 func (c *Checker) diagnose(f Finding, review string) Diagnostic {
 	key := c.aliasKey(f.Typo)
-	id, confidence, reason := c.explain(key, f.Preferred)
+	id := c.rules.ruleID(key, f.Preferred, c.custom[key])
+	if id == RuleGlyph {
+		return Diagnostic{
+			Finding: f, RuleID: id, Confidence: NeedsReview,
+			Reason: c.rules.comparison.GlyphReason(f.Typo, f.Preferred),
+		}
+	}
+	confidence, reason := explain(id, key, f.Preferred)
 	if c.prose != nil {
 		switch {
 		case key != f.Typo:
@@ -160,10 +168,16 @@ func (c *Checker) diagnose(f Finding, review string) Diagnostic {
 	}
 }
 
-func ruleID(alias, preferred string, custom bool) RuleID {
-	switch {
-	case custom:
+func (r *projectRules) ruleID(alias, preferred string, custom bool) RuleID {
+	if custom {
 		return RuleCustom
+	}
+	if r != nil && r.comparison.CheckGlyphs {
+		if _, kind := prose.Glyph(alias, preferred); kind != "" {
+			return RuleGlyph
+		}
+	}
+	switch {
 	case alias == "GCP":
 		return RuleAbbreviation
 	case alias == "Google Cloud Platform":
@@ -181,22 +195,21 @@ func ruleID(alias, preferred string, custom bool) RuleID {
 	return RuleSpelling
 }
 
-func (c *Checker) explain(alias, preferred string) (RuleID, Confidence, string) {
-	id := ruleID(alias, preferred, c.custom[alias])
+func explain(id RuleID, alias, preferred string) (Confidence, string) {
 	switch id {
 	case RuleCustom:
-		return id, NeedsReview, "custom dictionary entry"
+		return NeedsReview, "custom dictionary entry"
 	case RuleAbbreviation:
-		return id, NeedsReview, "expand the abbreviation if your style guide requires it"
+		return NeedsReview, "expand the abbreviation if your style guide requires it"
 	case RuleRename:
-		return id, NeedsReview, "keep the former name in historical references"
+		return NeedsReview, "keep the former name in historical references"
 	case RuleAmbiguous:
-		return id, NeedsReview, "check whether this refers to the company"
+		return NeedsReview, "check whether this refers to the company"
 	case RuleAWSPrefix:
 		prefix, service, _ := strings.Cut(preferred, " ")
-		return id, HighConfidence, service + " uses the " + prefix + " prefix"
+		return HighConfidence, service + " uses the " + prefix + " prefix"
 	}
-	return id, HighConfidence, spellingReason(alias, preferred)
+	return HighConfidence, spellingReason(alias, preferred)
 }
 
 func spellingReason(raw, preferred string) string {

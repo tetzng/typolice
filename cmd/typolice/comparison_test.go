@@ -7,7 +7,7 @@ import (
 )
 
 func TestComparisonCLI(t *testing.T) {
-	for _, flag := range []string{"--fold-width", "--nfc"} {
+	for _, flag := range []string{"--fold-width", "--nfc", "--check-glyphs"} {
 		var out, stderr bytes.Buffer
 		if code := run([]string{flag, "private"}, nil, &out, &stderr); code != 1 || out.Len() != 0 || !strings.Contains(stderr.String(), "--prose") {
 			t.Fatalf("%s: exit %d, out %q, err %q", flag, code, out.String(), stderr.String())
@@ -28,6 +28,24 @@ func TestComparisonCLI(t *testing.T) {
 	}
 	got, code = executeCLI(t, append(flags, "--redact", "--fail-on=review", "ＧｉｔＨｕｂ Cafe\u0301"), "")
 	if code != 2 || strings.Contains(got, "Ｇ") || strings.Contains(got, "Caf") || strings.Contains(got, "Coffee") {
+		t.Fatalf("exit %d, got %q", code, got)
+	}
+}
+
+func TestGlyphCLI(t *testing.T) {
+	flags := []string{"--prose", "--check-glyphs"}
+	got, code := executeCLI(t, append(flags, "--inspect", "Git\u200bHub"), "")
+	if code != 0 || got != "prose: general\n[review glyph] \"Git\\u200bHub\" -> \"GitHub\" (invisible character U+200B at byte 3 of match)\n" {
+		t.Fatalf("exit %d, got %q", code, got)
+	}
+	const text = "👩‍💻 0penAI"
+	got, code = executeCLI(t, append(flags, "--fail-on=high", "--redact", text), "")
+	if code != 0 || got != "[review glyph] byte 13\nTotal suggestions: 1\n" {
+		t.Fatalf("exit %d, got %q", code, got)
+	}
+	cfg := projectFile(t, t.TempDir(), "config.json", `{"rules":{"glyph":"off"}}`)
+	got, code = executeCLI(t, append(flags, "--config", cfg, "--jsonl", text), "")
+	if code != 0 || got != "" {
 		t.Fatalf("exit %d, got %q", code, got)
 	}
 }

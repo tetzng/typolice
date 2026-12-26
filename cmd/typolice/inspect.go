@@ -34,6 +34,7 @@ func (output outputMode) inspectAlias(out io.Writer, alias string, checker *typo
 		{"general", typolice.Project{SkipAWS: true}, project.SkipGeneral},
 	} {
 		group.only.FoldWidth, group.only.NFC = project.FoldWidth, project.NFC
+		group.only.CheckGlyphs = project.CheckGlyphs
 		builtin, err := group.only.NewChecker(prose)
 		if err != nil {
 			return err
