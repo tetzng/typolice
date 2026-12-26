@@ -11,4 +11,4 @@ Use a small synthetic example. Remove credentials, private text, and confidentia
 ## Supported Go versions
 
 Use the latest patch release of a [Go version supported by the Go team](https://go.dev/doc/devel/release#policy).
-The minimum in `go.mod` sets the build requirement. [CI](.github/workflows/ci.yml) checks one pinned Go version.
+The minimum in `go.mod` sets the build requirement. [CI](https://github.com/tetzng/typolice/blob/main/.github/workflows/ci.yml) checks one pinned Go version.

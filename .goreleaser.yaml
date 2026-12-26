@@ -14,7 +14,12 @@ archives:
     format_overrides:
       - goos: windows
         formats: [zip]
-    files: [LICENSE, README.md, THIRD_PARTY_NOTICES.txt]
+    files:
+      - LICENSE
+      - README.md
+      - SECURITY.md
+      - THIRD_PARTY_NOTICES.txt
+      - docs/*.md
 
 sboms:
   - artifacts: archive
