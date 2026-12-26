@@ -52,6 +52,10 @@ jobs:
           "$RUNNER_TEMP/typolice" --prose --glob 'docs/**/*.md' --redact --fail-on=high
 ```
 
+The [typolice repository](https://github.com/tetzng/typolice/blob/main/.github/workflows/typolice.yml)
+runs this example on its own pull requests. The tool uses the pinned
+release, even when the pull request changes the CLI.
+
 Adjust the quoted glob to match your repository. If no text files match,
 the job fails. To reproduce the check in a local typolice development
 checkout, build the current source and check its own docs.
