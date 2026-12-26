@@ -1,5 +1,8 @@
 # Migrate from v0.0.x to v0.1.0
 
+Already using v0.1.0? See [the v0.2.0 upgrade notes](v0.2.0.md#upgrading-from-v010)
+for the new options and changes to existing checks.
+
 Keep the old executable in a separate directory while testing the
 [development build](installation.md). Compare results on a copy of
 representative files before changing CI or enabling corrections.
