@@ -265,3 +265,22 @@ func TestHTMLRepeatAndHeadIsolation(t *testing.T) {
 		}
 	}
 }
+
+func TestRepeatedWordsAfterAbbreviatedYear(t *testing.T) {
+	base, err := typolice.NewProseChecker().WithFormat("html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := withRepeatedWords(t, base)
+	for _, mark := range []string{"'", "&apos;", "&#39;"} {
+		for _, wrap := range [][2]string{{" ", ""}, {"&nbsp;", ""}, {" <b>", "</b>"}} {
+			for _, start := range []string{"", "...", "(", "「", "&hellip;"} {
+				src := "<p>In the " + mark + "90s, first first say" + wrap[0] + mark + start + "second second" + mark + wrap[1] + " now now.</p>"
+				got := c.Findings(src)
+				if len(got) != 2 || got[0].Typo != "first first" || got[1].Typo != "now now" {
+					t.Errorf("%q: %+v", src, got)
+				}
+			}
+		}
+	}
+}

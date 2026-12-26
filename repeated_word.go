@@ -2,6 +2,7 @@ package typolice
 
 import (
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/tetzng/typolice/internal/prose"
@@ -97,24 +98,45 @@ func (d *documentChecks) flushRepeats() {
 // Track each quote type independently. An unpaired apostrophe must not
 // prevent a later double-quoted phrase from getting its own boundaries.
 func (q *lineQuote) mark(r rune, source string, at, size int) {
-	if first, ok := q.open[r]; ok {
-		if r != '\'' && r != '’' && r != '"' || prose.WordEnd(source, prose.MarkEnd(source, at, size)) {
-			q.pending = q.pending[:first]
-			delete(q.open, r)
-			for mark, start := range q.open {
-				if start > first {
-					delete(q.open, mark)
-				}
+	if first, ok := q.open[r]; ok && canCloseQuote(r, source, at, size) {
+		q.pending = q.pending[:first]
+		delete(q.open, r)
+		for mark, start := range q.open {
+			if start > first {
+				delete(q.open, mark)
 			}
-			return
 		}
+		return
 	}
 	closer := quoteEnds[r]
 	if closer == 0 || (r == '\'' || r == '"') && !prose.MarkStart(source, at) {
+		return
+	}
+	if r == '\'' && abbreviatedDecade(source[prose.MarkEnd(source, at, size):]) {
 		return
 	}
 	if q.open == nil {
 		q.open = make(map[rune]int)
 	}
 	q.open[closer] = len(q.pending)
+}
+
+func canCloseQuote(r rune, source string, at, size int) bool {
+	if r != '\'' && r != '’' && r != '"' {
+		return true
+	}
+	end := prose.MarkEnd(source, at, size)
+	if !prose.WordEnd(source, end) {
+		return false
+	}
+	// A straight mark after whitespace and before text opens a new
+	// quotation, even if its first character is punctuation.
+	before, _ := utf8.DecodeLastRuneInString(source[:at])
+	after, _ := utf8.DecodeRuneInString(source[end:])
+	return r == '’' || end == len(source) || !unicode.IsSpace(before) || unicode.IsSpace(after)
+}
+
+func abbreviatedDecade(text string) bool {
+	return len(text) >= 3 && '0' <= text[0] && text[0] <= '9' && text[1] == '0' &&
+		(text[2] == 's' || text[2] == 'S') && prose.WordEnd(text, 3)
 }
