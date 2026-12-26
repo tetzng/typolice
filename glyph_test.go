@@ -44,6 +44,10 @@ func TestGlyphComparison(t *testing.T) {
 	}
 	for _, tc := range []struct{ input, preferred, detail string }{
 		{"ＡＷＳ X‑Ray", "AWS X-Ray", "hyphen lookalike U+2011 at byte 11"},
+		{"AWS\u200b X-Ray", "AWS X-Ray", "invisible character U+200B at byte 3"},
+		{"AWS \u200bX-Ray", "AWS X-Ray", "invisible character U+200B at byte 4"},
+		{"Google\u2060 Cloud", "Google Cloud", "invisible character U+2060 at byte 6"},
+		{"Google \u2060Cloud", "Google Cloud", "invisible character U+2060 at byte 7"},
 		{"Git\u200dLab", "GitLab", "invisible character U+200D at byte 3"},
 		{"Ｇit\u2060Hub", "GitHub", "invisible character U+2060 at byte 5"},
 		{"G1tHub", "GitHub", "digit/letter lookalike U+0031 at byte 1"},

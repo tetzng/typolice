@@ -89,6 +89,9 @@ func (m *document) longest(text string, start int) (best Match, correct bool) {
 		}
 		pos += size
 		if next == n {
+			// An invisible character can precede a space in the name.
+			// Glyph checks the original spacing against the preferred form.
+			pos = skipSpaces(text, pos)
 			continue
 		}
 		n = next
