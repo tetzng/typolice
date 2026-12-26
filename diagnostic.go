@@ -25,12 +25,16 @@ const (
 	RuleRepeatedWord      RuleID = "repeated-word"
 	RuleProtocol          RuleID = "protocol"
 	RuleReleaseVersion    RuleID = "release-version"
+	RuleUnitCase          RuleID = "unit-case"
+	RuleUnitSpace         RuleID = "unit-space"
+	RuleUnitCompact       RuleID = "unit-compact"
 )
 
 func (id RuleID) valid() bool {
 	switch id {
 	case RuleSpelling, RuleAWSPrefix, RuleAbbreviation, RuleRename, RuleAmbiguous, RuleCustom, RuleGlyph,
-		RuleNearSpelling, RuleAcronym, RuleAcronymRedundancy, RuleRepeatedWord, RuleProtocol, RuleReleaseVersion:
+		RuleNearSpelling, RuleAcronym, RuleAcronymRedundancy, RuleRepeatedWord, RuleProtocol, RuleReleaseVersion,
+		RuleUnitCase, RuleUnitSpace, RuleUnitCompact:
 		return true
 	}
 	return false
