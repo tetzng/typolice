@@ -32,7 +32,7 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-const usage = "Usage: typolice [--config PATH] [--prose] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
+const usage = "Usage: typolice [--config PATH] [--prose] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--emit-baseline | --baseline PATH] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
 
 func positiveLimit(dst *int) func(string) error {
 	return func(value string) error {
@@ -99,6 +99,15 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	})
 
 	flagSet.Var(&textValues, "text", "Inline text to inspect (repeatable)")
+	emitBaseline := flagSet.Bool("emit-baseline", false, "Write a baseline of file suggestions to stdout")
+	var baselinePath string
+	flagSet.Func("baseline", "Skip known file suggestions in this `path`", func(value string) error {
+		if strings.TrimSpace(value) == "" || baselinePath != "" {
+			return errors.New("expected one baseline path")
+		}
+		baselinePath = value
+		return nil
+	})
 	changed := flagSet.Bool("changed-lines", false, "Read a Git patch from stdin and report only added lines in --glob files")
 	flagSet.Var(&globs, "glob", "Select files by a working-directory glob such as docs/**/*.md (repeatable)")
 	flagSet.Var(&exclude, "exclude", "Skip matching files and directories with --glob (repeatable)")
@@ -145,6 +154,22 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	if inspect != "" && (*readStdin || stdinFilename != "" || len(textValues)+len(fileValues)+len(remainingArgs) != 0) {
 		return fail("use --inspect without text, files, or stdin\n")
+	}
+
+	var known *baseline
+	if *emitBaseline || baselinePath != "" {
+		if len(fileValues)+len(globs) == 0 || *changed || *readStdin || stdinFilename != "" || inspect != "" || len(remainingArgs)+len(textValues) > 0 {
+			return fail("baselines require --file or --glob without other inputs, --changed-lines or --inspect\n")
+		}
+		if *emitBaseline && (baselinePath != "" || *summary || *jsonl || *explain || *locations || failOn != "" || limits.maxResults != 0 || limits.stopAfter != 0) {
+			return fail("use --emit-baseline without --baseline, report formats, --fail-on or result limits\n")
+		}
+		known = &baseline{emit: *emitBaseline, counts: make(map[string]int)}
+		if baselinePath != "" {
+			if err := known.load(baselinePath); err != nil {
+				return fail("%v\n", err)
+			}
+		}
 	}
 
 	var budget dictionary.Budget
@@ -236,7 +261,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	numFiles := len(fileValues)
 	fileValues = slices.DeleteFunc(fileValues, cfg.excludes)
 	skipStdin := cfg.excludes(stdinFilename)
-	in := inputs{texts: textValues, args: remainingArgs, files: fileValues, stdinFilename: stdinFilename, limits: limits}
+	in := inputs{texts: textValues, args: remainingArgs, files: fileValues, stdinFilename: stdinFilename, limits: limits, baseline: known}
 	if len(globs) > 0 {
 		root, err := os.OpenRoot(".")
 		if err != nil {
@@ -280,6 +305,22 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			_ = in.summary.coverage(stderr, reports, 1)
 		}
 		return fail("%v\n", err)
+	}
+	if *emitBaseline {
+		if len(reports) == 0 && len(globs) > 0 {
+			return fail("no text files matched --glob\n")
+		}
+		for _, report := range reports {
+			for _, issue := range report.issues {
+				if _, err := fmt.Fprintf(stderr, "Line %d: %s\n", issue.Line, issue.Message); err != nil {
+					return outputError("error writing warnings", err)
+				}
+			}
+		}
+		if err := known.write(stdout); err != nil {
+			return outputError("error writing baseline", err)
+		}
+		return 0
 	}
 	status := 0
 	if failOn != "" {

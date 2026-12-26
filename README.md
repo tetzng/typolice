@@ -92,6 +92,37 @@ On macOS, Git may precompose accented filenames. Typolice compares paths
 in NFC, keeps the original selected names and rejects ambiguous selections.
 On other systems, paths must match byte for byte.
 
+### Report new suggestions
+
+Save known suggestions before editing files. Keep the baseline outside the
+selected paths. Run both commands in the same directory with the same input
+paths and checker options.
+
+```bash
+typolice --prose --glob 'docs/**/*.md' --emit-baseline > known.typolice
+typolice --prose --glob 'docs/**/*.md' --baseline known.typolice --locations --fail-on=review
+```
+
+Only new suggestions count toward summaries, limits, and `--fail-on`.
+Each saved occurrence covers one match with the same path, spelling,
+replacement, rule, and confidence. Typolice matches unchanged lines first,
+even when line numbers shift. It applies leftover counts to edited lines
+in file order. If two occurrences look identical, typolice reports the later
+one. Removing a typo and adding it elsewhere in the same file can cancel
+out. Refresh the baseline after fixes. Renaming a file makes its findings new.
+
+Use `--file` or `--glob`. Omit stdin, inline text, `--inspect`, and
+`--changed-lines`. When saving, omit `--baseline`, output formats, result
+limits, and `--fail-on`. Suppression warnings go to standard error.
+Both commands accept `--redact`. The baseline contains sorted SHA-256
+fingerprints and counts. Keep it private because someone could guess
+inputs and compare fingerprints.
+
+Baseline mode reads each file into memory up to 32 MiB. It checks the same
+snapshot twice when comparing, even with `--stop-after`. Each baseline can
+hold up to 65,536 distinct rows and 1,048,576 suggestions. Invalid or
+unsupported baselines and files over these limits cause status 1.
+
 ### Check large inputs
 
 The default mode reads files and standard input in chunks. Matches can
