@@ -13,6 +13,7 @@ import (
 // Matcher holds a read-only index safe for concurrent scans.
 type Matcher struct {
 	mathDelimiters bool
+	skippedOnly    bool
 
 	observeHTML func(string, int, htmlContext)
 	visit       func(string, int, *Message, Field)

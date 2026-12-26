@@ -114,3 +114,27 @@ func (output outputMode) inspectAlias(out io.Writer, alias string, loaded *loade
 	_, err := fmt.Fprintf(out, "[suppressed %s] %q (%s)\n", d.RuleID, alias, reason)
 	return err
 }
+
+func (output outputMode) printOverlaps(out io.Writer, pairs []typolice.Overlap) error {
+	if len(pairs) == 0 {
+		_, err := fmt.Fprintln(out, "No partial overlaps.")
+		return err
+	}
+	printMatch := func(label string, match typolice.Finding) error {
+		if output.redacts() {
+			_, err := fmt.Fprintf(out, "[%s] byte %d\n", label, match.Start+1)
+			return err
+		}
+		_, err := fmt.Fprintf(out, "[%s] byte %d %q (preferred %q)\n", label, match.Start+1, match.Typo, match.Preferred)
+		return err
+	}
+	for _, pair := range pairs {
+		if err := printMatch("selected", pair.Selected); err != nil {
+			return err
+		}
+		if err := printMatch("skipped", pair.Skipped); err != nil {
+			return err
+		}
+	}
+	return nil
+}

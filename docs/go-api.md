@@ -58,6 +58,12 @@ before building maps from untrusted files.
 Use `checker.InspectAlias(alias)` to see the dictionary match for one
 whole alias and the reason for any suppression. It skips document checks.
 
+In the development checkout, use `checker.InspectOverlaps(text)` on a prose checker
+to inspect [partial overlaps](dictionaries.md#inspect-partial-overlaps).
+Each `Overlap` pairs two findings, `Selected` and `Skipped`, with zero-based byte
+offsets in the original text. Only `Selected` appears in ordinary dictionary results.
+Literal and structured checkers return `nil`. Inspection skips optional document checks.
+
 ## Handle structured input errors
 
 Use `WithFormat` on a prose checker for HTML text and alternative labels

@@ -13,7 +13,7 @@ import (
 	"github.com/tetzng/typolice"
 )
 
-const usage = "Usage: typolice [--config PATH] [--prose [--check NAME] [--glossary developer [--as-of YYYY-MM-DD]] [--format html|go|go-strings|json] [--fold-width] [--nfc] [--check-glyphs]] [--diff | --fix [--expect-sha256 HEX]] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--emit-baseline | --baseline PATH] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]\n       typolice --import-glossary PATH"
+const usage = "Usage: typolice [--config PATH] [--prose [--check NAME] [--glossary developer [--as-of YYYY-MM-DD]] [--format html|go|go-strings|json] [--fold-width] [--nfc] [--check-glyphs]] [--diff | --fix [--expect-sha256 HEX]] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS | --inspect-overlaps TEXT] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--emit-baseline | --baseline PATH] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]\n       typolice --import-glossary PATH"
 
 var checkUsage = func() string {
 	ids := typolice.ProseChecks()
@@ -39,6 +39,7 @@ type arguments struct {
 	glossary, asOf, format             string
 
 	importPath, inspect string
+	inspectOverlaps     string
 	flagCount           int
 	showVersion         bool
 	preview, fix        bool
@@ -96,6 +97,7 @@ func (a *arguments) registerFlags(fs *flag.FlagSet) {
 	fs.BoolVar(&a.summary, "summary", false, "Group repeated suggestions and show input counts")
 	fs.BoolVar(&a.jsonl, "jsonl", false, "Write one JSON object per suggestion")
 	fs.Func("import-glossary", "Convert a glossary CSV at this `path` to a candidate dictionary on stdout", singleNonBlank(&a.importPath))
+	fs.Func("inspect-overlaps", "Show partial dictionary overlaps in prose `text`", singleNonBlank(&a.inspectOverlaps))
 	fs.Func("inspect", "Show the winning dictionary and rule for one whole `alias`", singleNonBlank(&a.inspect))
 	fs.Func("config", "Apply one project JSON file at this `path`", singleNonBlank(&a.configPath))
 	fs.BoolVar(&a.prose, "prose", false, "Match built-in names at word boundaries with flexible case and spacing")
