@@ -135,7 +135,7 @@ and format offline. Review any dictionary change separately with `dictcheck`.
 Keep private examples outside the repository. Label every correction in
 each complete document before you run the built-in prose checker.
 Use one UTF-8 JSON object per line, under 16 MiB, with a unique string
-`id` and a category safe to print.
+`id` and a category. Choose IDs and categories that are safe to print.
 
 ```jsonl
 {"id":"1","category":"docs","text":"Try Github","expected":[{"start":4,"end":10,"typo":"Github","preferred":"GitHub"}]}
@@ -146,14 +146,26 @@ Use zero-based byte offsets with an exclusive end. Use `[]` for a clean
 document. The default format is `markdown`. Set `format` to `go` to check
 comments in a complete Go file.
 
+To apply a Japanese style policy to one example, add a nonempty
+`jaUsage` object such as `{"GitHub":["ギットハブ"]}`. Each key is a
+preferred form and its value lists exact aliases. This enables
+`ja-usage` only for that example.
+
 ```sh
 go run ./internal/evaluate < labels.jsonl
+go run ./internal/evaluate -near-spelling -details < labels.jsonl
 ```
 
 The JSON report counts exact matches by span, typo, and replacement.
 Each suggestion can match one label. A wrong replacement counts as both
 a false positive and a missed correction. The report gives precision and
 recall overall and by category. A zero denominator yields `null`.
+
+Use `-near-spelling` to enable the optional check for all examples.
+Use `-developer` to also evaluate the bundled developer glossary.
+Use `-details` to add an `examples` object keyed by ID. Each entry
+counts true positives (`tp`), false positives (`fp`), and missed
+corrections (`fn`).
 
 ## Submit a pull request
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -20,7 +21,7 @@ func TestScores(t *testing.T) {
 		`"miss":{"examples":1,"tp":0,"fp":0,"fn":1,"precision":null,"recall":0},` +
 		`"prose":{"examples":3,"tp":1,"fp":2,"fn":3,"precision":0.3333333333333333,"recall":0.25}}}` + "\n"
 	var out strings.Builder
-	if err := run(strings.NewReader(input), &out); err != nil {
+	if err := run(strings.NewReader(input), &out, options{}); err != nil {
 		t.Fatal(err)
 	}
 	if got := out.String(); got != want {
@@ -28,9 +29,60 @@ func TestScores(t *testing.T) {
 	}
 }
 
+func TestDetailsAndOptionalChecks(t *testing.T) {
+	const input = `{"id":"usage","category":"docs","text":"GtiHub ギットハブ","jaUsage":{"GitHub":["ギットハブ"]},"expected":[{"start":0,"end":6,"typo":"GtiHub","preferred":"GitHub"},{"start":7,"end":22,"typo":"ギットハブ","preferred":"GitHub"}]}
+{"id":"plain","category":"docs","text":"ギットハブ","expected":[]}
+{"id":"go","category":"code","format":"go","text":"// GtiHub ギットハブ\npackage p\nconst x = \"GtiHub ギットハブ\"","jaUsage":{"GitHub":["ギットハブ"]},"expected":[{"start":3,"end":9,"typo":"GtiHub","preferred":"GitHub"}]}
+{"id":"near","category":"docs","text":"GtiHub","expected":[{"start":0,"end":6,"typo":"GtiHub","preferred":"GitHub"}]}`
+	for _, tc := range []struct {
+		near bool
+		want string
+	}{
+		{false, `{"go":{"tp":0,"fp":1,"fn":1},"near":{"tp":0,"fp":0,"fn":1},"plain":{"tp":0,"fp":0,"fn":0},"usage":{"tp":1,"fp":0,"fn":1}}`},
+		{true, `{"go":{"tp":1,"fp":1,"fn":0},"near":{"tp":1,"fp":0,"fn":0},"plain":{"tp":0,"fp":0,"fn":0},"usage":{"tp":2,"fp":0,"fn":0}}`},
+	} {
+		var out strings.Builder
+		if err := run(strings.NewReader(input), &out, options{details: true, nearSpelling: tc.near}); err != nil {
+			t.Fatal(err)
+		}
+		var report struct{ Examples json.RawMessage }
+		if err := json.Unmarshal([]byte(out.String()), &report); err != nil {
+			t.Fatal(err)
+		}
+		if string(report.Examples) != tc.want {
+			t.Errorf("near-spelling=%t: got %s, want %s", tc.near, report.Examples, tc.want)
+		}
+	}
+}
+
+func TestDeveloperGlossary(t *testing.T) {
+	const row = `{"id":"glossary","category":"test","text":"Postgresql","expected":[{"start":0,"end":10,"typo":"Postgresql","preferred":"PostgreSQL"}]}`
+	for _, enabled := range []bool{false, true} {
+		var buf strings.Builder
+		if err := run(strings.NewReader(row), &buf, options{developer: enabled}); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(buf.String(), `"tp":1`) != enabled {
+			t.Errorf("developer=%t: %s", enabled, buf.String())
+		}
+	}
+}
+
 func TestRejectsInvalidInputWithoutEchoingData(t *testing.T) {
 	const valid = `{"id":"private-id","category":"private-category","text":"private-text","expected":[]}`
+	withUsage := func(value string) string {
+		return strings.Replace(valid, "{", `{"jaUsage":`+value+",", 1)
+	}
 	for name, input := range map[string]string{
+		"duplicate jaUsage": withUsage(`{"private":["語"]},"jaUsage":{"private":["別"]}`),
+		"null usage":        withUsage("null"),
+		"empty usage":       withUsage("{}"),
+		"repeated spelling": withUsage(`{"private":["語"],"pri\u0076ate":["別"]}`),
+		"duplicate alias":   withUsage(`{"private":["語","語"]}`),
+		"malformed aliases": withUsage(`{"private":{"語":[]}}`),
+		"non-Japanese":      withUsage(`{"private":["plain"]}`),
+		"cycle":             withUsage(`{"甲":["乙"],"乙":["甲"]}`),
+		"duplicate start":   strings.Replace(valid, "[]", `[{"start":0,"start":0,"end":7,"typo":"private","preferred":"x"}]`, 1),
 		"empty":             "",
 		"blank line":        valid + "\n\n",
 		"two objects":       valid + valid,
@@ -52,7 +104,7 @@ func TestRejectsInvalidInputWithoutEchoingData(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			var out strings.Builder
-			err := run(strings.NewReader(input), &out)
+			err := run(strings.NewReader(input), &out, options{details: true})
 			if err == nil || strings.Contains(err.Error(), "private") || out.Len() != 0 {
 				t.Errorf("got error %v, output %q", err, out.String())
 			}
