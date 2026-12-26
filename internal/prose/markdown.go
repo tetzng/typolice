@@ -3,6 +3,7 @@ package prose
 import (
 	"iter"
 	"strings"
+	"unicode"
 )
 
 func (m *Matcher) scanMarkdown(text string) []Match {
@@ -130,4 +131,70 @@ func (m *Matcher) scanInline(text string, start int, hits []Match) []Match {
 		start, i = right, right
 	}
 	return m.scanText(text, start, hits)
+}
+
+// ReviewReason explains when a Markdown line may preserve the author's spelling.
+func ReviewReason(line string) string {
+	body := strings.TrimLeft(line, " ")
+	if strings.HasPrefix(body, ">") {
+		return "preserve quoted text"
+	}
+	if strings.HasPrefix(body, "#") {
+		n := runLength(body)
+		if n <= 6 && n < len(body) && (body[n] == ' ' || body[n] == '\t') &&
+			strings.IndexFunc(body, unicode.IsLower) < 0 && strings.IndexFunc(body, unicode.IsUpper) >= 0 {
+			return "all-caps heading"
+		}
+	}
+	return ""
+}
+
+// Recognize a single emphasized word fragment, such as the "hub" in Git**hub**.
+func emphasis(text string, i int) (closeAt, width int) {
+	if (i > 0 && text[i-1] == '*') || escaped(text, i) {
+		return 0, 0
+	}
+	width = runLength(text[i:])
+	if width > 2 {
+		return 0, 0
+	}
+	closeAt = i + width
+	for closeAt < len(text) && word(text[closeAt]) {
+		closeAt++
+	}
+	if closeAt == i+width || !strings.HasPrefix(text[closeAt:], text[i:i+width]) {
+		return 0, 0
+	}
+	end := closeAt + width
+	if end < len(text) && text[end] == '*' {
+		return 0, 0
+	}
+	return closeAt, width
+}
+
+// A run between words joins them only if it opens or closes emphasis.
+func joinsName(text string, i int) bool {
+	start, end := i, i+1
+	if start > 0 && text[start-1] == '*' {
+		start--
+	}
+	if end < len(text) && text[end] == '*' {
+		end++
+	}
+	if start == 0 || end == len(text) || !wordBefore(text[:start]) || !wordAfter(text[end:]) {
+		return false
+	}
+	if _, width := emphasis(text, start); width != 0 {
+		return true
+	}
+	left := start
+	for left > 0 && word(text[left-1]) {
+		left--
+	}
+	open := left - (end - start)
+	if open < 0 || text[open] != '*' {
+		return false
+	}
+	closeAt, _ := emphasis(text, open)
+	return closeAt == start
 }
