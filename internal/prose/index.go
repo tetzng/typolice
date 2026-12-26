@@ -169,14 +169,16 @@ type Field struct {
 	Start, End int
 	// FenceBoundary is the offset after the last opening fence line.
 	FenceBoundary int
-	html          htmlContext
+	// Quoted reports an HTML q or blockquote ancestor.
+	Quoted bool
+	html   htmlContext
 }
 
 // IsHTML reports whether HTML elements supply the paragraph boundaries.
 func (f Field) IsHTML() bool { return f.html != 0 }
 
 func (m *document) field() Field {
-	return Field{Start: m.offset, End: m.offset + len(m.source), FenceBoundary: m.fenceBoundary, html: m.html}
+	return Field{Start: m.offset, End: m.offset + len(m.source), FenceBoundary: m.fenceBoundary, Quoted: m.quoted, html: m.html}
 }
 
 // WithSpan visits unprotected text and its offset. JSON offsets refer to the decoded message.

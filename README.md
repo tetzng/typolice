@@ -1044,7 +1044,9 @@ Total suggestions: 1
 
 This check looks for exactly two adjacent `を` after at least two kanji or katakana characters
 and before common actions such as `変更する`, `保存します`, and `開く`.
-It skips quoted examples, Markdown code, math, and matching project names.
+It skips paired quotes, Markdown code, math, and matching project names.
+It also skips HTML `q` and `blockquote` text and simple Markdown `>` paragraphs
+with unmarked continuation lines. Use a blank line to end a quoted paragraph.
 Other particles can start a word, as in `母ははじめに`, so the check leaves them alone.
 It uses a short list of verb forms and cannot identify every name or intentional repetition.
 Review the pair in context. Typolice never suggests a deletion or applies a fix.

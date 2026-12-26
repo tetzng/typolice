@@ -90,6 +90,7 @@ type document struct {
 	edits         changes
 	html          htmlContext
 	fenceBoundary int
+	quoted        bool
 }
 
 func (d *document) original(start, end int) string {

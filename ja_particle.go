@@ -9,15 +9,16 @@ import (
 )
 
 var (
-	particleBlockQuote = regexp.MustCompile(`(?m)^[ \t]*>.*`)
-	objectEnd          = regexp.MustCompile(`[\p{Han}\p{Katakana}ー]{2}$`)
-	objectAction       = regexp.MustCompile(`^をを(?:` +
+	particleBreak = regexp.MustCompile("^(?:#{1,6}(?:[ \\t]|$)|[-+*][ \\t]|[0-9]{1,9}[.)][ \\t]|```|~~~|(?:-{3,}|_{3,}|[*]{3,})$)")
+	objectEnd     = regexp.MustCompile(`[\p{Han}\p{Katakana}ー]{2}$`)
+	objectAction  = regexp.MustCompile(`^をを(?:` +
 		`(?:変更|保存|確認|追加|削除|選択|入力|更新|作成|表示|実行|設定|指定|使用)` +
 		`(?:する|します|しました|して|した|しない)|開く|開いて|押す|押して|使う|使って)`)
 )
 
 type particleContext struct {
 	quotes, math [][]int
+	quoteEnd     int
 }
 
 func (c *Checker) particleNameMatcher() *prose.Matcher {
@@ -34,16 +35,17 @@ func (c *Checker) particleNameMatcher() *prose.Matcher {
 }
 
 func checkJapaneseParticles(d *documentChecks, span string, offset int) {
-	if d.rules != nil && d.rules.levels[RuleJAParticle] == "off" {
+	if d.field.Quoted || d.rules != nil && d.rules.levels[RuleJAParticle] == "off" {
 		return
 	}
 	if d.particles == nil {
-		d.particles = &particleContext{
-			quotes: particleBlockQuote.FindAllStringIndex(d.source, -1),
-			math:   d.mathSpans(),
-		}
+		d.particles = &particleContext{math: d.mathSpans()}
 	}
 	p, q := d.particles, &d.particleQuote
+	if !d.field.IsHTML() && d.field.End > p.quoteEnd {
+		p.quoteEnd = d.field.End
+		p.quotes = particleBlockQuotes(d.source[d.field.Start:d.field.End], d.field.Start)
+	}
 	q.resolve(span, particleQuoteEnd(q.mark))
 	var names []prose.Match
 	if d.particleNames != nil && strings.Contains(span, "をを") {
@@ -97,4 +99,33 @@ func (d *documentChecks) flushParticles() {
 	q.resolve("", 0)
 	d.extra = append(d.extra, q.pending...)
 	*q = quoteState[review]{}
+}
+
+// A Markdown paragraph may continue a quote without repeating its marker.
+func particleBlockQuotes(text string, offset int) [][]int {
+	if !strings.Contains(text, ">") {
+		return nil
+	}
+	var quotes [][]int
+	quoted := false
+	for line := range strings.SplitAfterSeq(text, "\n") {
+		body := strings.TrimSpace(line)
+		end := offset + len(line)
+		if rest, ok := strings.CutPrefix(body, ">"); ok {
+			if len(quotes) > 0 && quotes[len(quotes)-1][1] == offset {
+				quotes[len(quotes)-1][1] = end
+			} else {
+				quotes = append(quotes, []int{offset, end})
+			}
+			rest = strings.TrimSpace(rest)
+			quoted = rest != "" && !particleBreak.MatchString(rest)
+		} else if quoted {
+			quoted = body != "" && !particleBreak.MatchString(body)
+			if quoted {
+				quotes[len(quotes)-1][1] = end
+			}
+		}
+		offset = end
+	}
+	return quotes
 }

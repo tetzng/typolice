@@ -126,6 +126,7 @@ func TestJapaneseParticleQuoteScope(t *testing.T) {
 		}
 	}
 }
+
 func TestJapaneseParticleHTMLQuotes(t *testing.T) {
 	base, err := typolice.NewProseChecker().WithFormat("html")
 	if err != nil {
@@ -144,6 +145,35 @@ func TestJapaneseParticleHTMLQuotes(t *testing.T) {
 		got := c.Findings(text)
 		if len(got) != 1 || got[0].Start != strings.LastIndex(text, "をを") {
 			t.Errorf("%q: got %+v", text, got)
+		}
+	}
+}
+
+func TestJapaneseParticleQuotationBlocks(t *testing.T) {
+	c, err := typolice.NewProseChecker().WithChecks(typolice.RuleJAParticle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	html, err := c.WithFormat("html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, src := range []string{
+		"<p><q>設定をを変更する</q>項目をを保存する</p>",
+		"<blockquote><p><q>設定をを変更する</q>手順をを保存する</p></blockquote>項目をを保存する",
+		"<q><q>設定をを変更する</q>手順をを保存する</q>項目をを保存する",
+		"<q hidden>設定をを変更する</q>項目をを保存する",
+		"<q><span hidden>設定をを変更する</span>手順をを保存する</q>項目をを保存する",
+		"<q>設定をを変更する</q><img alt='項目をを保存する'>",
+	} {
+		if got := html.Findings(src); len(got) != 1 || got[0].Start != strings.LastIndex(src, "をを") {
+			t.Errorf("HTML %q: %+v", src, got)
+		}
+	}
+	for _, end := range []string{"\n\n", "\r\n \r\n", "\n# ", "\n- ", "\n1. ", "\n~~~\ncode\n~~~\n"} {
+		src := "> 操作例\n設定をを変更する\n手順をを保存する" + end + "項目をを保存する"
+		if got := c.Findings(src); len(got) != 1 || got[0].Start != strings.LastIndex(src, "をを") {
+			t.Errorf("Markdown %q: %+v", src, got)
 		}
 	}
 }
