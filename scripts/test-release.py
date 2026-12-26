@@ -92,6 +92,13 @@ Try `typolice v0.1.0`.
         self.stage("0.2.0-SNAPSHOT-f01eff9")
         self.assertEqual(self.output.read_bytes(), Path("README.md").read_bytes())
 
+    def test_preserve_crlf(self):
+        original = self.readme("v0.1.0").replace(b"\n", b"\r\n")
+        self.source.write_bytes(original)
+        self.stage("0.2.0")
+        self.assertEqual(self.source.read_bytes(), original)
+        self.assertEqual(self.output.read_bytes(), self.readme("v0.2.0").replace(b"\n", b"\r\n"))
+
     def test_reject_ambiguous_pins(self):
         original = self.source.read_bytes()
         self.source.write_bytes(original + b"\ngo install github.com/tetzng/typolice/cmd/typolice@v0.0.2\n")

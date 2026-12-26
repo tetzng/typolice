@@ -25,18 +25,18 @@ def require(condition, message):
 
 def split_install_pins(data):
     text = data.decode("utf-8")
-    heading = "\n## Install typolice\n"
+    headings = list(re.finditer(r"^## Install typolice\r?\n", text, re.M))
     error = "Expected one consistent install example in README.md"
-    require(text.count(heading) == 1, error)
-    start = text.index(heading) + len(heading)
+    require(len(headings) == 1, error)
+    start = headings[0].end()
     section = text[start:].split("\n## ", 1)[0]
     command = f"go install {MODULE}/cmd/typolice@"
-    match = re.search(rf"^```sh\n{re.escape(command)}({TAG})\ntypolice --version\n```$", section, re.M)
+    match = re.search(rf"^```sh\r?\n{re.escape(command)}({TAG})\r?\ntypolice --version\r?\n```\r?$", section, re.M)
     require(match and text.count(command) == 1, error)
     tag = match[1]
-    parts = []
-    offset = 0
-    for prefix, suffix in ((command, "\n"), ("Expect `typolice ", "`."),
+    parts = [text[:start + match.start(1)]]
+    offset = start + match.end(1)
+    for prefix, suffix in (("Expect `typolice ", "`."),
                            (f"[release archive](https://{MODULE}/releases/tag/", ").")):
         require(section.count(prefix) == 1, error)
         pos = start + section.index(prefix) + len(prefix)
