@@ -74,8 +74,13 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         scratch = Path(folder)
         readme = ROOT / "README.md"
-        if ("sh", "go install ./cmd/typolice\ntypolice --version\n") not in FENCE.findall(pages[readme]):
-            raise SystemExit("Review the README installation commands")
+        released = re.search(r"^## (v\d+\.\d+\.\d+) \(\d{4}-\d{2}-\d{2}\)$",
+                             pages[ROOT / "CHANGELOG.md"], re.M)
+        if not released:
+            raise SystemExit("Missing a dated release in CHANGELOG.md")
+        for package in ("./cmd/typolice", f"github.com/tetzng/typolice/cmd/typolice@{released[1]}"):
+            if ("sh", f"go install {package}\ntypolice --version\n") not in FENCE.findall(pages[readme]):
+                raise SystemExit(f"Review the README installation command for {package}")
         subprocess.run(["go", "install", "./cmd/typolice"], cwd=ROOT, check=True,
                        env={**os.environ, "GOBIN": folder})
         binary = scratch / ("typolice.exe" if os.name == "nt" else "typolice")

@@ -1,6 +1,6 @@
 # Integrate typolice with CI and editors
 
-These examples use the development version. The v0.0.2 CLI takes positional
+These examples use v0.1.0. The v0.0.2 CLI takes positional
 text and lacks the flags below.
 
 ## Check pull requests with GitHub Actions
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: tetzng/typolice
-          ref: 77249e66f085bd6765f6fd749a9d2c47dabed333
+          ref: 3c47cc3c8589fc8c634e6bfd7e320cfa4a426f37 # v0.1.0
           path: tool
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0

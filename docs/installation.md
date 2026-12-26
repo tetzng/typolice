@@ -4,9 +4,25 @@
 
 | Source | What to expect |
 | --- | --- |
-| A checkout of this revision | The CLI, Go API and examples in these guides. |
-| The published v0.0.2 module | A single text argument and the original dictionary API. No flag parser. |
-| `@latest` | The version Go selects from published modules. Check the version before using these guides. |
+| [v0.1.0](v0.1.0.md) | The CLI and Go API used in the [quickstart](quickstart.md) and [Go examples](go-api.md). |
+| `@latest` | The version Go selects from published modules. It resolved to v0.1.0 on 2026-12-26 and can change. |
+| A source checkout | The selected revision, which may include unreleased changes. |
+| v0.0.2 and earlier | A single text argument and the original dictionary API. See [migration](migration.md). |
+
+## Install the release
+
+With [Go](https://go.dev/doc/install) 1.26.0 or newer, run
+
+```sh
+go install github.com/tetzng/typolice/cmd/typolice@v0.1.0
+go env GOBIN GOPATH
+```
+
+Add the directory named by `GOBIN` to your shell's search path.
+If it is empty, Go installs to the `bin` directory under the first
+`GOPATH` entry. Use `command -v typolice` in a POSIX shell or
+`Get-Command typolice` in PowerShell. Run `typolice --version` and
+check for `typolice v0.1.0`.
 
 ## Run from source
 
@@ -35,11 +51,6 @@ go install ./cmd/typolice
 go env GOBIN GOPATH
 ```
 
-Add the directory named by `GOBIN` to your shell's search path.
-If it is empty, Go installs to the `bin` directory under the first
-`GOPATH` entry. Use `command -v typolice` in a POSIX shell or
-`Get-Command typolice` in PowerShell to find the executable.
-
 The development CLI prints `typolice` followed by the version supplied
 at link time, the Go module version, or `dev` if neither is available.
 A local build can include a Go pseudo-version and a modified-source marker.
@@ -53,13 +64,8 @@ go version -m "$(command -v typolice)"
 
 The second command prints the module name and version on the `mod` line.
 In PowerShell use `go version -m (Get-Command typolice).Source`.
-The version observed during preparation of these guides was v0.0.2.
-To reproduce its behavior, specify `@v0.0.2` explicitly.
-
-That version reads only the first argument, including a string such as
-`--version`. It can print `No typos found.` even when later arguments
-contain typos. Pass one quoted sentence, for example `typolice "Try Github"`.
-To use the [quickstart](quickstart.md), install from a checkout.
+This also identifies older builds such as v0.0.2, which treat
+`--version` as input text.
 
 Installing different builds to the same directory replaces the command.
 To compare them, set a different absolute `GOBIN` for each installation.
