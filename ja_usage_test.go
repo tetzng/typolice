@@ -144,3 +144,27 @@ func TestUsageQuoteBoundaries(t *testing.T) {
 		}
 	}
 }
+
+func TestUsageLongVowelPolicy(t *testing.T) {
+	const text = "HTTP サーバの設定。HTTP サーバーの設定。"
+	if got := withUsage(t, typolice.NewProseChecker()).Check(text); len(got) != 0 {
+		t.Fatalf("no house style: %+v", got)
+	}
+	for _, forms := range [][2]string{{"サーバー", "サーバ"}, {"サーバ", "サーバー"}} {
+		preferred, alias := forms[0], forms[1]
+		p := typolice.Project{JAUsage: map[string][]string{preferred: {alias}}}
+		base, err := p.NewChecker(true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := base.Check(text); len(got) != 0 {
+			t.Fatalf("disabled: %+v", got)
+		}
+		c := withUsage(t, base)
+		got := c.Diagnostics(text + "ファイルサーバ。サーバルーム。サーバールーム。ファイルサーバー。`" + alias + "`")
+		if len(got) != 1 || got[0].Typo != alias || got[0].Preferred != preferred ||
+			got[0].Confidence != typolice.NeedsReview || got[0].SafeToFix {
+			t.Errorf("preferred %q: %+v", preferred, got)
+		}
+	}
+}

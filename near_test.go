@@ -22,7 +22,7 @@ func nearChecker(t *testing.T, project typolice.Project) *typolice.Checker {
 }
 
 func TestNearSpelling(t *testing.T) {
-	const text = "Ａか\u3099「GtiHub」でTypeScipt、GitHubb!"
+	const text = "Ａか\u3099「GtiHub」でTypeScipt、GitHubb! TypeSript"
 	if got := typolice.NewProseChecker().Check(text); len(got) != 0 {
 		t.Fatalf("default suggestions: %+v", got)
 	}
@@ -43,6 +43,10 @@ func TestNearSpelling(t *testing.T) {
 		{
 			Finding: typolice.Finding{Start: 36, End: 43, Typo: "GitHubb", Preferred: "GitHub"},
 			RuleID:  typolice.RuleNearSpelling, Confidence: typolice.NeedsReview, Reason: "doubled letter",
+		},
+		{
+			Finding: typolice.Finding{Start: 45, End: 54, Typo: "TypeSript", Preferred: "TypeScript"},
+			RuleID:  typolice.RuleNearSpelling, Confidence: typolice.NeedsReview, Reason: "missing letter",
 		},
 	}
 	if !slices.Equal(got, want) {

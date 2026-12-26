@@ -109,13 +109,16 @@ func (d *documentChecks) flushUsage() {
 	clear(q.open)
 }
 
+func usageKatakana(r rune) bool {
+	return unicode.Is(unicode.Katakana, r) || r == 'ー'
+}
+
 func usageContext(before, raw, after, preferred string) bool {
 	first, _ := utf8.DecodeRuneInString(raw)
 	last, _ := utf8.DecodeLastRuneInString(raw)
 	left, _ := utf8.DecodeLastRuneInString(before)
 	right, _ := utf8.DecodeRuneInString(after)
-	if unicode.Is(unicode.Katakana, first) && (unicode.Is(unicode.Katakana, left) || left == 'ー') ||
-		unicode.Is(unicode.Katakana, last) && (unicode.Is(unicode.Katakana, right) || right == 'ー') {
+	if usageKatakana(first) && usageKatakana(left) || usageKatakana(last) && usageKatakana(right) {
 		return false
 	}
 	const separators = " \t　/／・:：,、（(＝=【［[「『*`"

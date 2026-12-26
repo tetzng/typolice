@@ -458,6 +458,15 @@ mark leaves the rest of the line available for review.
 It also skips adjacent readings such as `ギットハブ（GitHub）` and explanations such as `ギットハブと読む`.
 These checks use nearby words and punctuation. They cannot infer grammar or verify the labels in your UI.
 
+### Choose a spelling for one publication
+
+Both `サーバ` and `サーバー` are accepted by default. To prefer the long
+form, save `{"jaUsage":{"サーバー":["サーバ"]}}` in `house.json` and run
+`typolice --config house.json --prose --check ja-usage --text "HTTP サーバの設定"`.
+To prefer the short form, use `{"jaUsage":{"サーバ":["サーバー"]}}` instead.
+The check leaves longer katakana words such as `サーバールーム` alone.
+The restriction on long vowels inside compounds requires a development build.
+
 The examples share the [custom dictionary limits](dictionaries.md#custom-dictionary-limits).
 Ordinary dictionaries take priority. All `ja-usage` suggestions require review.
 In Go, set `Project.JAUsage`, call `project.NewChecker(true)`, then call `checker.WithChecks(typolice.RuleJAUsage)`.
