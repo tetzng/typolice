@@ -67,6 +67,35 @@ If no text files match, typolice exits with status 1 and writes a message
 to standard error. With `--summary`, it reports zero checked files and
 exits with status 0. Exclusion counts omit the contents of skipped directories.
 
+### Preview corrections
+
+Run `--diff` on one prose file. The command leaves the file unchanged.
+
+```console
+$ typolice --prose --diff --file note.md
+--- note.md
++++ note.md
+@@ -1,3 +1,3 @@
+ Intro
+-Chat GPT and an open AI model
++ChatGPT and an open AI model
+ End
+```
+
+Only suggestions marked `SafeToFix` qualify. The preview preserves the UTF-8
+byte order mark, line endings, and final newline. It prints nothing when no
+corrections qualify or the project excludes the file. Both cases exit with status 0.
+
+The preview includes the path and one line of surrounding text on each side
+when available. Keep it private. Omit `--redact`, other report options, baselines,
+result limits, `--fail-on`, and `--format`. Use a regular UTF-8 file up to 32 MiB
+with no symbolic links in its path. Only tabs, LF, and CRLF are allowed as
+control characters. Suppression warnings, conflicting edits, or changes to
+other suggestions on a second scan cause status 1.
+
+In Go, call `updated, err := checker.Preview(text)` on a prose checker.
+Check the error before using the returned text.
+
 ### Check changed lines
 
 Run both commands at the repository root. Pipe a Git patch for the current

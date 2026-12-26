@@ -101,8 +101,15 @@ func (c *Checker) skip(alias, preferred string) bool {
 	return c.acceptsAbbreviation(alias) || c.rules.skip(alias, alias, preferred, c.custom[alias])
 }
 
+const utf8BOM = "\ufeff"
+
 func (doc *document) proseMatches(text string) ([]prose.Match, []SuppressionIssue, error) {
 	c := doc.Checker
+	bomLen := 0
+	if c.scanSource == nil && strings.HasPrefix(text, utf8BOM) {
+		bomLen = len(utf8BOM)
+		text = text[bomLen:]
+	}
 	m := c.prose
 	if c.rules != nil {
 		m = m.WithFilter(func(alias, key, preferred string, literal bool) bool {
@@ -138,6 +145,16 @@ func (doc *document) proseMatches(text string) ([]prose.Match, []SuppressionIssu
 		hits, doc.reviews = checks.merge(text, hits)
 	}
 	hits, issues := doc.suppress(text, hits, directives)
+	if bomLen != 0 {
+		for i := range hits {
+			hits[i].Start += bomLen
+			hits[i].End += bomLen
+		}
+		for i := range doc.reviews {
+			doc.reviews[i].Start += bomLen
+			doc.reviews[i].End += bomLen
+		}
+	}
 	return hits, issues, nil
 }
 
@@ -192,6 +209,9 @@ func (c *Checker) checkDocument(text string) ([]Diagnostic, []SuppressionIssue, 
 			start := lineEnd + strings.LastIndexByte(text[lineEnd:f.Start], '\n') + 1
 			line, _, _ := strings.Cut(text[start:], "\n")
 			lineEnd = start + len(line) + 1
+			if start == 0 {
+				line = strings.TrimPrefix(line, utf8BOM)
+			}
 			review = prose.ReviewReason(line)
 		}
 		out[i] = c.diagnose(f, h.Alias(text), review)
