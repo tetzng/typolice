@@ -632,7 +632,7 @@ Allowing an override of `Github` itself keeps the built-in suggestion disabled.
 Setting `"abbreviation": "off"` lets a custom `GC` alias match inside `GCP`.
 Using `--abbreviations=false` or `checker.WithoutAbbreviations()` keeps `GCP` intact unless a custom alias matches it exactly.
 
-Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, and `acronym-redundancy`.
+Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, `acronym-redundancy`, and `near-spelling`.
 Lowering confidence prevents a fix. Raising confidence never makes a suggestion eligible for a fix.
 
 In Go, use `typolice.Project` with decoded dictionaries. Its `Allow` map takes an alias as the key
@@ -762,6 +762,27 @@ The tool checks the base's literal aliases, both sets of preferred names, and sa
 If the base predates `preferred.json`, the tool reads names from the literal dictionary keys.
 Reordering names produces no output. Conflicts stop the comparison and return a nonzero status.
 Both sides use the same code, so run `go test ./...` separately to check changes to the matching rules.
+
+## Review spelling mistakes in names
+
+Use `--prose --check near-spelling` to review a swapped pair of adjacent letters,
+a missing letter, or a doubled letter.
+
+```bash
+$ typolice --prose --check near-spelling --explain "GtiHub, TypeScipt, and GitHubb."
+[review near-spelling] "GtiHub" -> "GitHub" (adjacent letters swapped)
+[review near-spelling] "TypeScipt" -> "TypeScript" (missing letter)
+[review near-spelling] "GitHubb" -> "GitHub" (doubled letter)
+Total suggestions: 3
+```
+
+The check uses active built-in names of 6 to 32 ASCII letters, including names from the selected glossary.
+It preserves case and requires a lowercase letter and a capital after the first character.
+This reduces false alarms in ordinary prose but misses some typos, such as `Gitub`.
+Dictionary matches take precedence. If more than one name fits, the check stays silent.
+Every suggestion requires review and never qualifies for an automatic fix.
+
+In Go, call `checker, err := typolice.NewProseChecker().WithChecks(typolice.RuleNearSpelling)`.
 
 ## License
 

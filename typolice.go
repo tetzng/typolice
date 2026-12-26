@@ -64,6 +64,7 @@ type Checker struct {
 	skipAbbreviations bool
 	rules             *projectRules
 	checks            []RuleID
+	near              map[string]string
 }
 
 var builtInChecker = sync.OnceValue(func() *Checker { return compileChecker(baseAWSVariants, baseFormatVariants, nil) })
