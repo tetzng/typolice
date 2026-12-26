@@ -658,7 +658,7 @@ Allowing an override of `Github` itself keeps the built-in suggestion disabled.
 Setting `"abbreviation": "off"` lets a custom `GC` alias match inside `GCP`.
 Using `--abbreviations=false` or `checker.WithoutAbbreviations()` keeps `GCP` intact unless a custom alias matches it exactly.
 
-Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, `acronym-redundancy`, `near-spelling`, and `repeated-word`.
+Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, `acronym-redundancy`, `near-spelling`, `repeated-word`, `protocol`, and `release-version`.
 Lowering confidence prevents a fix. Raising confidence never makes a suggestion eligible for a fix.
 
 In Go, use `typolice.Project` with decoded dictionaries. Its `Allow` map takes an alias as the key
@@ -809,6 +809,27 @@ Dictionary matches take precedence. If more than one name fits, the check stays 
 Every suggestion requires review and never qualifies for an automatic fix.
 
 In Go, call `checker, err := typolice.NewProseChecker().WithChecks(typolice.RuleNearSpelling)`.
+
+## Review protocol names and release versions
+
+Use `--prose --check protocol` to review the exact spellings `HTTP 2` and `OAuth2.0`.
+Use `--prose --check release-version` to review a double dot in a two-part version
+or a space after `v` in a three-part version.
+
+```bash
+$ printf 'HTTP 2 and OAuth2.0\nRelease: v1..2\nVersion: v 1.2.3\n' | typolice --prose --check protocol --check release-version --explain --stdin
+[review protocol] "HTTP 2" -> "HTTP/2" (protocol notation)
+[review protocol] "OAuth2.0" -> "OAuth 2.0" (protocol notation)
+[review release-version] "v1..2" -> "v1.2" (release version notation)
+[review release-version] "v 1.2.3" -> "v1.2.3" (release version notation)
+Total suggestions: 4
+```
+
+The release check requires a line with the label `Release:`, `Release version:`, or `Version:`
+and a single version. It ignores label case. It skips ordinary decimals and versions in sentences.
+Dictionary matches take precedence. Both checks require review and never qualify for automatic fixes.
+
+In Go, call `checker, err := typolice.NewProseChecker().WithChecks(typolice.RuleProtocol, typolice.RuleReleaseVersion)`.
 
 ## License
 

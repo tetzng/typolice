@@ -1,0 +1,112 @@
+package typolice_test
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/tetzng/typolice"
+)
+
+func versionChecker(t *testing.T, p typolice.Project) *typolice.Checker {
+	t.Helper()
+	base, err := p.NewChecker(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := base.WithChecks(typolice.RuleProtocol, typolice.RuleReleaseVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func TestVersionChecks(t *testing.T) {
+	const text = "Ａか\u3099「HTTP 2」とOAuth2.0.\r\nRelease: v1..2\r\nVersion: v 10.20.30\n"
+	if got := typolice.NewProseChecker().Check(text); len(got) != 0 {
+		t.Fatalf("unexpected default findings: %+v", got)
+	}
+	c := versionChecker(t, typolice.Project{
+		FoldWidth: true, NFC: true,
+		Rules: map[typolice.RuleID]string{typolice.RuleProtocol: "high", typolice.RuleReleaseVersion: "high"},
+	})
+	got := c.Diagnostics(text)
+	want := []typolice.CheckResult{
+		{Typo: "HTTP 2", Preferred: "HTTP/2"}, {Typo: "OAuth2.0", Preferred: "OAuth 2.0"},
+		{Typo: "v1..2", Preferred: "v1.2"}, {Typo: "v 10.20.30", Preferred: "v10.20.30"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("findings: %+v", got)
+	}
+	for i, w := range want {
+		d := got[i]
+		id := typolice.RuleProtocol
+		if i >= 2 {
+			id = typolice.RuleReleaseVersion
+		}
+		if d.RuleID != id || d.Confidence != typolice.NeedsReview || d.SafeToFix ||
+			d.Typo != w.Typo || d.Preferred != w.Preferred || text[d.Start:d.End] != w.Typo {
+			t.Errorf("finding %d: %+v", i, d)
+		}
+	}
+}
+
+func TestVersionBoundaries(t *testing.T) {
+	c := versionChecker(t, typolice.Project{})
+	for _, text := range []string{
+		"HTTP/2 OAuth 2.0 HTTP 200 HTTP 2.1 HTTP 2,000 OAuth2.01 OAuth2.0.1 2.0",
+		"myHTTP 2 Foo-HTTP 2 HTTP 2xx HTTP 2-compatible OAuth2.0Client OAuth2.0_sdk",
+		"Widget v1..2 v 1.2.3\nWidget version: v1..2\nVersion: 1.2\nRelease: v1.2.3",
+		"Release: v1..2.3\nVersion: v 1.2.3-beta\nRelease: v 1.2.3+build",
+		"`HTTP 2` [ok](OAuth2.0) https://example.org/OAuth2.0\n~~~\nRelease: v1..2\n~~~",
+	} {
+		if got := c.Diagnostics(text); len(got) > 0 {
+			t.Errorf("%q: %+v", text, got)
+		}
+	}
+}
+
+func TestVersionPolicy(t *testing.T) {
+	const text = "HTTP 2\nRelease version: v1..2"
+	for _, p := range []typolice.Project{
+		{Allow: map[string]string{"HTTP 2": "HTTP/2", "v1..2": "v1.2"}},
+		{Rules: map[typolice.RuleID]string{typolice.RuleProtocol: "off", typolice.RuleReleaseVersion: "off"}},
+		{Dictionaries: []map[string][]string{{"Local": {"HTTP/2", "v1.2"}}}},
+	} {
+		if got := versionChecker(t, p).Check(text); len(got) > 0 {
+			t.Errorf("project %+v: %+v", p, got)
+		}
+	}
+	c := versionChecker(t, typolice.Project{Dictionaries: []map[string][]string{{"Local": {"HTTP 2", "v1..2"}}}})
+	want := []typolice.CheckResult{{Typo: "HTTP 2", Preferred: "Local"}, {Typo: "v1..2", Preferred: "Local"}}
+	if got := c.Check(text); !slices.Equal(got, want) {
+		t.Errorf("dictionary precedence: %+v", got)
+	}
+	const suppressed = `<!-- typolice:ignore-next-line protocol -- example -->
+HTTP 2
+<!-- typolice:ignore-next-line release-version -- example -->
+Release version: v1..2`
+	if got, issues := versionChecker(t, typolice.Project{}).CheckDocument(suppressed); len(got)+len(issues) > 0 {
+		t.Errorf("diagnostics %+v, issues %+v", got, issues)
+	}
+}
+
+func TestReleaseNeedsCompleteLine(t *testing.T) {
+	for _, tc := range []struct{ format, src string }{
+		{"", "`cmd` Release: v1..2\r\nRelease: v1..2 https://example.org/\nVersion: v3..4"},
+		{"go", "package p\n// `cmd` Version: v1..2\n// Release: v3..4"},
+		{"html", "<p>Release: v1..2 &amp; more</p><p>Version: v3..4</p>"},
+		{"json", `["{prefix} Release: v1..2", "Release: v1..2 {suffix}", "Version: v3..4"]`},
+	} {
+		c := versionChecker(t, typolice.Project{})
+		if tc.format != "" {
+			var err error
+			c, err = c.WithFormat(tc.format)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := c.Check(tc.src); len(got) != 1 || got[0].Typo != "v3..4" {
+			t.Errorf("%s: %+v", tc.format, got)
+		}
+	}
+}

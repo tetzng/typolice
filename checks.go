@@ -31,9 +31,11 @@ func (c *Checker) WithChecks(ids ...RuleID) (*Checker, error) {
 }
 
 var spanChecks = map[RuleID]func(*documentChecks, string, int){
-	RuleAcronym:      checkAcronyms,
-	RuleNearSpelling: checkNearSpelling,
-	RuleRepeatedWord: checkRepeatedWords,
+	RuleAcronym:        checkAcronyms,
+	RuleNearSpelling:   checkNearSpelling,
+	RuleRepeatedWord:   checkRepeatedWords,
+	RuleProtocol:       checkProtocol,
+	RuleReleaseVersion: checkReleaseVersion,
 }
 
 type document struct {
@@ -58,6 +60,7 @@ type review struct {
 }
 
 type documentChecks struct {
+	field prose.Field
 	*Checker
 	message     *prose.Message
 	source      string
@@ -81,7 +84,8 @@ type definition struct {
 	start, end int
 }
 
-func (d *documentChecks) visit(span string, offset int, message *prose.Message) {
+func (d *documentChecks) visit(span string, offset int, message *prose.Message, field prose.Field) {
+	d.field = field
 	if message != d.message {
 		d.flushRepeats()
 		d.message = message
