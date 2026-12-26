@@ -18,6 +18,7 @@ archives:
       - LICENSE
       - README.md
       - SECURITY.md
+      - CONTRIBUTING.md
       - THIRD_PARTY_NOTICES.txt
       - docs/*.md
 

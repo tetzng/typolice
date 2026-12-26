@@ -1,0 +1,91 @@
+# Contribute to typolice
+
+For vulnerabilities, follow the [security policy](SECURITY.md).
+For bugs, include a small synthetic input, the exact command or Go call,
+the expected result, and the output you saw. Remove private text, paths,
+and dictionary entries.
+
+## Development
+
+Use Go 1.27.5 to match `.github/workflows/ci.yml`. Install
+[arbitre 3.1.0](https://github.com/jdx/arbitre/releases/tag/v3.1.0)
+and [golangci-lint 2.16.0](https://github.com/golangci/golangci-lint/releases/tag/v2.16.0).
+Install govulncheck and put your Go binary directory on `PATH`.
+
+```sh
+go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+```
+
+Run these commands in the repository root to build and exercise the
+CLI from your checkout.
+
+```sh
+go build ./...
+go run ./cmd/typolice --prose --text 'Try Chat GPT'
+```
+
+Expect a suggestion to use `ChatGPT`. See the [architecture](docs/architecture.md)
+for the boundary between the CLI and the Go package.
+
+## Check a change
+
+Run `make fmt` to format Go code. Run `make check` before opening a pull
+request. It checks formatting, modules, vet, lint, and the build. It also
+runs the tests below, a CLI smoke test, and the license notice comparison.
+The vulnerability check needs access to the
+[Go vulnerability database](https://go.dev/doc/security/vuln/).
+
+| Command | What it checks |
+| --- | --- |
+| `make lint` | Go code, linter configuration, GitHub Actions, and Dependabot |
+| `make lint-actions` | GitHub Actions and Dependabot only |
+| `make test` | Package tests with coverage |
+| `make test-race` | Package tests with the race detector |
+| `make security` | Known vulnerabilities with govulncheck |
+| `make fuzz` | Literal overlaps, prose documents, and scan ranges |
+| `make bench-smoke` | One iteration of each benchmark |
+
+`make fuzz` runs each target for three seconds. To compare overlapping
+matches with a byte-by-byte search for longer, run
+`go test -fuzz=FuzzLiteralFindings -fuzztime=1m .`.
+
+For timing comparisons, repeat `make bench`. It measures matcher
+construction, search, complete checks, and CLI runs over one or ten
+files. CLI timings include process startup. Allocation counts cover only
+the test harness. See [performance measurements](docs/performance.md).
+
+## Review built-in names
+
+Edit `data/preferred.json` for prose mode. Add each spelling once.
+Use `services` for names that accept both AWS and Amazon prefixes.
+Use `general` for other names. The matcher derives case and spacing
+variants. Keep `data/format_variants.json` and `data/aws_service_names.json`
+frozen for the default literal mode.
+
+Before you commit, compare the names in `HEAD` with your working tree.
+For committed changes, replace `HEAD` with the base revision.
+
+```sh
+base=$(mktemp -d)
+git archive HEAD data | tar -x -C "$base"
+go run ./internal/dictcheck "$base" .
+```
+
+The report lists removed and added names, then inputs whose corrections
+changed. Each correction shows its start and exclusive end byte offsets
+and the suggested spelling. The tool checks the base's literal aliases,
+both sets of preferred names, and sample case, spacing, and prefix variants.
+If the base predates `preferred.json`, the tool reads names from the literal
+dictionary keys.
+
+Reordering names produces no output. Conflicts stop the comparison and
+return a nonzero status. Both sides use the current prose matcher. Run
+`go test ./...` separately to check changes to matching rules.
+
+## Submit a pull request
+
+Describe the behavior change and include a regression test for a bug
+fix. For a new rule, include a match and a similar input that should
+stay clean. Update the [rule guide](docs/rules.md) and any affected
+[CLI](docs/cli.md) or [Go API](docs/go-api.md) examples. List the checks
+you ran and any checks you skipped.
