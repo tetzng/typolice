@@ -1027,6 +1027,9 @@ It distinguishes mixed widths, unclosed brackets, and unmatched closing brackets
 
 Both checks start over at blank lines, fenced code blocks, and each JSON string value.
 They skip Markdown code and math delimited by `$…$`, `$$…$$`, `\(…\)`, or `\[…\]`.
+Keep single dollar signs next to their formula, without inner spaces.
+A dollar followed by a digit cannot close inline math, so prices such as $5 and $10 remain visible.
+Escape literal dollar signs in ambiguous text. These delimiters are a heuristic for common notation.
 A pair can enclose inline code. Neither check chooses a replacement or applies a fix.
 In Go, call `checker.WithChecks(typolice.RuleJAPunctuationStyle, typolice.RuleBrackets)`.
 

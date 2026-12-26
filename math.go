@@ -23,7 +23,7 @@ func (d *documentChecks) mathSpans() [][]int {
 
 func (d *documentChecks) findMathSpans() [][]int {
 	source := d.source
-	if !strings.ContainsAny(source, "$\\") {
+	if !strings.ContainsAny(source, "$\\") && (d.scanSource == nil || d.message != nil || !strings.Contains(source, "&")) {
 		return nil
 	}
 	var masked []byte
@@ -32,21 +32,9 @@ func (d *documentChecks) findMathSpans() [][]int {
 		if masked == nil {
 			masked = []byte(source)
 		}
-		masked[i] = ' '
+		masked[i] = 0
 	}
-	slashes := 0
-	for i := range len(source) {
-		ch := source[i]
-		if slashes%2 != 0 && (ch == '$' ||
-			ch == '\\' && i+1 < len(source) && strings.ContainsRune("()[]", rune(source[i+1]))) {
-			mask(i)
-		}
-		if ch == '\\' {
-			slashes++
-		} else {
-			slashes = 0
-		}
-	}
+	var view prose.MathText
 	pos := 0
 	maskGap := func(end int) {
 		for ; pos < end; pos++ {
@@ -56,6 +44,7 @@ func (d *documentChecks) findMathSpans() [][]int {
 		}
 	}
 	boundary := func(at int) {
+		at = view.Offset(at)
 		if at > 0 && (len(boundaries) == 0 || at > boundaries[len(boundaries)-1]) {
 			boundaries = append(boundaries, at)
 		}
@@ -64,9 +53,13 @@ func (d *documentChecks) findMathSpans() [][]int {
 		boundary(start)
 		return func() { boundary(pos) }
 	}
-	reference := func(text string, offset int, _ prose.Field) {
+	reference := func(text string, offset int, field prose.Field) {
 		if text == "\n\n" {
 			boundary(offset)
+		} else if field.End != 0 {
+			maskGap(offset)
+			view.Reference(source, offset, text)
+			pos = prose.MarkEnd(source, offset, 1)
 		}
 	}
 	scanner := new(prose.Matcher).WithMathDelimiters().WithSpan(func(span string, offset int, _ *prose.Message, field prose.Field) {
@@ -90,20 +83,62 @@ func (d *documentChecks) findMathSpans() [][]int {
 	if masked != nil {
 		source = string(masked)
 	}
-	if len(boundaries) == 0 {
-		return mathSpan.FindAllStringIndex(source, -1)
+	source = view.Text(source)
+	masked = nil
+	slashes := 0
+	for i := range len(source) {
+		ch := source[i]
+		if slashes%2 != 0 && (ch == '$' ||
+			ch == '\\' && i+1 < len(source) && strings.ContainsRune("()[]", rune(source[i+1]))) {
+			mask(i)
+		}
+		if ch == '\\' {
+			slashes++
+		} else {
+			slashes = 0
+		}
+	}
+	if masked != nil {
+		source = string(masked)
 	}
 	var ranges [][]int
 	start := 0
-	for _, end := range append(boundaries, len(source)) {
-		for _, at := range mathSpan.FindAllStringIndex(source[start:end], -1) {
-			at[0] += start
-			at[1] += start
-			ranges = append(ranges, at)
-		}
+	for _, end := range boundaries {
+		ranges = appendMathSpans(ranges, source[start:end], start)
 		start = end
 	}
+	ranges = appendMathSpans(ranges, source[start:], start)
+	for i, span := range ranges {
+		ranges[i][0] = view.Original(span[0])
+		ranges[i][1] = view.Original(span[1])
+	}
 	return ranges
+}
+
+func appendMathSpans(spans [][]int, text string, offset int) [][]int {
+	for i := 0; i < len(text); {
+		match := mathSpan.FindStringIndex(text[i:])
+		if match == nil {
+			break
+		}
+		start, end := i+match[0], i+match[1]
+		if text[start] == '$' && text[start+1] != '$' && !inlineMath(text, start, end) {
+			i = start + 1
+			continue
+		}
+		match[0], match[1] = offset+start, offset+end
+		spans = append(spans, match)
+		i = end
+	}
+	return spans
+}
+
+// Avoid consuming a price or the opening marker of another formula.
+func inlineMath(text string, start, end int) bool {
+	if strings.ContainsAny(text[start+1:start+2], " \t\r") || strings.ContainsAny(text[end-2:end-1], " \t\r") {
+		return false
+	}
+	return end == len(text) || text[end] != '$' && (text[end] < '0' || text[end] > '9')
 }
 
 func containsSpan(spans *[][]int, at int) bool {
