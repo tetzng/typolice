@@ -264,3 +264,12 @@ func (m *Matcher) scanHTMLText(raw string, start int, context htmlContext, hits 
 	}
 	return hits
 }
+
+// MarkEnd returns the source end of a visited quotation mark. The HTML
+// visitor passes a decoded mark even when its source was a reference.
+func MarkEnd(source string, start, size int) int {
+	if source[start] == '&' {
+		return start + htmlText.referenceLength(source[start:])
+	}
+	return start + size
+}

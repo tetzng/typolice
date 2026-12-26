@@ -219,3 +219,26 @@ func TestUnpairedQuotesKeepRepeatedWords(t *testing.T) {
 		}
 	}
 }
+
+func TestRepeatedWordsAfterUnpairedMark(t *testing.T) {
+	for _, tc := range []struct{ format, text string }{
+		{"", `In the '90s, "the the" was quoted. now now`},
+		{"", `In the '90s, 'the the' was quoted. now now`},
+		{"", `A stray [ before “the the” now now`},
+		{"html", `<p>A &#50;&quot; part says &quot;the the&quot;. now now</p>`},
+		{"html", `<p>A &#x32;" part says "the the". now now</p>`},
+	} {
+		base := typolice.NewProseChecker()
+		if tc.format != "" {
+			var err error
+			base, err = base.WithFormat(tc.format)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		got := withRepeatedWords(t, base).Findings(tc.text)
+		if len(got) != 1 || got[0].Typo != "now now" || got[0].Start != strings.Index(tc.text, "now now") {
+			t.Errorf("%s %q: %+v", tc.format, tc.text, got)
+		}
+	}
+}
