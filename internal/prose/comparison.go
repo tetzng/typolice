@@ -10,7 +10,7 @@ import (
 
 // Comparison selects opt-in transformations for prose and dictionary aliases.
 type Comparison struct {
-	FoldWidth, NFC bool
+	FoldWidth, NFC, CheckGlyphs bool
 }
 
 // WithComparison shares the index. Supply overlay aliases in comparison form.

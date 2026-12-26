@@ -14,6 +14,7 @@ import (
 type Project struct {
 	SkipGeneral, SkipAWS bool
 	FoldWidth, NFC       bool // Compare fullwidth ASCII letters and digits or canonical equivalents in prose.
+	CheckGlyphs          bool // Review invisible and lookalike characters in built-in prose names.
 	Dictionaries         []map[string][]string
 	Allow                map[string]string
 	Rules                map[RuleID]string
@@ -37,7 +38,10 @@ func (p Project) NewChecker(proseMode bool, explicit ...map[string][]string) (*C
 			return nil, errors.New("expected rule level off, review, or high")
 		}
 	}
-	comparison := prose.Comparison{FoldWidth: p.FoldWidth, NFC: p.NFC}
+	if p.CheckGlyphs && !proseMode {
+		return nil, errors.New("glyph checks require prose mode")
+	}
+	comparison := prose.Comparison{FoldWidth: p.FoldWidth, NFC: p.NFC, CheckGlyphs: p.CheckGlyphs}
 	overlays := slices.Concat(p.Dictionaries, explicit)
 	if p.FoldWidth || p.NFC {
 		if !proseMode {
@@ -75,9 +79,7 @@ func (p Project) NewChecker(proseMode bool, explicit ...map[string][]string) (*C
 		} else {
 			m = builtInProse()
 		}
-		if p.FoldWidth || p.NFC {
-			m = m.WithComparison(comparison)
-		}
+		m = m.WithComparison(comparison)
 	}
 	if len(overlays) > 0 {
 		if err := validateDictionaries(dicts, rules, m); err != nil {
@@ -99,5 +101,5 @@ func (r *projectRules) skip(alias, key, preferred string, custom bool) bool {
 	if r.allow[alias] == preferred {
 		return true
 	}
-	return r.levels[ruleID(key, preferred, custom)] == "off"
+	return r.levels[r.ruleID(key, preferred, custom)] == "off"
 }
