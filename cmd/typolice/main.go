@@ -32,7 +32,7 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-const usage = "Usage: typolice [--config PATH] [--prose [--check NAME] [--glossary developer [--as-of YYYY-MM-DD]] [--format html|go|json] [--fold-width] [--nfc] [--check-glyphs]] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--emit-baseline | --baseline PATH] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]\n       typolice --import-glossary PATH"
+const usage = "Usage: typolice [--config PATH] [--prose [--check NAME] [--glossary developer [--as-of YYYY-MM-DD]] [--format html|go|json] [--fold-width] [--nfc] [--check-glyphs]] [--diff] [--explain] [--locations] [--summary] [--redact] [--jsonl] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--emit-baseline | --baseline PATH] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]\n       typolice --import-glossary PATH"
 
 func positiveLimit(dst *int) func(string) error {
 	return func(value string) error {
@@ -122,6 +122,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	foldWidth := flagSet.Bool("fold-width", false, "Compare fullwidth ASCII letters and digits in --prose")
 	checkGlyphs := flagSet.Bool("check-glyphs", false, "Review invisible and lookalike characters in built-in names with --prose")
 	nfc := flagSet.Bool("nfc", false, "Compare canonical Unicode spellings in --prose")
+	preview := flagSet.Bool("diff", false, "Preview safe prose corrections for one --file without writing it")
 	explain := flagSet.Bool("explain", false, "Explain each suggestion and show its confidence")
 	locations := flagSet.Bool("locations", false, "Show the source, one-based line and Unicode column, and visible spaces")
 	redact := flagSet.Bool("redact", false, "Hide input text, replacements, and paths in output and errors")
@@ -173,6 +174,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return fail("%v\n", err)
 	}
 
+	if *preview {
+		if !*prose || format != "" || len(fileValues) != 1 || *readStdin || stdinFilename != "" || len(textValues)+len(remainingArgs)+len(globs) > 0 {
+			return fail("use --diff with --prose and one --file only, without --format\n")
+		}
+		if *redact || *summary || *jsonl || *explain || *locations || *emitBaseline || baselinePath != "" || inspect != "" || failOn != "" || limits.maxResults != 0 || limits.stopAfter != 0 {
+			return fail("use --diff without report formats, redaction, baselines, --inspect, --fail-on or result limits\n")
+		}
+	}
 	if importPath != "" {
 		if flagSet.NFlag() != 1 || len(remainingArgs) != 0 {
 			return fail("use --import-glossary alone\n")
@@ -253,7 +262,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 		overlay, err := loadDictionaryOverlay(path, &budget)
 		if err != nil {
-			if inspect != "" || *redact {
+			if inspect != "" || *redact || *preview {
 				var pathErr *os.PathError
 				if errors.As(err, &pathErr) {
 					return fail("cannot read command-line dictionary %d\n", len(overlays)+1)
@@ -337,6 +346,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	numFiles := len(fileValues)
 	fileValues = slices.DeleteFunc(fileValues, cfg.excludes)
+	if *preview {
+		if len(fileValues) > 0 {
+			if err := previewFile(stdout, fileValues[0], checker); err != nil {
+				return fail("%v\n", err)
+			}
+		}
+		return 0
+	}
 	skipStdin := cfg.excludes(stdinFilename)
 	in := inputs{texts: textValues, args: remainingArgs, files: fileValues, stdinFilename: stdinFilename, limits: limits, baseline: known}
 	if len(globs) > 0 {
