@@ -3,10 +3,17 @@ package typolice
 import (
 	"cmp"
 	"errors"
+	"maps"
 	"slices"
 
 	"github.com/tetzng/typolice/internal/prose"
 )
+
+// ProseChecks returns the optional check names accepted by [Checker.WithChecks]
+// in alphabetical order. The caller may modify the returned slice.
+func ProseChecks() []RuleID {
+	return slices.Sorted(maps.Keys(spanChecks))
+}
 
 // WithChecks enables named prose checks. Each scan starts a new document.
 // Repeating a name has no effect. Explicit dictionaries take precedence.

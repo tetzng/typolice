@@ -1,0 +1,42 @@
+package typolice_test
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/tetzng/typolice"
+)
+
+func TestProseChecks(t *testing.T) {
+	ids := typolice.ProseChecks()
+	if len(ids) == 0 || !slices.IsSorted(ids) || len(slices.Compact(ids)) != len(ids) {
+		t.Fatalf("expected unique check names in alphabetical order, got %v", ids)
+	}
+	for _, id := range ids {
+		p := typolice.Project{Rules: map[typolice.RuleID]string{id: "review"}}
+		base, err := p.NewChecker(true)
+		if err != nil {
+			t.Fatalf("project rule %q: %v", id, err)
+		}
+		if _, err := base.WithChecks(id, id); err != nil {
+			t.Errorf("check %q: %v", id, err)
+		}
+	}
+	ids[0] = "invalid"
+	if typolice.ProseChecks()[0] == "invalid" {
+		t.Error("caller changed the available checks")
+	}
+}
+
+func TestDiagnosticOnlyRules(t *testing.T) {
+	for _, id := range []typolice.RuleID{typolice.RuleSpelling, typolice.RuleGlyph, typolice.RuleAcronymRedundancy} {
+		p := typolice.Project{Rules: map[typolice.RuleID]string{id: "off"}}
+		base, err := p.NewChecker(true)
+		if err != nil {
+			t.Fatalf("project rule %q: %v", id, err)
+		}
+		if _, err := base.WithChecks(id); err == nil {
+			t.Errorf("accepted %q as a standalone check", id)
+		}
+	}
+}
