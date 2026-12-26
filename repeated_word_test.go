@@ -143,3 +143,27 @@ func TestRepeatedWordsAcrossProtectedText(t *testing.T) {
 		}
 	}
 }
+
+func TestRepeatedWordFieldScopes(t *testing.T) {
+	for _, tc := range []struct {
+		format, text string
+		want         []string
+	}{
+		{"html", `<p>"Read <img alt='4" icon'> the the guide" now now.</p>`, []string{"now now"}},
+		{"html", `<p>"Read <img alt="a a"> the the guide" now now.</p>`, []string{"a a", "now now"}},
+		{"html", `<img alt='"A'><img alt="word word"> say say`, []string{"word word", "say say"}},
+		{"go", "package p\n/* \"one */ /* two two */ // > the the", []string{"two two"}},
+	} {
+		base, err := typolice.NewProseChecker().WithFormat(tc.format)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var words []string
+		for _, f := range withRepeatedWords(t, base).Findings(tc.text) {
+			words = append(words, tc.text[f.Start:f.End])
+		}
+		if !slices.Equal(words, tc.want) {
+			t.Errorf("%q: want %q, got %q", tc.text, tc.want, words)
+		}
+	}
+}

@@ -13,6 +13,7 @@ import (
 // Matcher holds a read-only index safe for concurrent scans.
 type Matcher struct {
 	visit      func(string, int, *Message)
+	enterField func(int) func()
 	comparison Comparison
 	root       node
 	literal    node
@@ -157,8 +158,10 @@ func (n *node) ensure(key byte) *node {
 }
 
 // WithSpan visits unprotected text and its offset. JSON offsets refer to the decoded message.
-func (m Matcher) WithSpan(visit func(string, int, *Message)) *Matcher {
+// enterField isolates an HTML label or Go comment and returns a function to restore its surroundings.
+func (m Matcher) WithSpan(visit func(string, int, *Message), enterField func(int) func()) *Matcher {
 	m.visit = visit
+	m.enterField = enterField
 	return &m
 }
 

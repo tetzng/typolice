@@ -40,7 +40,7 @@ func (m *Matcher) ScanGo(source string) ([]Match, []Directive, error) {
 			if goDirective.MatchString(body) {
 				continue
 			}
-			found, scopes := m.scanDocument(body, start)
+			found, scopes := m.scanComment(body, start)
 			for _, h := range found {
 				h.Start += start
 				h.End += start
@@ -54,6 +54,13 @@ func (m *Matcher) ScanGo(source string) ([]Match, []Directive, error) {
 		}
 	}
 	return hits, directives, nil
+}
+
+func (m *Matcher) scanComment(body string, start int) ([]Match, []Directive) {
+	if m.enterField != nil {
+		defer m.enterField(start)()
+	}
+	return m.scanDocument(body, start)
 }
 
 func cgoPreambles(file *ast.File) map[*ast.CommentGroup]bool {

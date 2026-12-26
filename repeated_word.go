@@ -12,7 +12,7 @@ var quoteEnds = map[rune]rune{'"': '"', '\'': '\'', '“': '”', '‘': '’', 
 func checkRepeatedWords(d *documentChecks, span string, offset int) {
 	for line := range strings.SplitAfterSeq(span, "\n") {
 		d.repeatQuote.begin(d.source, offset, len(line))
-		if (offset == 0 || d.source[offset-1] == '\n') && strings.HasPrefix(strings.TrimLeft(line, " \t"), ">") {
+		if (offset == d.repeatQuote.start || d.source[offset-1] == '\n') && strings.HasPrefix(strings.TrimLeft(line, " \t"), ">") {
 			d.repeatQuote.closer = '\n'
 		}
 		checkRepeatedLine(d, line, offset)
@@ -58,8 +58,14 @@ func isEnglishLetter(c byte) bool { return c >= 'A' && c <= 'Z' || c >= 'a' && c
 // A quote can cross protected spans on the same line. Only line breaks
 // matter in the gaps, so quotes in code, attributes and variables stay hidden.
 type lineQuote struct {
-	closer rune
-	end    int
+	closer     rune
+	start, end int
+}
+
+func (d *documentChecks) enterField(start int) func() {
+	outer := d.repeatQuote
+	d.repeatQuote = lineQuote{start: start}
+	return func() { d.repeatQuote = outer }
 }
 
 func (q *lineQuote) begin(source string, offset, size int) {
