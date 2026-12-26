@@ -73,13 +73,26 @@ not exist, and create an annotated tag **only in that disposable clone**.
 Use separate clones for `v0.1.0-rc.1` and `v0.1.0`. Do not push either
 tag. Keep GitHub tokens and release credentials out of this environment.
 
+Use a fresh Go module cache for each tag. Building the same commit before
+tagging it can leave an earlier pseudo-version in the cache. Even a fresh
+Git checkout can then produce the wrong module version. Keep the original
+cache as a local file proxy for dependencies and check the embedded version
+before accepting the archives.
+
 The following commands use cached dependencies and local tools. Start
 with an empty `dist/` and set `tag` to the exact local tag. GoReleaser
 needs a repository URL for metadata. The command supplies an unusable
 local URL and disables Git transports for the build.
 
 ```sh
-export GOPROXY=off GOTOOLCHAIN=local SYFT_CHECK_FOR_APP_UPDATE=false
+set -eu
+export GOTOOLCHAIN=local SYFT_CHECK_FOR_APP_UPDATE=false
+cache=$(go env GOMODCACHE)
+proxy=$(python3 -c 'from pathlib import Path; import sys; print(Path(sys.argv[1], "cache/download").as_uri())' "$cache")
+GOMODCACHE=$(mktemp -d)
+export GOMODCACHE
+GOPROXY="$proxy" GONOPROXY=none go mod download
+export GOPROXY=off
 make licenses
 goreleaser check
 GIT_ALLOW_PROTOCOL= GIT_CONFIG_COUNT=2 \

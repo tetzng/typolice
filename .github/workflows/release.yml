@@ -102,6 +102,8 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git rev-parse 'refs/tags/v0.1.0^{commit}')" = "$GITHUB_SHA"
+          GOMODCACHE=$(mktemp -d)
+          export GOMODCACHE
           go mod download
           make verify licenses docs test
           goreleaser check
