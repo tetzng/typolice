@@ -105,7 +105,7 @@ type review struct {
 }
 
 type documentChecks struct {
-	math  [][]int
+	math  [][2]int
 	html  prose.HTMLContext
 	field prose.Field
 	*Checker

@@ -48,6 +48,7 @@ licenses:
 
 fuzz:
 	go test -run='^$$' -fuzz='^FuzzLiteralFindings$$' -fuzztime=3s -parallel=2 .
+	go test -run='^$$' -fuzz='^FuzzMathSpans$$' -fuzztime=3s -parallel=2 .
 	go test -run='^$$' -fuzz='^FuzzProseDocument$$' -fuzztime=3s -parallel=2 .
 	go test -run='^$$' -fuzz='^FuzzScan$$' -fuzztime=3s -parallel=2 ./internal/prose
 
