@@ -283,6 +283,9 @@ func (c *Checker) diagnose(f Finding, alias, review string) Diagnostic {
 			Reason: c.rules.comparison.GlyphReason(alias, f.Typo, f.Preferred),
 		}
 	}
+	if id == RuleSpelling && prose.ReviewToolName(f.Preferred) {
+		return Diagnostic{Finding: f, RuleID: id, Confidence: NeedsReview, Reason: "check the tool name in context"}
+	}
 	confidence, reason := explain(id, key, f.Preferred)
 	if c.prose != nil {
 		switch {

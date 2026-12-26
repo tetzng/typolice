@@ -43,3 +43,21 @@ func TestInvalidGlossaryCLI(t *testing.T) {
 		}
 	}
 }
+
+func TestDeveloperToolsCLI(t *testing.T) {
+	const input = "Try Eslint and MonoDB. Run `eslint`."
+	const spelling = "[review spelling] \"Eslint\" -> \"ESLint\" (check the tool name in context)\n"
+	const near = "[review near-spelling] \"MonoDB\" -> \"MongoDB\" (missing letter)\n"
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{input}, spelling + "Total suggestions: 1\n"},
+		{[]string{"--check", "near-spelling", input}, spelling + near + "Total suggestions: 2\n"},
+	} {
+		got, code := executeCLI(t, append([]string{"--prose", "--glossary", "developer", "--explain", "--fail-on", "high"}, tc.args...), "")
+		if code != 0 || got != tc.want {
+			t.Errorf("%q: exit %d, got %q, want %q", tc.args, code, got, tc.want)
+		}
+	}
+}

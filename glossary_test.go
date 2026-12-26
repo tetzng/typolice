@@ -77,3 +77,41 @@ func TestGlossaryCommandNames(t *testing.T) {
 		}
 	}
 }
+
+func TestDeveloperTools(t *testing.T) {
+	const tools = "Eslint Webpagetest NPM BitBucket jupyter Mongo DB MonoDB"
+	for _, p := range []typolice.Project{{}, {Glossary: "developer", AsOf: "2026-12-25"}} {
+		if got := nearChecker(t, p).Check(tools); len(got) != 0 {
+			t.Errorf("unexpected suggestions for %+v: %+v", p, got)
+		}
+	}
+
+	c := nearChecker(t, typolice.Project{
+		Glossary: "developer", AsOf: "2026-12-26",
+		Rules: map[typolice.RuleID]string{typolice.RuleSpelling: "high", typolice.RuleNearSpelling: "high"},
+	})
+	want := []string{"ESLint", "WebPageTest", "npm", "Bitbucket", "Jupyter", "MongoDB", "MongoDB"}
+	ds := c.Diagnostics(tools)
+	if len(ds) != len(want) {
+		t.Fatalf("unexpected tools: %+v", ds)
+	}
+	for i, d := range ds {
+		if d.Preferred != want[i] || d.Confidence != typolice.NeedsReview || d.SafeToFix {
+			t.Errorf("expected review for %s, got %+v", want[i], d)
+		}
+	}
+	if got, err := c.Preview("Github " + tools); err != nil || got != "GitHub "+tools {
+		t.Errorf("preview: %q, %v", got, err)
+	}
+
+	for _, text := range []string{
+		"ESLint WebPageTest npm Bitbucket Jupyter MongoDB",
+		"Run a web page test. A python can react to slack. The prettier tower of babel.",
+		"myMongoDB EslintConfig my_jupyter npm install eslint",
+		"`jupyter` [docs](https://example.org/bitbucket)\n~~~\nNPM Eslint MonoDB\n~~~",
+	} {
+		if got := c.Check(text); len(got) != 0 {
+			t.Errorf("%q: unexpected suggestions: %+v", text, got)
+		}
+	}
+}

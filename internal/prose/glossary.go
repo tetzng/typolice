@@ -14,14 +14,36 @@ type glossaryEntry struct {
 
 const developerSnapshot = "2026-12-26"
 
+const toolsChecked = "2026-12-26"
+
+// These sources establish current usage only. Coverage starts on the check date.
+var developerTools = []glossaryEntry{
+	{"Bitbucket", "https://www.atlassian.com/software/bitbucket", toolsChecked, toolsChecked, ""},
+	{"ESLint", "https://eslint.org/", toolsChecked, toolsChecked, ""},
+	{"Jupyter", "https://jupyter.org/", toolsChecked, toolsChecked, ""},
+	{"MongoDB", "https://www.mongodb.com/docs/", toolsChecked, toolsChecked, ""},
+	{"npm", "https://docs.npmjs.com/about-npm/", toolsChecked, toolsChecked, ""},
+	{"WebPageTest", "https://github.com/catchpoint/WebPageTest", toolsChecked, toolsChecked, ""},
+}
+
+// ReviewToolName identifies tool names that may also be commands or package names.
+func ReviewToolName(name string) bool {
+	for _, tool := range developerTools {
+		if tool.name == name {
+			return true
+		}
+	}
+	return false
+}
+
 // Coverage is a project policy. Leave the 1996 transition year unclassified.
-var developer = []glossaryEntry{
+var developer = append([]glossaryEntry{
 	{"Postgres95", "https://www.postgresql.org/docs/current/history.html", developerSnapshot, "1995-01-01", "1996-01-01"},
 	{"PostgreSQL", "https://www.postgresql.org/docs/current/history.html", developerSnapshot, "1997-01-01", ""},
 	{"MySQL", "https://www.mysql.com/", developerSnapshot, "2020-01-01", ""},
 	{"SQLite", "https://sqlite.org/about.html", developerSnapshot, "2020-01-01", ""},
 	{"Docker Compose", "https://docs.docker.com/compose/", developerSnapshot, "2020-01-01", ""},
-}
+}, developerTools...)
 
 func validDate(s string) bool {
 	d, err := time.Parse(time.DateOnly, s)
