@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"golang.org/x/net/html"
@@ -237,18 +238,20 @@ func (context htmlContext) referenceLength(text string) int {
 	return 0
 }
 
-// A reference remains a word boundary. Expose quotation marks to context
-// checks in isolation so they cannot join names or change source ranges.
-func (m *document) visitHTMLQuote(text string, left, right int) {
+// Preserve the visible context around quotes without joining names or
+// changing source ranges. Each decoded mark is visited in isolation.
+func (m *document) visitHTMLContext(text string, left, right int) {
 	mark := html.UnescapeString(text[left:right])
-	switch mark {
-	case "'", "’":
-		if !WordStart(text, left) && !WordEnd(text, right) {
-			return // Contraction.
-		}
-	case "\"", "“", "”", "‘":
-	default:
+	r, n := utf8.DecodeRuneInString(mark)
+	if n != len(mark) {
 		return
+	}
+	switch r {
+	case '\'', '’', '"', '“', '”', '‘':
+	default:
+		if !unicode.IsSpace(r) && !unicode.IsDigit(r) && !unicode.Is(unicode.Latin, r) {
+			return
+		}
 	}
 	m.visit(mark, m.offset+m.edits.original(left), nil)
 }
@@ -275,19 +278,4 @@ func MarkEnd(source string, start, size int) int {
 		return start + htmlText.referenceLength(source[start:])
 	}
 	return start + size
-}
-
-// MarkStart tests the word boundary before a quote. A numeric reference
-// can stand for a digit or letter, as in a measurement written as &#50;&quot;.
-func MarkStart(source string, at int) bool {
-	if at > 0 && source[at-1] == ';' {
-		before := strings.TrimRight(source[:at-1], "0123456789abcdefABCDEFxX")
-		if strings.HasSuffix(before, "&#") {
-			decoded := html.UnescapeString(source[len(before)-2 : at])
-			if utf8.RuneCountInString(decoded) == 1 {
-				return !wordBefore(decoded)
-			}
-		}
-	}
-	return WordStart(source, at)
 }

@@ -34,6 +34,8 @@ func checkRepeatedLine(d *documentChecks, line string, offset int) {
 	var start, end int
 	var repeated bool
 	q := &d.repeatQuote
+	first, _ := utf8.DecodeRuneInString(line)
+	q.resolve(first)
 	for pos := 0; pos < len(line); {
 		i := pos
 		if !isEnglishLetter(line[i]) {
@@ -41,8 +43,18 @@ func checkRepeatedLine(d *documentChecks, line string, offset int) {
 			pos += n
 			if r == '\r' || r == '\n' {
 				d.flushRepeats()
-			} else if quoteEnds[r] != 0 || len(q.open) > 0 {
-				q.mark(r, d.source, offset+i, n)
+			} else if quoteEnds[r] != 0 || len(q.open[r]) > 0 {
+				if i > 0 {
+					q.previous, _ = utf8.DecodeLastRuneInString(line[:i])
+				}
+				q.mark = r
+				if r == '\'' && abbreviatedDecade(d.source[prose.MarkEnd(d.source, offset+i, n):]) {
+					q.mark = 0
+				}
+				if pos < len(line) {
+					next, _ := utf8.DecodeRuneInString(line[pos:])
+					q.resolve(next)
+				}
 			}
 			continue
 		}
@@ -63,6 +75,9 @@ func checkRepeatedLine(d *documentChecks, line string, offset int) {
 		}
 		start, end, repeated = i, pos, same
 	}
+	if q.mark == 0 {
+		q.previous, _ = utf8.DecodeLastRuneInString(line)
+	}
 }
 
 func isEnglishLetter(c byte) bool { return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' }
@@ -70,10 +85,11 @@ func isEnglishLetter(c byte) bool { return c >= 'A' && c <= 'Z' || c >= 'a' && c
 // A quote can cross protected spans on the same line. Only line breaks
 // matter in the gaps, so quotes in code, attributes and variables stay hidden.
 type lineQuote struct {
-	blocked    bool
-	open       map[rune][]int
-	start, end int
-	pending    []review
+	blocked        bool
+	previous, mark rune
+	open           map[rune][]int
+	start, end     int
+	pending        []review
 }
 
 func (d *documentChecks) enterField(start int) func() {
@@ -89,6 +105,8 @@ func (d *documentChecks) enterField(start int) func() {
 // must not hide the remaining words on the line.
 func (d *documentChecks) flushRepeats() {
 	q := &d.repeatQuote
+	q.resolve(0)
+	q.previous = 0
 	d.extra = append(d.extra, q.pending...)
 	q.pending = nil
 	q.blocked = false
@@ -97,8 +115,14 @@ func (d *documentChecks) flushRepeats() {
 
 // Track each quote type independently. An unpaired apostrophe must not
 // prevent a later double-quoted phrase from getting its own boundaries.
-func (q *lineQuote) mark(r rune, source string, at, size int) {
-	if stack := q.open[r]; len(stack) != 0 && canCloseQuote(r, source, at, size) {
+func (q *lineQuote) resolve(after rune) {
+	r := q.mark
+	if r == 0 {
+		return
+	}
+	before := q.previous
+	q.previous, q.mark = r, 0
+	if stack := q.open[r]; len(stack) != 0 && canCloseQuote(r, before, after) {
 		top := len(stack) - 1
 		q.pending = q.pending[:stack[top]]
 		q.open[r] = stack[:top]
@@ -116,10 +140,7 @@ func (q *lineQuote) mark(r rune, source string, at, size int) {
 		return
 	}
 	closer := quoteEnds[r]
-	if closer == 0 || (r == '\'' || r == '"') && !prose.MarkStart(source, at) {
-		return
-	}
-	if r == '\'' && abbreviatedDecade(source[prose.MarkEnd(source, at, size):]) {
+	if closer == 0 || (r == '\'' || r == '"') && !prose.WordEnd(string(before), 0) {
 		return
 	}
 	if q.open == nil {
@@ -132,19 +153,16 @@ func (q *lineQuote) mark(r rune, source string, at, size int) {
 	q.open[closer] = append(starts, len(q.pending))
 }
 
-func canCloseQuote(r rune, source string, at, size int) bool {
+func canCloseQuote(r, before, after rune) bool {
 	if r != '\'' && r != '’' && r != '"' {
 		return true
 	}
-	end := prose.MarkEnd(source, at, size)
-	if !prose.WordEnd(source, end) {
+	if !prose.WordEnd(string(after), 0) {
 		return false
 	}
 	// A straight mark after whitespace and before text opens a new
 	// quotation, even if its first character is punctuation.
-	before, _ := utf8.DecodeLastRuneInString(source[:at])
-	after, _ := utf8.DecodeRuneInString(source[end:])
-	return r == '’' || end == len(source) || !unicode.IsSpace(before) || unicode.IsSpace(after)
+	return r == '’' || after == 0 || !unicode.IsSpace(before) || unicode.IsSpace(after)
 }
 
 func abbreviatedDecade(text string) bool {

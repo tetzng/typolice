@@ -215,7 +215,7 @@ func (m *document) scanInline(text string, start int, hits []Match, directives *
 		}
 		hits = m.scanText(text[:left], start, hits)
 		if m.html != 0 && text[i] == '&' && m.visit != nil {
-			m.visitHTMLQuote(text, left, right)
+			m.visitHTMLContext(text, left, right)
 		}
 		start, i = right, right
 	}

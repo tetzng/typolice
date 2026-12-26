@@ -298,3 +298,21 @@ func TestNestedRepeatedWordScopes(t *testing.T) {
 		}
 	}
 }
+
+func TestHTMLQuoteAfterWhitespace(t *testing.T) {
+	base, err := typolice.NewProseChecker().WithFormat("html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := withRepeatedWords(t, base)
+	for _, space := range []string{" ", "&nbsp;", "&#160;", "&#x20;", "　", "&emsp;"} {
+		for _, wrap := range [][2]string{{"", ""}, {"<em>", "</em>"}, {"<b><i>", "</i></b>"}} {
+			for _, quote := range []string{"\"", "&quot;", "&#34;", "'", "&apos;"} {
+				src := "<p>A stray " + quote + " first first says" + space + wrap[0] + quote + "...second second" + quote + wrap[1] + ". now now.</p>"
+				if got := c.Check(src); len(got) != 2 || got[0].Typo != "first first" || got[1].Typo != "now now" {
+					t.Fatalf("%s: %+v", src, got)
+				}
+			}
+		}
+	}
+}
