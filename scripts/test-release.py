@@ -1,6 +1,7 @@
-"""Exercise the checker on temporary copies of trusted GoReleaser output."""
+"""Check README packaging offline and exercise trusted GoReleaser output."""
 
 import hashlib
+import io
 import json
 import runpy
 import shutil
@@ -22,21 +23,116 @@ def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def write_archive(archive, names, link):
+def write_archive(archive, names, link=None, data=None):
+    data = data or {}
     if archive.suffix == ".zip":
         with warnings.catch_warnings(), zipfile.ZipFile(archive, "w") as files:
             warnings.filterwarnings("ignore", message="Duplicate name")
             for name in names:
                 item = zipfile.ZipInfo(name)
                 item.external_attr = (stat.S_IFLNK if name == link else stat.S_IFREG) << 16
-                files.writestr(item, b"")
+                files.writestr(item, data.get(name, b""))
     else:
         with tarfile.open(archive, "w:gz") as files:
             for name in names:
                 item = tarfile.TarInfo(name)
                 if name == link:
                     item.type = tarfile.SYMTYPE
-                files.addfile(item)
+                if name == "typolice":
+                    item.mode = 0o755
+                content = data.get(name, b"")
+                item.size = len(content)
+                files.addfile(item, io.BytesIO(content))
+
+
+class ArchiveReadmeTest(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        self.source = self.root / "README.md"
+        self.output = self.root / ".release/README.md"
+        self.source.write_bytes(self.readme("v0.1.0"))
+
+    @staticmethod
+    def readme(tag):
+        return f"""# typolice
+
+## Install typolice
+
+```sh
+go install github.com/tetzng/typolice/cmd/typolice@{tag}
+typolice --version
+```
+
+Expect `typolice {tag}`. You can also download a
+[release archive](https://github.com/tetzng/typolice/releases/tag/{tag}).
+See [v0.1.0](https://github.com/tetzng/typolice/releases/tag/v0.1.0).
+
+## Examples
+
+Try `typolice v0.1.0`.
+""".encode()
+
+    def stage(self, version, valid=True):
+        result = subprocess.run([sys.executable, "-B", CHECKER, "--stage-readme", version],
+                                cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(result.returncode == 0, valid, result.stdout + result.stderr)
+
+    def test_stage(self):
+        for version, expected in (("0.2.0-rc.1", "v0.2.0-rc.1"), ("0.2.0", "v0.2.0"),
+                                  ("0.2.0-SNAPSHOT-f01eff9", "v0.1.0")):
+            with self.subTest(version=version):
+                self.stage(version)
+                self.assertEqual(self.source.read_bytes(), self.readme("v0.1.0"))
+                self.assertEqual(self.output.read_bytes(), self.readme(expected))
+
+    def test_repository_readme(self):
+        shutil.copy("README.md", self.root)
+        self.stage("0.2.0-SNAPSHOT-f01eff9")
+        self.assertEqual(self.output.read_bytes(), Path("README.md").read_bytes())
+
+    def test_reject_ambiguous_pins(self):
+        original = self.source.read_bytes()
+        self.source.write_bytes(original + b"\ngo install github.com/tetzng/typolice/cmd/typolice@v0.0.2\n")
+        self.stage("0.2.0", valid=False)
+        for prefix in (b"go install ", b"Expect ", b"[release archive]"):
+            line = next(line for line in original.splitlines(keepends=True) if line.startswith(prefix))
+            for new in (b"", line * 2, line.replace(b"v0.1.0", b"v0.0.2")):
+                with self.subTest(prefix=prefix, replacement=new):
+                    self.source.write_bytes(original.replace(line, new))
+                    self.stage("0.2.0", valid=False)
+                    self.assertFalse(self.output.exists())
+
+    def test_reject_invalid_version(self):
+        for version in ("v0.2.0", "0.2.0-rc.0", "0.2.0-SNAPSHOT-bogus", "latest"):
+            with self.subTest(version=version):
+                self.stage(version, valid=False)
+                self.assertFalse(self.output.exists())
+
+    def test_reject_symlinks(self):
+        self.output.parent.symlink_to(self.root, target_is_directory=True)
+        self.stage("0.2.0", valid=False)
+        self.output.parent.unlink()
+        self.output.parent.mkdir()
+        self.output.symlink_to(self.source)
+        self.stage("0.2.0", valid=False)
+        self.assertEqual(self.source.read_bytes(), self.readme("v0.1.0"))
+
+    def test_stale_readme(self):
+        install = runpy.run_path(str(CHECKER))["install"]
+        documents = {"README.md": self.source.read_bytes()}
+        expected = self.readme("v0.2.0")
+        for ext, binary in (("tar.gz", "typolice"), ("zip", "typolice.exe")):
+            with self.subTest(ext=ext):
+                archive = self.root / f"typolice.{ext}"
+                for readme in (documents["README.md"], expected + b" ",
+                               expected.replace(b"/tag/v0.2.0", b"/tag/v0.1.0")):
+                    write_archive(archive, [binary, *documents], data={"README.md": readme})
+                    with self.assertRaisesRegex(SystemExit, "README.md"):
+                        install(archive, self.root, documents)
+                write_archive(archive, [binary, *documents], data={"README.md": expected})
+                install(archive, self.root, documents)
 
 
 class ReleaseTest(unittest.TestCase):
@@ -127,6 +223,7 @@ class ReleaseTest(unittest.TestCase):
             (next(self.dist.glob("*.sbom.json")), "SHA-256"),
             (self.manifest, "SHA-256"),
             (self.root / "LICENSE", "Wrong LICENSE"),
+            (self.root / "README.md", "Wrong README.md"),
             (self.root / "SECURITY.md", "Wrong SECURITY.md"),
             (self.root / "docs/release.md", "Wrong docs/release.md"),
             (self.root / "THIRD_PARTY_NOTICES.txt", "Wrong THIRD_PARTY_NOTICES.txt"),
