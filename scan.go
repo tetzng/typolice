@@ -87,7 +87,7 @@ func (c *Checker) scanProse(r io.Reader, visit func(Diagnostic) error) (bool, []
 	diagnostics, issues := c.CheckDocument(text)
 	for _, d := range diagnostics {
 		if err := visit(d); err != nil {
-			return false, nil, err
+			return false, issues, err
 		}
 	}
 	return strings.TrimSpace(text) != "", issues, nil

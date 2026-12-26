@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/tetzng/typolice"
@@ -29,7 +30,18 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-const usage = "Usage: typolice [--config PATH] [--prose] [--explain] [--redact] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
+const usage = "Usage: typolice [--config PATH] [--prose] [--explain] [--redact] [--max-results N] [--stop-after N] [--inspect ALIAS] [--abbreviations=false] [--text VALUE] [--file PATH] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]"
+
+func positiveLimit(dst *int) func(string) error {
+	return func(value string) error {
+		n, err := strconv.Atoi(value)
+		if err != nil || n <= 0 {
+			return errors.New("expected a positive integer")
+		}
+		*dst = n
+		return nil
+	}
+}
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	flagSet := flag.NewFlagSet("typolice", flag.ContinueOnError)
@@ -38,6 +50,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var textValues multiValue
 	var fileValues multiValue
 	var dictionaryPaths multiValue
+	var limits resultLimits
+	flagSet.Func("max-results", "Show the first `N` suggestions across inputs and count all matches", positiveLimit(&limits.maxResults))
+	flagSet.Func("stop-after", "Stop after `N` suggestions across inputs and mark the count incomplete", positiveLimit(&limits.stopAfter))
 	var inspect string
 	flagSet.Func("inspect", "Show the winning dictionary and rule for one whole `alias`", func(value string) error {
 		if inspect != "" || strings.TrimSpace(value) == "" {
@@ -93,6 +108,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return fail("%v\n", err)
 	}
 
+	if inspect != "" && (limits.maxResults != 0 || limits.stopAfter != 0) {
+		return fail("use --inspect without result limits\n")
+	}
 	if inspect != "" && (*readStdin || stdinFilename != "" || len(textValues)+len(fileValues)+len(remainingArgs) != 0) {
 		return fail("use --inspect without text, files, or stdin\n")
 	}
@@ -179,7 +197,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	numFiles := len(fileValues)
 	fileValues = slices.DeleteFunc(fileValues, cfg.excludes)
 	skipStdin := cfg.excludes(stdinFilename)
-	in := inputs{texts: textValues, args: remainingArgs, files: fileValues, stdinFilename: stdinFilename}
+	in := inputs{texts: textValues, args: remainingArgs, files: fileValues, stdinFilename: stdinFilename, limits: limits}
 	if (*readStdin || stdinFilename != "") && !skipStdin {
 		in.stdin = stdin
 	}
