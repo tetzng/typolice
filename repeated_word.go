@@ -110,12 +110,16 @@ type quoteStart struct {
 
 func (d *documentChecks) enterField(start int) func() {
 	outer, usage, marks := d.repeatQuote, d.usageQuote, d.marks
+	particles := d.particleQuote
+	d.particleQuote = quoteState[review]{}
 	d.marks = nil
 	d.repeatQuote = lineQuote{start: start}
 	d.usageQuote = usageSpan{}
 	return func() {
 		d.flushRepeats()
 		d.flushUsage()
+		d.flushParticles()
+		d.particleQuote = particles
 		if d.marks != nil {
 			d.finishParagraph()
 		}

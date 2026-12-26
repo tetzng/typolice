@@ -92,7 +92,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	})
 	prose := flagSet.Bool("prose", false, "Match built-in names at word boundaries with flexible case and spacing")
 	var checks []typolice.RuleID
-	flagSet.Func("check", "Enable a prose check by name (acronym, consistency, katakana, near-spelling, repeated-word, protocol, release-version, unit-case, unit-space, unit-compact, ja-space, ja-compact, ja-punctuation, ja-punctuation-style, brackets, ja-usage, counter-space, or counter-compact, repeatable)", func(value string) error {
+	flagSet.Func("check", "Enable a prose check by name (acronym, consistency, katakana, near-spelling, repeated-word, protocol, release-version, unit-case, unit-space, unit-compact, ja-space, ja-compact, ja-punctuation, ja-punctuation-style, brackets, ja-usage, ja-particle, counter-space, or counter-compact, repeatable)", func(value string) error {
 		checks = append(checks, typolice.RuleID(value))
 		return nil
 	})
