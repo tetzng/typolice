@@ -21,7 +21,7 @@ func (r report) record(d *typolice.Diagnostic, start int64, pos typolice.Positio
 		v.End = start + int64(len(d.Typo))
 		v.Line, v.Column = pos.Line, pos.Column
 		v.Typo, v.Preferred = d.Typo, d.Preferred
-		if d.RuleID == typolice.RuleConsistency {
+		if d.Preferred == "" {
 			v.Reason = d.Reason
 		}
 	}

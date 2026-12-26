@@ -658,7 +658,7 @@ Allowing an override of `Github` itself keeps the built-in suggestion disabled.
 Setting `"abbreviation": "off"` lets a custom `GC` alias match inside `GCP`.
 Using `--abbreviations=false` or `checker.WithoutAbbreviations()` keeps `GCP` intact unless a custom alias matches it exactly.
 
-Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, `acronym-redundancy`, `near-spelling`, `consistency`, `repeated-word`, `protocol`, `release-version`, `unit-case`, `unit-space`, `unit-compact`, `ja-space`, `ja-compact`, `ja-punctuation`, `counter-space`, and `counter-compact`.
+Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, `acronym-redundancy`, `near-spelling`, `consistency`, `katakana`, `repeated-word`, `protocol`, `release-version`, `unit-case`, `unit-space`, `unit-compact`, `ja-space`, `ja-compact`, `ja-punctuation`, `counter-space`, and `counter-compact`.
 Lowering confidence prevents a fix. Raising confidence never makes a suggestion eligible for a fix.
 
 In Go, use `typolice.Project` with decoded dictionaries. Its `Allow` map takes an alias as the key
@@ -948,6 +948,26 @@ With `--redact`, the report hides both names and the reason.
 
 In Go, call `checker.WithChecks(typolice.RuleConsistency)` and read
 `Diagnostic.Reason`. These reviews leave `Preferred` empty and `SafeToFix` false.
+
+### Compare katakana spellings
+
+Use `--prose --check katakana` to review mixed spellings in one input or JSON string value.
+
+```bash
+$ typolice --prose --check katakana --locations "サーバとサーバー"
+arg[1]:1:1: [review katakana] "サーバ" (consider サーバ (1) or サーバー (1) for your dictionary)
+arg[1]:1:5: [review katakana] "サーバー" (consider サーバ (1) or サーバー (1) for your dictionary)
+Total suggestions: 2
+```
+
+The check compares whole runs of katakana. It ignores one final long vowel mark
+(`ユーザ` and `ユーザー`), internal middle dots (`クラウドサービス` and `クラウド・サービス`),
+and width (`ｸﾗｳﾄﾞ` and `クラウド`). Locations include the original halfwidth voicing marks.
+With three or more spellings, each review shows that spelling's count and the number of distinct forms.
+
+The check skips custom aliases and katakana runs in your dictionary's preferred names.
+A single spelling produces no review. Typolice never chooses a preferred form or applies a fix.
+In Go, call `checker.WithChecks(typolice.RuleKatakana)`.
 
 ## License
 

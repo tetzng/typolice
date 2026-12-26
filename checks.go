@@ -25,6 +25,14 @@ func (c *Checker) WithChecks(ids ...RuleID) (*Checker, error) {
 			if id == RuleNearSpelling {
 				out.near = c.prose.NearSpellings()
 			}
+			if id == RuleKatakana {
+				out.katakanaNames = make(map[string]bool)
+				for name := range c.prose.CustomNames() {
+					for _, word := range katakanaWord.FindAllString(name, -1) {
+						out.katakanaNames[word] = true
+					}
+				}
+			}
 		}
 	}
 	for _, pair := range [][2]RuleID{
@@ -42,6 +50,7 @@ func (c *Checker) WithChecks(ids ...RuleID) (*Checker, error) {
 var spanChecks = map[RuleID]func(*documentChecks, string, int){
 	RuleAcronym:        checkAcronyms,
 	RuleConsistency:    checkConsistency,
+	RuleKatakana:       checkKatakana,
 	RuleNearSpelling:   checkNearSpelling,
 	RuleRepeatedWord:   checkRepeatedWords,
 	RuleProtocol:       checkProtocol,
@@ -86,7 +95,7 @@ type documentChecks struct {
 	source      string
 	repeatQuote lineQuote
 	defined     []definition
-	terms       map[termPair]*termUses
+	terms       map[termKey]termUses
 	extra       []review
 }
 

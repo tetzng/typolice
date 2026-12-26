@@ -19,3 +19,15 @@ func TestConsistencyCLI(t *testing.T) {
 		t.Fatalf("redaction: exit %d, got %q", code, got)
 	}
 }
+
+func TestKatakanaCLI(t *testing.T) {
+	args := []string{"--prose", "--check", "katakana"}
+	if got, code := executeCLI(t, append(args, "--jsonl", "サーバ", "サーバー"), ""); code != 0 || got != "" {
+		t.Fatalf("separate documents: exit %d, got %q", code, got)
+	}
+	const text = "ｸﾗｳﾄﾞとクラウド"
+	const hidden = "[review katakana] byte 1\n[review katakana] byte 19\nTotal suggestions: 2\n"
+	if got, code := executeCLI(t, append(args, "--redact", "--fail-on", "review", text), ""); code != 2 || got != hidden {
+		t.Fatalf("redaction: exit %d, got %q", code, got)
+	}
+}
