@@ -79,7 +79,7 @@ func (in *inputs) makeReport(checker *typolice.Checker, mode outputMode, label, 
 		}
 		limits.seen++
 		out.total++
-		if d.RuleID == typolice.RuleAcronymRedundancy {
+		if d.RuleID == typolice.RuleAcronymRedundancy || d.RuleID == typolice.RuleConsistency {
 			out.style++
 		}
 		out.high = out.high || d.Confidence == typolice.HighConfidence
@@ -161,6 +161,10 @@ func (r report) write(w, stderr io.Writer) error {
 		case explained:
 			err = printDiagnostic(w, d)
 		default:
+			if d.RuleID == typolice.RuleConsistency {
+				err = printDiagnostic(w, d)
+				break
+			}
 			format := "Typo: %s, Preferred: %s\n"
 			if d.RuleID == typolice.RuleAcronymRedundancy {
 				format = "Style: %s, Preferred: %s\n"
@@ -203,6 +207,10 @@ func printRedacted(out io.Writer, d *typolice.Diagnostic, position int64) error 
 }
 
 func printDiagnostic(out io.Writer, d *typolice.Diagnostic) error {
+	if d.RuleID == typolice.RuleConsistency {
+		_, err := fmt.Fprintf(out, "[%s %s] %q (%s)\n", d.Confidence, d.RuleID, d.Typo, d.Reason)
+		return err
+	}
 	_, err := fmt.Fprintf(out, "[%s %s] %q -> %q (%s)\n",
 		d.Confidence, d.RuleID, d.Typo, d.Preferred, d.Reason)
 	return err
