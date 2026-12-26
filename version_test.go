@@ -121,6 +121,8 @@ func TestHTMLVersionInlineContext(t *testing.T) {
 		`<p>HTTP 2<em>.1</em> and OAuth2.0<span>.1</span></p>`,
 		`<p>HTTP 2.<em>1</em> and OAuth2.0<span>.</span>1</p>`,
 		`<p>my<em>HTTP 2</em> and OAuth2.0<span>Client</span></p>`,
+		`<p>HTTP 2<code>.1</code></p><p>Release: v1..2 <code>for macOS</code></p>`,
+		`<p><code>Current</code> Release: v1..2</p><code>HTTP 2</code>`,
 		`<p>HTTP 2&#46;1 and OAuth2.0&#46;1</p>`,
 	} {
 		if got := c.Check(src); len(got) != 0 {
