@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Extend the optional developer glossary with six names that require review.
 - Check line comments in code fragments with `--prose --format line-comments`.
 - Stream standard input results with `--stream --jsonl`.
 - Receive completed Markdown blocks incrementally with `Checker.ScanStream`.

@@ -54,6 +54,7 @@ const (
 )
 
 var extraBreaks = map[string]string{
+	"WebPageTest":      "webpagetest", // Keep the ordinary phrase "web page test" intact.
 	"Cloudflare":       "Cloud flare",
 	"Firestore":        "Fire store",
 	"Elasticsearch":    "Elastic search",

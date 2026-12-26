@@ -197,6 +197,12 @@ These dates define when typolice checks a spelling. They do not specify product 
 - In 1995, check `Postgres95`. Skip the 1996 transition year.
 - From 1997, check `PostgreSQL`. Typolice never suggests replacing `Postgres95` with `PostgreSQL`.
 - From 2020, also check `MySQL`, `SQLite`, and `Docker Compose`.
+- From 2026-12-26, also check `Bitbucket`, `ESLint`, `Jupyter`, `MongoDB`, `npm`, and `WebPageTest`.
+
+These six names stay at `review` even when you set `spelling` to `high`.
+Typolice never fixes them automatically. A command or package can use a different spelling.
+Typolice checks `WebPageTest` as one word to avoid flagging phrases such as "a web page test".
+With `--check near-spelling`, typolice also suggests `MongoDB` for `MonoDB`.
 
 The date affects only the glossary. Lowercase `mysql` and `docker compose` can be commands.
 Their suggestions require review and never qualify for automatic fixes.
