@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"strings"
 	"testing"
 )
@@ -17,12 +16,11 @@ func TestGoCommentsCLI(t *testing.T) {
 
 func TestGoSyntaxErrorCLI(t *testing.T) {
 	for _, flags := range [][]string{nil, {"--redact"}} {
-		var stdout, stderr bytes.Buffer
 		args := append([]string{"--prose", "--format=go", "--stdin", "--jsonl"}, flags...)
 		source := "package p\n// Github\n//line private:50\nfunc private( {"
-		code := run(args, strings.NewReader(source), &stdout, &stderr)
-		if code != 1 || stdout.Len() != 0 || stderr.Len() == 0 || strings.Contains(stderr.String(), "private") {
-			t.Errorf("exit %d, stdout %q, stderr %q", code, &stdout, &stderr)
+		got := captureCLI(args, source)
+		if got.status != 1 || got.stdout != "" || got.stderr == "" || strings.Contains(got.stderr, "private") {
+			t.Errorf("%q: %+v", args, got)
 		}
 	}
 }

@@ -130,7 +130,7 @@ func counterSpacing(id RuleID) func(*documentChecks, string, int) {
 func (d *documentChecks) suggestSpacing(id RuleID, start int, raw, preferred, reason string) {
 	if len(d.custom) != 0 {
 		before, after := d.field.Around(d.source, &d.html, start, start+len(raw))
-		if d.custom[d.aliasKey(raw)] || d.prose.WouldMatchAlias(before, preferred, after) {
+		if d.prose.WouldMatchAlias(before, preferred, after) {
 			return
 		}
 	}

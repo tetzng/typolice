@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"strings"
 	"testing"
 )
@@ -20,10 +19,9 @@ func TestTranslationCLI(t *testing.T) {
 		if code != 2 || out != tc.want+"\n" {
 			t.Fatalf("exit %d, got %q", code, out)
 		}
-		var stdout, stderr bytes.Buffer
-		code = run(args, strings.NewReader(source+" private"), &stdout, &stderr)
-		if code != 1 || stdout.Len() != 0 || stderr.Len() == 0 || strings.Contains(stderr.String(), "private") {
-			t.Errorf("exit %d, stdout %q, stderr %q", code, &stdout, &stderr)
+		got := captureCLI(args, source+" private")
+		if got.status != 1 || got.stdout != "" || got.stderr == "" || strings.Contains(got.stderr, "private") {
+			t.Errorf("%q: %+v", args, got)
 		}
 	}
 }

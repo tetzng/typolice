@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"strings"
 	"testing"
 )
@@ -38,10 +37,9 @@ func TestInvalidGlossaryCLI(t *testing.T) {
 		{"--prose", "--glossary=developer", "--glossary=developer"},
 		{"--prose", "--glossary=developer", "--as-of=1995-01-01", "--as-of=2020-01-01"},
 	} {
-		var out, stderr bytes.Buffer
-		code := run(append(args, "--redact", "private"), nil, &out, &stderr)
-		if code != 1 || out.Len() > 0 || stderr.Len() == 0 || strings.Contains(stderr.String(), "private") {
-			t.Errorf("%q: exit %d, stdout %q, stderr %q", args, code, out.String(), stderr.String())
+		got := captureCLI(append(args, "--redact", "private"), "")
+		if got.status != 1 || got.stdout != "" || got.stderr == "" || strings.Contains(got.stderr, "private") {
+			t.Errorf("%q: %+v", args, got)
 		}
 	}
 }

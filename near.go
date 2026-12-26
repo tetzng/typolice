@@ -14,7 +14,7 @@ func checkNearSpelling(d *documentChecks, span string, offset int) {
 		}
 		raw := span[start:i]
 		name := d.near[raw]
-		if name == "" || d.custom[raw] || d.custom[name] || !prose.WordStart(span, start) || !prose.WordEnd(span, i) {
+		if name == "" || !prose.WordStart(span, start) || !prose.WordEnd(span, i) {
 			continue
 		}
 		reason := "adjacent letters swapped"

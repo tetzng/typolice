@@ -78,7 +78,7 @@ func (d *documentChecks) checkUnit(id RuleID, line string, offset int, loc []int
 	case id == RuleUnitCompact && loc[3] != loc[4]:
 		preferred = number + symbol
 	}
-	if preferred != "" && !d.custom[raw] && !d.custom[preferred] {
+	if preferred != "" {
 		d.suggest(id, offset+start, raw, preferred, reason)
 	}
 }
