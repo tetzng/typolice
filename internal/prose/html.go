@@ -17,7 +17,7 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive) {
 	var blocked, optional string
 	beforeBody := true
 	headHits, headDirectives := -1, 0
-	depth, offset := 0, 0
+	depth, foreignDepth, offset := 0, 0, 0
 	for {
 		kind := z.Next()
 		start := offset
@@ -41,6 +41,9 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive) {
 		case html.EndTagToken:
 			name, _ := z.TagName()
 			tag := string(name)
+			if foreignDepth > 0 && (tag == "svg" || tag == "math") {
+				foreignDepth--
+			}
 			switch {
 			case depth > 0:
 				if tag == blocked {
@@ -60,8 +63,14 @@ func (m *Matcher) ScanHTML(source string) ([]Match, []Directive) {
 		case html.StartTagToken, html.SelfClosingTagToken:
 			name, more := z.TagName()
 			tag := string(name)
-			if kind == html.SelfClosingTagToken && (tag == "svg" || tag == "math") {
+			foreignRoot := tag == "svg" || tag == "math"
+			if kind == html.SelfClosingTagToken && (foreignRoot || foreignDepth > 0) && !voidElement(tag) {
+				// An empty SVG title or script has no raw text to consume.
+				z.NextIsNotRawText()
 				continue
+			}
+			if foreignRoot {
+				foreignDepth++
 			}
 			if depth > 0 {
 				if tag == blocked {
