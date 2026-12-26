@@ -57,7 +57,7 @@ func checkMarks(d *documentChecks, span string, offset int) {
 		if containsSpan(&m.math, at) {
 			continue
 		}
-		if d.field.FenceBoundary > m.previous || paragraphBreak.MatchString(d.source[m.previous:at]) {
+		if d.newParagraph(m.previous, at) {
 			d.finishParagraph()
 		}
 		m.previous = at
@@ -72,6 +72,10 @@ func checkMarks(d *documentChecks, span string, offset int) {
 			}
 		}
 	}
+}
+
+func (d *documentChecks) newParagraph(from, to int) bool {
+	return !d.field.IsHTML() && (d.field.FenceBoundary > from || paragraphBreak.MatchString(d.source[from:to]))
 }
 
 func (d *documentChecks) finishParagraph() {

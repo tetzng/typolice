@@ -317,3 +317,21 @@ func TestMathAndPrices(t *testing.T) {
 	checkFindings(t, html, "<p>現在は&#36;5（税別です、次．来月は&#36;&#xff11;0です。</p>",
 		[]typolice.CheckResult{{Typo: "（"}, {Typo: "．"}})
 }
+
+func TestHTMLParagraphsFollowElements(t *testing.T) {
+	c, err := markChecker(t).WithFormat("html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, middle := range []string{
+		"<span\n\nclass=\"label\">処理</span>",
+		"<code>read\n\nwrite</code>",
+		"<!-- note\n\n note -->",
+		"<span hidden>a\n\nb</span>",
+		"<img alt='a\n\nb'>",
+		"\n\n",
+	} {
+		checkFindings(t, c, "<p>例、（"+middle+"）。</p>", nil)
+		checkFindings(t, c, "<p>例、"+middle+"次．</p>", []typolice.CheckResult{{Typo: "．"}})
+	}
+}

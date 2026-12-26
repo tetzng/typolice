@@ -1026,6 +1026,7 @@ It also skips punctuation inside `「」`, `『』`, and `【】` so UI labels c
 It distinguishes mixed widths, unclosed brackets, and unmatched closing brackets.
 
 Both checks start over at blank lines, fenced code blocks, and each JSON string value.
+In HTML, common block elements separate paragraphs. Blank lines in the HTML source have no effect.
 They skip Markdown code and math delimited by `$…$`, `$$…$$`, `\(…\)`, or `\[…\]`.
 Keep single dollar signs next to their formula, without inner spaces.
 A dollar followed by a digit cannot close inline math, so prices such as $5 and $10 remain visible.

@@ -172,6 +172,9 @@ type Field struct {
 	html          htmlContext
 }
 
+// IsHTML reports whether HTML elements supply the paragraph boundaries.
+func (f Field) IsHTML() bool { return f.html != 0 }
+
 func (m *document) field() Field {
 	return Field{Start: m.offset, End: m.offset + len(m.source), FenceBoundary: m.fenceBoundary, html: m.html}
 }
