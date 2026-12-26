@@ -24,6 +24,10 @@ func (m *Matcher) NearSpellings() map[string]string {
 		for i := range len(name) {
 			add(name[:i]+name[i+1:], name)
 			add(name[:i+1]+name[i:], name)
+			// A repeated letter can precede the shift to uppercase.
+			if i > 0 && name[i-1] >= 'a' && name[i] <= 'Z' {
+				add(name[:i]+string(fold(name[i]))+name[i:], name)
+			}
 			if i > 0 && name[i-1] != name[i] {
 				add(name[:i-1]+name[i:i+1]+name[i-1:i]+name[i+1:], name)
 			}

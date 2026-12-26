@@ -16,3 +16,14 @@ func TestNearSpellingTies(t *testing.T) {
 		t.Fatalf("expected only unique corrections of unknown words: %v", names)
 	}
 }
+
+func TestNearSpellingAtWordBoundary(t *testing.T) {
+	m, err := prose.New(prose.Names{General: []string{"GitHub", "GithHub", "JavaScript", "JavasScriptt", "ExampleAPI"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := m.NearSpellings()
+	if names["GithHub"] != "" || names["JavasScript"] != "" || names["ExampleApPI"] != "" || names["ExampleaAPI"] != "ExampleAPI" {
+		t.Fatal("expected unique names only at lowercase to uppercase boundaries")
+	}
+}
