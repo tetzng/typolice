@@ -165,11 +165,13 @@ func (n *node) ensure(key byte) *node {
 // An inline exclusion splits a span without creating a new field.
 type Field struct {
 	Start, End int
-	html       htmlContext
+	// FenceBoundary is the offset after the last opening fence line.
+	FenceBoundary int
+	html          htmlContext
 }
 
 func (m *document) field() Field {
-	return Field{m.offset, m.offset + len(m.source), m.html}
+	return Field{Start: m.offset, End: m.offset + len(m.source), FenceBoundary: m.fenceBoundary, html: m.html}
 }
 
 // WithSpan visits unprotected text and its offset. JSON offsets refer to the decoded message.

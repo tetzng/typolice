@@ -659,7 +659,7 @@ Allowing an override of `Github` itself keeps the built-in suggestion disabled.
 Setting `"abbreviation": "off"` lets a custom `GC` alias match inside `GCP`.
 Using `--abbreviations=false` or `checker.WithoutAbbreviations()` keeps `GCP` intact unless a custom alias matches it exactly.
 
-Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, `acronym-redundancy`, `near-spelling`, `consistency`, `katakana`, `repeated-word`, `protocol`, `release-version`, `unit-case`, `unit-space`, `unit-compact`, `ja-space`, `ja-compact`, `ja-punctuation`, `ja-usage`, `counter-space`, and `counter-compact`.
+Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, `acronym-redundancy`, `near-spelling`, `consistency`, `katakana`, `repeated-word`, `protocol`, `release-version`, `unit-case`, `unit-space`, `unit-compact`, `ja-space`, `ja-compact`, `ja-punctuation`, `ja-punctuation-style`, `brackets`, `ja-usage`, `counter-space`, and `counter-compact`.
 Lowering confidence prevents a fix. Raising confidence never makes a suggestion eligible for a fix.
 
 In Go, use `typolice.Project` with decoded dictionaries. Its `Allow` map takes an alias as the key
@@ -1006,6 +1006,29 @@ These checks use nearby words and punctuation. They cannot infer grammar or veri
 The examples share the [custom dictionary limits](#custom-dictionary-limits).
 Ordinary dictionaries take priority. All `ja-usage` suggestions require review.
 In Go, set `Project.JAUsage`, call `project.NewChecker(true)`, then call `checker.WithChecks(typolice.RuleJAUsage)`.
+
+## Review punctuation and brackets
+
+Use either check on its own or run both together.
+
+```bash
+$ typolice --prose --check ja-punctuation-style --check brackets --locations "例、次．（GitHub)"
+arg[1]:1:4: [review ja-punctuation-style] "．" (paragraph mixes 、。 and ，．)
+arg[1]:1:12: [review brackets] ")" (brackets differ in width)
+Total suggestions: 2
+```
+
+`ja-punctuation-style` reports the first switch between `、。` and `，．` in each paragraph.
+It ignores ASCII punctuation, numeric separators such as `３．１４`, and dots in names such as `Node.js`.
+It also skips punctuation inside `「」`, `『』`, and `【】` so UI labels can keep their wording.
+
+`brackets` checks nested pairs of `()`, `（）`, `[]`, `［］`, `「」`, `『』`, `【】`, `〈〉`, and `《》`.
+It distinguishes mixed widths, unclosed brackets, and unmatched closing brackets.
+
+Both checks start over at blank lines, fenced code blocks, and each JSON string value.
+They skip Markdown code and math delimited by `$…$`, `$$…$$`, `\(…\)`, or `\[…\]`.
+A pair can enclose inline code. Neither check chooses a replacement or applies a fix.
+In Go, call `checker.WithChecks(typolice.RuleJAPunctuationStyle, typolice.RuleBrackets)`.
 
 ## License
 

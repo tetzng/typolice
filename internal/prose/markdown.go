@@ -47,6 +47,7 @@ func (matcher *Matcher) scanDocument(source string, offsetBase int) ([]Match, []
 			if body[0] == '~' || !strings.Contains(body[n:], "`") {
 				fence, listIndent = body[:n], column
 				hits = m.scanInline(text[:offset], start, hits, &directives)
+				m.fenceBoundary = m.offset + m.edits.original(end)
 				start = end
 			}
 		}

@@ -39,7 +39,7 @@ func RunWithOverlays(text string, overlays ...map[string][]string) []CheckResult
 }
 
 // CheckResult pairs one occurrence of a spelling variant with its preferred form.
-// Consistency reviews leave Preferred empty because neither spelling wins.
+// Reviews without a specific replacement leave Preferred empty.
 type CheckResult struct {
 	Typo      string
 	Preferred string
@@ -47,7 +47,7 @@ type CheckResult struct {
 
 // Finding describes one spelling variant in the original text. Start and End
 // are zero-based byte offsets. End is exclusive, so text[Start:End] equals Typo.
-// Consistency reviews leave Preferred empty.
+// Reviews without a specific replacement leave Preferred empty.
 type Finding struct {
 	Start     int
 	End       int

@@ -67,6 +67,9 @@ var spanChecks = map[RuleID]func(*documentChecks, string, int){
 	RuleJAUsage:        checkJapaneseUsage,
 	RuleCounterSpace:   counterSpacing(RuleCounterSpace),
 	RuleCounterCompact: counterSpacing(RuleCounterCompact),
+
+	RuleJAPunctuationStyle: checkMarks,
+	RuleBrackets:           checkMarks,
 }
 
 type document struct {
@@ -99,6 +102,7 @@ type documentChecks struct {
 	source      string
 	repeatQuote lineQuote
 	usageQuote  usageSpan
+	marks       *paragraphMarks
 	defined     []definition
 	terms       map[termKey]termUses
 	extra       []review
@@ -126,7 +130,7 @@ func (d *documentChecks) visit(span string, offset int, message *prose.Message, 
 	d.field = field
 	if message != d.message {
 		d.flushRepeats()
-		d.finishConsistency()
+		d.finishMessage()
 		d.message = message
 		d.source = message.Text()
 		d.repeatQuote = lineQuote{}
@@ -134,6 +138,14 @@ func (d *documentChecks) visit(span string, offset int, message *prose.Message, 
 	}
 	for _, id := range d.checks {
 		spanChecks[id](d, span, offset)
+	}
+}
+
+func (d *documentChecks) finishMessage() {
+	d.finishConsistency()
+	if d.marks != nil {
+		d.finishParagraph()
+		d.marks = nil
 	}
 }
 
@@ -152,7 +164,7 @@ func (d *documentChecks) suggest(id RuleID, start int, raw, preferred, reason st
 
 func (d *documentChecks) merge(text string, hits []prose.Match) ([]prose.Match, []review) {
 	d.flushRepeats()
-	d.finishConsistency()
+	d.finishMessage()
 	if len(d.defined) > 0 {
 		validUntil := make(map[string]int)
 		hits = slices.DeleteFunc(hits, func(h prose.Match) bool {

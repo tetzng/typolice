@@ -103,6 +103,7 @@ func (m *Matcher) forMessage(cursor jsonCursor, start int) *Matcher {
 			v := variables[0]
 			if v[0] > offset {
 				m.visit(cursor.value[offset:v[0]], offset, msg, field)
+				msg.previous = msg.cursor
 			}
 			if v[1] > end {
 				return

@@ -1,0 +1,143 @@
+package typolice_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/tetzng/typolice"
+)
+
+func markChecker(t *testing.T) *typolice.Checker {
+	t.Helper()
+	p := typolice.Project{Rules: map[typolice.RuleID]string{typolice.RuleBrackets: "high", typolice.RuleJAPunctuationStyle: "high"}}
+	base, err := p.NewChecker(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := base.WithChecks(typolice.RuleBrackets, typolice.RuleJAPunctuationStyle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func TestParagraphPunctuation(t *testing.T) {
+	c := markChecker(t)
+	const text = "例、\n`code`次．例，終。\r\n \t\r\n例，次。次、"
+	checkFindings(t, c, text, []typolice.CheckResult{{Typo: "．"}, {Typo: "。"}})
+	for _, clean := range []string{
+		"Node.js、3.14 と ３．１４、1，000。Ｎｏｄｅ．ｊｓ",
+		"例、次。\n　\n例，次．",
+		"例、\n~~~\n（例．\n~~~\n次，",
+		"1) 例、次。\n  2) 例。",
+		"例、（`）．`と[使い方](https://example.com/doc)）を見る。",
+		"例、「保存，『次へ．』」と【開く，閉じる】。",
+		"例、$x_{i}=(．$ と $$\ny=）．\n$$ です。",
+		`例、\( x=）． \) と \[ y=（． \] です。`,
+	} {
+		if got := c.Diagnostics(clean); len(got) > 0 {
+			t.Errorf("%q: %+v", clean, got)
+		}
+	}
+}
+
+func TestNestedBrackets(t *testing.T) {
+	c := markChecker(t)
+	const text = "「（GitHub)」と(［説明]）\n\n（例\n\n続き）\n\n（「例）"
+	got := c.Diagnostics(text)
+	want := []struct{ raw, reason string }{
+		{")", "brackets differ in width"},
+		{"]", "brackets differ in width"},
+		{"）", "brackets differ in width"},
+		{"（", "unclosed bracket"},
+		{"）", "unmatched closing bracket"},
+		{"「", "unclosed bracket"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %+v", got)
+	}
+	for i, d := range got {
+		if d.RuleID != typolice.RuleBrackets || d.Typo != want[i].raw || d.Reason != want[i].reason || d.SafeToFix || d.Preferred != "" || d.Confidence != typolice.NeedsReview {
+			t.Errorf("diagnostic %d: %+v", i, d)
+		}
+	}
+}
+
+func TestMarkOffsetsAcrossPlaceholders(t *testing.T) {
+	c, err := markChecker(t).WithFormat("json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const text = `{"（":["\uff08例、","次\uff09．","（{name}）","\u3001{foo}\uff0e","\uff08{x}GitHub\u0029","{（．}"]}`
+	got := c.Diagnostics(text)
+	want := []string{`\uff08`, `\uff09`, `\uff0e`, `\u0029`}
+	if len(got) != len(want) {
+		t.Fatalf("got %+v", got)
+	}
+	for i, d := range got {
+		if text[d.Start:d.End] != want[i] || d.Typo != want[i] || d.SafeToFix || d.Confidence != typolice.NeedsReview || d.Reason == "" {
+			t.Errorf("diagnostic %d: %+v", i, d)
+		}
+	}
+}
+
+func TestMarksWithOtherChecks(t *testing.T) {
+	c, err := markChecker(t).WithChecks(typolice.RuleJASpace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err = c.WithFormat("json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const fragment = `\uff08GitHubを\uff09{x}`
+	input := "\"" + strings.Repeat(fragment, 1000) + "\""
+	got := c.Diagnostics(input)
+	if len(got) != 1000 || got[999].Start != 1+999*len(fragment)+len(`\uff08`) {
+		t.Fatalf("unexpected findings: %d", len(got))
+	}
+}
+
+func TestInlineBackticksKeepParagraph(t *testing.T) {
+	c := markChecker(t)
+	text := "説明（例、\n" + "```command```" + " のあと）次．"
+	got := c.Diagnostics(text)
+	if len(got) != 1 || got[0].RuleID != typolice.RuleJAPunctuationStyle || got[0].Typo != "．" {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+func TestMarkdownFencesResetParagraph(t *testing.T) {
+	c := markChecker(t)
+	for _, text := range []string{
+		"説明、\n```sh\n（コード。\n```\n次．",
+		"説明、\n- ```sh\n  （コード。\n  ```\n次．",
+	} {
+		if got := c.Diagnostics(text); len(got) != 0 {
+			t.Errorf("%q: got %+v", text, got)
+		}
+	}
+}
+
+func TestMathWithBackticksAndEscapedDollars(t *testing.T) {
+	c := markChecker(t)
+	for _, text := range []string{
+		"例、注記（$\\text{a`b} + )．$を参照）。",
+		"例、`$例（．$` の後に $x+（．$。",
+		"例、`$例$` と $$x+（．\n+ ）$$。",
+		"例、`code`と\\( ． ］ \\)、\\[ ． ） \\]。",
+	} {
+		if got := c.Diagnostics(text); len(got) != 0 {
+			t.Errorf("%q: got %+v", text, got)
+		}
+	}
+	for _, text := range []string{
+		"費用、\\$5。次．\\$10。",
+		"例 $$\n```sh\ncode\n```\n本文、次．$$",
+	} {
+		got := c.Diagnostics(text)
+		if len(got) != 1 || got[0].RuleID != typolice.RuleJAPunctuationStyle || got[0].Typo != "．" {
+			t.Errorf("%q: got %+v", text, got)
+		}
+	}
+}
