@@ -59,9 +59,25 @@ func TestInvalidSuppressions(t *testing.T) {
 	}
 }
 
+func TestBackticksInSuppressionReason(t *testing.T) {
+	const reason = "<!-- typolice:ignore-next-line spelling -- preserve `private Github` -->"
+	for _, text := range []string{
+		"Use a literal ` here.\n" + reason + "\nChat GPT",
+		"`example\n  " + reason + "\nChat GPT\n`",
+	} {
+		got, issues := typolice.NewProseChecker().CheckDocument(text + "\nGitlab")
+		if len(got) != 1 || got[0].Start != len(text)+1 || len(issues) > 0 {
+			t.Errorf("%q: got %+v, issues %+v", text, got, issues)
+		}
+	}
+}
+
 func TestDirectiveExamples(t *testing.T) {
 	for _, example := range []string{
 		"```html\n" + next + "\n```", "~~~\n" + next + "\n~~~",
+		"- ```html\n  " + next + "\n  GitHub\n  ```",
+		"1) ~~~html\n   " + next + "\n   GitHub\n   ~~~",
+		"10. ~~~html\n    " + next + "\n    GitHub\n    ~~~",
 		"    " + next, "\t" + next, "`" + next + "`", "`example\n" + next + "\n`",
 	} {
 		got, issues := typolice.NewProseChecker().CheckDocument(example + "\nChat GPT")
