@@ -165,6 +165,20 @@ variant. Verify both the pinned Go install and `@latest` with a fresh
 `GOBIN` and empty caches. Compare `go version -m` with the intended
 module version. Record each platform and installation path separately.
 
+## Check a published release on six hosts
+
+Run [Verify published installs](https://github.com/tetzng/typolice/blob/main/.github/workflows/verify-install.yml)
+from the Actions tab. The workflow has read access and cannot publish a release.
+Each host checks its archive digest and signed provenance before running the
+binary. It installs the pinned Go module and `@latest` in separate empty caches.
+Each path must report the expected version and pass clean and misspelled inputs.
+
+After a new release, update the tag, commit, expected latest version and archive
+digests in `scripts/verify-install.py` using the verified release record.
+Changing this script or its workflow runs all six checks on the pull request.
+To repeat one check locally, run `python3 scripts/verify-install.py darwin/arm64`
+on an Apple silicon Mac, or substitute your host's Go OS and architecture.
+
 ## Approve a release
 
 A pull request or a merge to the default branch must never publish a release.
