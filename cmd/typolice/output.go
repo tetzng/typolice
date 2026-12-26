@@ -22,6 +22,22 @@ const (
 	redactedJSON
 )
 
+func (a *arguments) outputMode() outputMode {
+	switch {
+	case a.jsonl && a.redact:
+		return redactedJSON
+	case a.jsonl:
+		return jsonLines
+	case a.redact:
+		return redacted
+	case a.locations || a.summary:
+		return located
+	case a.explain:
+		return explained
+	}
+	return plain
+}
+
 func (mode outputMode) redacts() bool { return mode == redacted || mode == redactedJSON }
 
 func (mode outputMode) locations() bool { return mode == located || mode == jsonLines }
