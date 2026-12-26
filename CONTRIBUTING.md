@@ -167,6 +167,13 @@ Use `-details` to add an `examples` object keyed by ID. Each entry
 counts true positives (`tp`), false positives (`fp`), and missed
 corrections (`fn`).
 
+### Compare historical corrections
+
+From a source checkout, run `python3 -B scripts/accuracy.py` to reproduce
+the Accuracy job. This contacts GitHub for pinned public documents.
+See `testdata/evaluation/README.md` for the data split, profiles, offline
+tests and baseline review process.
+
 ## Submit a pull request
 
 Describe the behavior change and include a regression test for a bug
