@@ -191,3 +191,37 @@ func TestMarksInHTMLParagraphs(t *testing.T) {
 		checkFindings(t, c, s, nil)
 	}
 }
+
+func TestJSONVariablesDoNotDelimitMath(t *testing.T) {
+	c, err := markChecker(t).WithFormat("json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkFindings(t, c, `["例、$x=（．$","例、$x_{i}=（．$","$設定をを変更する（$","例、\\(x=）．\\)"]`, nil)
+	for _, s := range []string{
+		`{"msg":"$nameさん、本文．閉じ） $other"}`,
+		`{"msg":"${name}さん、本文．閉じ） ${other}"}`,
+		`{"msg":"\u0024nameさん、本文．閉じ） \u0024other"}`,
+		`{"msg":"{var$}さん、本文．閉じ） {other$}"}`,
+	} {
+		checkFindings(t, c, s, []typolice.CheckResult{{Typo: "．"}, {Typo: "）"}})
+	}
+}
+
+func TestUsageBeforeEscapedJSONMarks(t *testing.T) {
+	for _, ids := range [][]typolice.RuleID{
+		{typolice.RuleJAUsage, typolice.RuleBrackets},
+		{typolice.RuleBrackets, typolice.RuleJAUsage},
+	} {
+		c, err := typolice.NewProseChecker().WithFormat("json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err = c.WithChecks(ids...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const text = `{"a":"申込\u307fと申し込み {name}（ A {x}）"}`
+		checkFindings(t, c, text, []typolice.CheckResult{{Typo: `申込\u307f`}, {Typo: "申し込み"}})
+	}
+}

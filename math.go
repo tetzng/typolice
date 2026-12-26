@@ -77,11 +77,14 @@ func (d *documentChecks) findMathSpans() [][]int {
 			maskGap(offset)
 			pos = offset + len(span)
 		}, fieldStart, nil, reference)
-		if d.scanSource != nil && d.message == nil {
+		switch {
+		case d.message != nil:
+			d.message.VisitText(scanner)
+		case d.scanSource != nil:
 			if _, _, err := d.scanSource(scanner, source); err != nil {
 				return nil
 			}
-		} else {
+		default:
 			scanner.ScanDocument(source)
 		}
 		maskGap(len(source))
