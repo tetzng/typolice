@@ -4,11 +4,21 @@ typolice is a tool to find typos in text.
 
 ## Installation
 
-Building typolice requires Go 1.26.0 or newer.
+The examples below use the development version. From a checkout with Go 1.26.0
+or newer, install the command and check which build is on your path.
 
 ```bash
-$ go install github.com/tetzng/typolice/cmd/typolice@latest
+go install ./cmd/typolice
+typolice --version
 ```
+
+Release builds print the injected version. Other builds report the Go module
+version when available, or `dev` when built without version information.
+
+The last release checked with `go install github.com/tetzng/typolice/cmd/typolice@latest`
+was v0.0.2. It reads only the first argument as text and does not support
+these flags, including `--version`. Run `go version -m "$(command -v typolice)"`
+to identify that installation.
 
 ## Usage
 ```bash
