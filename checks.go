@@ -73,6 +73,7 @@ type definition struct {
 
 func (d *documentChecks) visit(span string, offset int, message *prose.Message) {
 	if message != d.message {
+		d.flushRepeats()
 		d.message = message
 		d.source = message.Text()
 		d.repeatQuote = lineQuote{}
@@ -87,10 +88,16 @@ func (d *documentChecks) suggest(id RuleID, start int, raw, preferred, reason st
 		return
 	}
 	hit := prose.Match{Start: d.message.Original(start), End: d.message.Original(start + len(raw)), Preferred: preferred}
-	d.extra = append(d.extra, review{hit, id, reason})
+	item := review{hit, id, reason}
+	if id == RuleRepeatedWord && d.repeatQuote.closer != 0 {
+		d.repeatQuote.pending = append(d.repeatQuote.pending, item)
+		return
+	}
+	d.extra = append(d.extra, item)
 }
 
 func (d *documentChecks) merge(text string, hits []prose.Match) ([]prose.Match, []review) {
+	d.flushRepeats()
 	if len(d.defined) > 0 {
 		validUntil := make(map[string]int)
 		hits = slices.DeleteFunc(hits, func(h prose.Match) bool {

@@ -11,11 +11,20 @@ var quoteEnds = map[rune]rune{'"': '"', '\'': '\'', '“': '”', '‘': '’', 
 
 func checkRepeatedWords(d *documentChecks, span string, offset int) {
 	for line := range strings.SplitAfterSeq(span, "\n") {
-		d.repeatQuote.begin(d.source, offset, len(line))
-		if (offset == d.repeatQuote.start || d.source[offset-1] == '\n') && strings.HasPrefix(strings.TrimLeft(line, " \t"), ">") {
-			d.repeatQuote.closer = '\n'
+		q := &d.repeatQuote
+		if offset < q.end || strings.ContainsAny(d.source[q.end:offset], "\r\n") {
+			d.flushRepeats()
 		}
-		checkRepeatedLine(d, line, offset)
+		q.end = offset + len(line)
+		if (offset == q.start || d.source[offset-1] == '\n') && strings.HasPrefix(strings.TrimLeft(line, " \t"), ">") {
+			q.closer = '\n'
+		}
+		if q.closer != '\n' {
+			checkRepeatedLine(d, line, offset)
+		}
+		if strings.HasSuffix(line, "\n") {
+			d.flushRepeats()
+		}
 		offset += len(line)
 	}
 }
@@ -23,17 +32,24 @@ func checkRepeatedWords(d *documentChecks, span string, offset int) {
 func checkRepeatedLine(d *documentChecks, line string, offset int) {
 	var start, end int
 	var repeated bool
-	for pos := d.repeatQuote.skip(line, 0); pos < len(line); {
+	q := &d.repeatQuote
+	for pos := 0; pos < len(line); {
 		i := pos
 		if !isEnglishLetter(line[i]) {
 			r, n := utf8.DecodeRuneInString(line[i:])
 			pos += n
-			if (r == '\'' || r == '"') && !prose.WordStart(d.source, offset+i) {
-				continue // Apostrophe or measurement, e.g. don't or 2".
-			}
-			if closer := quoteEnds[r]; closer != 0 {
-				d.repeatQuote.closer = closer
-				pos = d.repeatQuote.skip(line, pos)
+			switch {
+			case r == '\r' || r == '\n':
+				d.flushRepeats()
+			case q.closer != 0:
+				if r == q.closer && ((r != '\'' && r != '’') || prose.WordEnd(line, pos)) {
+					q.closer = 0
+					q.pending = nil
+				}
+			case (r == '\'' || r == '"') && !prose.WordStart(d.source, offset+i):
+				// Apostrophe or measurement, e.g. don't or 2".
+			default:
+				q.closer = quoteEnds[r]
 			}
 			continue
 		}
@@ -63,35 +79,23 @@ func isEnglishLetter(c byte) bool { return c >= 'A' && c <= 'Z' || c >= 'a' && c
 type lineQuote struct {
 	closer     rune
 	start, end int
+	pending    []review
 }
 
 func (d *documentChecks) enterField(start int) func() {
 	outer := d.repeatQuote
 	d.repeatQuote = lineQuote{start: start}
-	return func() { d.repeatQuote = outer }
+	return func() {
+		d.flushRepeats()
+		d.repeatQuote = outer
+	}
 }
 
-func (q *lineQuote) begin(source string, offset, size int) {
-	if q.closer != 0 && (offset < q.end || strings.ContainsAny(source[q.end:offset], "\r\n")) {
-		q.closer = 0
-	}
-	q.end = offset + size
-}
-
-func (q *lineQuote) skip(span string, start int) int {
-	if q.closer == 0 {
-		return start
-	}
-	for i, r := range span[start:] {
-		if r != '\n' && r != '\r' && r != q.closer {
-			continue
-		}
-		end := start + i + utf8.RuneLen(r)
-		if (r == '\'' || r == '’') && !prose.WordEnd(span, end) {
-			continue
-		}
-		q.closer = 0
-		return end
-	}
-	return len(span)
+// Only paired quotes suppress a finding. An unmatched mark (as in '90s)
+// must not hide the remaining words on the line.
+func (d *documentChecks) flushRepeats() {
+	q := &d.repeatQuote
+	d.extra = append(d.extra, q.pending...)
+	q.pending = nil
+	q.closer = 0
 }

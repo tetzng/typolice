@@ -195,3 +195,27 @@ func TestRepeatedWordQuoteMarks(t *testing.T) {
 		}
 	}
 }
+
+func TestUnpairedQuotesKeepRepeatedWords(t *testing.T) {
+	for _, tc := range []struct{ format, text string }{
+		{"", "In the '90s, the the web grew."},
+		{"", "A stray \" and the the next words."},
+		{"", "before ' the the\n\"no no report\""},
+		{"html", `<p>Drive &#50;&quot; screws into the the base.</p>`},
+		{"html", `<img alt='open " the the'>`},
+		{"json", `["\"open the the", "\"word word\""]`},
+	} {
+		base := typolice.NewProseChecker()
+		if tc.format != "" {
+			var err error
+			base, err = base.WithFormat(tc.format)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		got := withRepeatedWords(t, base).Findings(tc.text)
+		if len(got) != 1 || got[0].Typo != "the the" || got[0].Start != strings.Index(tc.text, "the the") {
+			t.Errorf("%s %q: %+v", tc.format, tc.text, got)
+		}
+	}
+}

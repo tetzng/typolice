@@ -435,7 +435,7 @@ Total suggestions: 2
 
 The check compares words made of ASCII letters separated by spaces or tabs.
 It reports the first pair in each run. Punctuation, table cell boundaries, and line breaks end a run.
-The check skips single-line quotes, lines marked with `>`, and bracketed text such as Markdown link labels.
+The check skips paired quotes on one line, lines marked with `>`, and bracketed text such as Markdown link labels.
 Straight quotes after a digit or a Latin letter do not start a quote.
 In HTML, quotation marks such as `&quot;` also delimit quotes. Each image label has its own quote scope.
 In JSON, quotes inside one decoded value have no effect on other values.
