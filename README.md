@@ -422,6 +422,32 @@ Plain output counts `API interface` and `PIN number` separately as style suggest
 Both acronym rules require review and never qualify for automatic fixes.
 In Go, call `checker, err := typolice.NewProseChecker().WithChecks(typolice.RuleAcronym)`.
 
+### Check repeated words
+
+Use `--prose --check repeated-word` to review adjacent words with identical spelling and case.
+
+```bash
+$ typolice --prose --check repeated-word --explain "Read the the GitHub GitHub guide."
+[review repeated-word] "the the" -> "the" (the same word appears twice)
+[review repeated-word] "GitHub GitHub" -> "GitHub" (the same word appears twice)
+Total suggestions: 2
+```
+
+The check compares words made of ASCII letters separated by spaces or tabs.
+It reports the first pair in each run. Punctuation, table cell boundaries, and line breaks end a run.
+The check skips paired quotes on one line, lines marked with `>`, and bracketed text such as Markdown link labels.
+Straight quotes after a digit or a Latin letter do not start a quote.
+An apostrophe in a decade such as `'90s` also leaves the next words visible.
+After whitespace, a straight quote before text or an ellipsis starts a new quote.
+A single sentence separator followed by whitespace or the end of a span can also follow a closing quote.
+In HTML, quotation marks such as `&quot;` also delimit quotes. Each image label has its own quote scope.
+In JSON, quotes inside one decoded value have no effect on other values.
+It also skips common deliberate repetitions of `had`, `that`, `very`, `so`, `no`, and `bye`.
+Dictionary matches take precedence. For example, `Github Github` still produces two spelling suggestions.
+When `near-spelling` is enabled, `GtiHub GtiHub` also produces two spelling suggestions.
+Repeated words never qualify for automatic fixes.
+In Go, call `checker, err := typolice.NewProseChecker().WithChecks(typolice.RuleRepeatedWord)`.
+
 ### Check HTML
 
 Use `--prose --format html` to check body text and the first `alt` label on each
@@ -632,7 +658,7 @@ Allowing an override of `Github` itself keeps the built-in suggestion disabled.
 Setting `"abbreviation": "off"` lets a custom `GC` alias match inside `GCP`.
 Using `--abbreviations=false` or `checker.WithoutAbbreviations()` keeps `GCP` intact unless a custom alias matches it exactly.
 
-Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, `acronym-redundancy`, and `near-spelling`.
+Rule IDs are `spelling`, `aws-prefix`, `abbreviation`, `rename`, `ambiguous`, `custom`, `glyph`, `acronym`, `acronym-redundancy`, `near-spelling`, and `repeated-word`.
 Lowering confidence prevents a fix. Raising confidence never makes a suggestion eligible for a fix.
 
 In Go, use `typolice.Project` with decoded dictionaries. Its `Allow` map takes an alias as the key

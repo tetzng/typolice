@@ -33,6 +33,7 @@ func (c *Checker) WithChecks(ids ...RuleID) (*Checker, error) {
 var spanChecks = map[RuleID]func(*documentChecks, string, int){
 	RuleAcronym:      checkAcronyms,
 	RuleNearSpelling: checkNearSpelling,
+	RuleRepeatedWord: checkRepeatedWords,
 }
 
 type document struct {
@@ -58,9 +59,21 @@ type review struct {
 
 type documentChecks struct {
 	*Checker
-	message *prose.Message
-	defined []definition
-	extra   []review
+	message     *prose.Message
+	source      string
+	repeatQuote lineQuote
+	defined     []definition
+	extra       []review
+}
+
+func (d *documentChecks) htmlReference(text string, offset int) {
+	if slices.Contains(d.checks, RuleRepeatedWord) {
+		checkRepeatedWords(d, text, offset)
+	}
+}
+
+func (d *documentChecks) resetHead() {
+	*d = documentChecks{Checker: d.Checker, source: d.source}
 }
 
 type definition struct {
@@ -69,7 +82,12 @@ type definition struct {
 }
 
 func (d *documentChecks) visit(span string, offset int, message *prose.Message) {
-	d.message = message
+	if message != d.message {
+		d.flushRepeats()
+		d.message = message
+		d.source = message.Text()
+		d.repeatQuote = lineQuote{}
+	}
 	for _, id := range d.checks {
 		spanChecks[id](d, span, offset)
 	}
@@ -80,10 +98,16 @@ func (d *documentChecks) suggest(id RuleID, start int, raw, preferred, reason st
 		return
 	}
 	hit := prose.Match{Start: d.message.Original(start), End: d.message.Original(start + len(raw)), Preferred: preferred}
-	d.extra = append(d.extra, review{hit, id, reason})
+	item := review{hit, id, reason}
+	if id == RuleRepeatedWord {
+		d.repeatQuote.pending = append(d.repeatQuote.pending, item)
+		return
+	}
+	d.extra = append(d.extra, item)
 }
 
 func (d *documentChecks) merge(text string, hits []prose.Match) ([]prose.Match, []review) {
+	d.flushRepeats()
 	if len(d.defined) > 0 {
 		validUntil := make(map[string]int)
 		hits = slices.DeleteFunc(hits, func(h prose.Match) bool {
@@ -99,7 +123,10 @@ func (d *documentChecks) merge(text string, hits []prose.Match) ([]prose.Match, 
 	if len(d.extra) == 0 {
 		return hits, nil
 	}
-	slices.SortStableFunc(d.extra, func(a, b review) int { return cmp.Compare(a.Start, b.Start) })
+	// Prefer each misspelling over a repeated pair at the same offset.
+	slices.SortStableFunc(d.extra, func(a, b review) int {
+		return cmp.Or(cmp.Compare(a.Start, b.Start), cmp.Compare(a.End, b.End))
+	})
 	reviews := d.extra[:0]
 	out := make([]prose.Match, 0, len(hits)+len(d.extra))
 	for _, r := range d.extra {

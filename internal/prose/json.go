@@ -70,6 +70,9 @@ type Message struct {
 	cursor, previous jsonCursor
 }
 
+// Text returns the decoded string whose offsets the checks receive.
+func (msg *Message) Text() string { return msg.cursor.value }
+
 // Original returns the byte offset in the input document.
 func (msg *Message) Original(i int) int {
 	if msg == nil {
@@ -110,7 +113,7 @@ func (m *Matcher) forMessage(cursor jsonCursor, start int) *Matcher {
 		if offset < end {
 			m.visit(cursor.value[offset:end], offset, msg)
 		}
-	})
+	}, nil, nil, nil)
 }
 
 // Walk sorted match boundaries once, without allocating a map per escape.

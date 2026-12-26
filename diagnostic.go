@@ -22,11 +22,12 @@ const (
 	RuleNearSpelling      RuleID = "near-spelling"
 	RuleAcronym           RuleID = "acronym"
 	RuleAcronymRedundancy RuleID = "acronym-redundancy"
+	RuleRepeatedWord      RuleID = "repeated-word"
 )
 
 func (id RuleID) valid() bool {
 	switch id {
-	case RuleSpelling, RuleAWSPrefix, RuleAbbreviation, RuleRename, RuleAmbiguous, RuleCustom, RuleGlyph, RuleNearSpelling, RuleAcronym, RuleAcronymRedundancy:
+	case RuleSpelling, RuleAWSPrefix, RuleAbbreviation, RuleRename, RuleAmbiguous, RuleCustom, RuleGlyph, RuleNearSpelling, RuleAcronym, RuleAcronymRedundancy, RuleRepeatedWord:
 		return true
 	}
 	return false
@@ -94,8 +95,8 @@ func (doc *document) proseMatches(text string) ([]prose.Match, []SuppressionIssu
 	}
 	var checks *documentChecks
 	if len(c.checks) > 0 {
-		checks = &documentChecks{Checker: c}
-		m = m.WithSpan(checks.visit)
+		checks = &documentChecks{Checker: c, source: text}
+		m = m.WithSpan(checks.visit, checks.enterField, checks.resetHead, checks.htmlReference)
 	}
 	var hits []prose.Match
 	var directives []prose.Directive
