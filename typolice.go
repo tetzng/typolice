@@ -56,6 +56,7 @@ type Finding struct {
 // the built-in dictionaries. Multiple goroutines may use a Checker concurrently.
 type Checker struct {
 	matcher           *literalIndex
+	maxAlias          int
 	prose             *prose.Matcher
 	custom            map[string]bool
 	skipAbbreviations bool
@@ -145,12 +146,7 @@ func (c *Checker) findings(text string) ([]Finding, []SuppressionIssue) {
 	occurrences := c.occurrences(text)
 	findings := make([]Finding, len(occurrences))
 	for i, occ := range occurrences {
-		findings[i] = Finding{
-			Start:     occ.position,
-			End:       occ.position + len(occ.result.Typo),
-			Typo:      occ.result.Typo,
-			Preferred: occ.result.Preferred,
-		}
+		findings[i] = occ.finding(0)
 	}
 	return findings, nil
 }

@@ -36,6 +36,25 @@ The virtual path labels standard input when you check multiple inputs.
 Typolice never opens that path. You can omit `--stdin`.
 Use `--prose` for Markdown even when the name ends in `.md`.
 
+### Check large inputs
+
+The default mode reads files and standard input in chunks. Matches can
+cross chunk boundaries and line breaks. The checker preserves the original
+bytes, including malformed UTF-8. There is no line length limit.
+
+```bash
+$ printf 'AWS S3\r\nChat GPT' | typolice --stdin
+Typo: AWS S3, Preferred: Amazon S3
+Typo: Chat GPT, Preferred: ChatGPT
+Total typos found:  2
+```
+
+The CLI waits for all reads to succeed before printing results. It stores
+each distinct suggestion once per input and a variable-length ID per hit.
+With `--redact`, it also stores the distance between consecutive hits.
+Memory use still grows with the number of matches. With `--prose`, the
+checker reads each document in full because Markdown can span lines.
+
 ### Keep text out of logs
 
 Use `--redact` to hide matches, replacements, input paths, and raw I/O errors.
@@ -150,6 +169,21 @@ for _, document := range documents {
 
 The zero value and `typolice.Run` share a built-in matcher after the first check.
 A checker with custom dictionaries holds its own matcher.
+
+Use `checker.Scan` with an `io.Reader` to process diagnostics in byte order.
+It reports whether the input contains a non-space character and returns
+any suppression issues. Invalid UTF-8 counts as non-space.
+A read or callback error stops the scan. Previous callbacks may have run.
+
+```go
+_, _, err := checker.Scan(os.Stdin, func(d typolice.Diagnostic) error {
+	_, err := fmt.Printf("%d..%d %s\n", d.Start, d.End, d.Reason)
+	return err
+})
+if err != nil {
+	return err
+}
+```
 
 ## Explain suggestions
 
@@ -297,8 +331,9 @@ For comparison, the built-in dictionaries contain 1,123 aliases totaling 21,431 
 The longest alias takes 43 bytes. The built-in dictionaries use 38,448 bytes of JSON.
 These limits apply only to CLI overrides. They exclude built-in dictionaries and maps passed to `RunWithOverlays`.
 
-The literal matcher scans bytes from the end of the input with a reverse
-Aho-Corasick trie. The transition table has one row per distinct nonempty
+The literal matcher scans each window backward with a reverse Aho-Corasick trie.
+Adjacent windows overlap enough to recognize the longest alias.
+The transition table has one row per distinct nonempty
 alias suffix plus the root. Each distinct byte adds a column, and one
 column is reserved for unknown bytes. The built-in aliases use 61 columns.
 Custom dictionaries can add both rows and columns. See the
