@@ -43,15 +43,19 @@ func TestJSONLines(t *testing.T) {
 
 func TestJSONLinesRedact(t *testing.T) {
 	path := projectFile(t, t.TempDir(), "private.txt", "private Github")
-	got, code := executeCLI(t, []string{"--jsonl", "--redact", "--locations", "--explain", "--file", path}, "")
-	want := `{"source":"file[1]","start_byte":8,"rule":"spelling","severity":"high"}` + "\n"
-	if code != 0 || got != want {
-		t.Errorf("exit %d, got %q", code, got)
-	}
-	var out, stderr bytes.Buffer
-	code = run([]string{"--jsonl", "--redact", "--file", path + "missing"}, nil, &out, &stderr)
-	if code != 1 || out.Len() != 0 || stderr.String() != "error reading file[1]\n" {
-		t.Errorf("exit %d, output %q, stderr %q", code, &out, &stderr)
+	args := []string{"--jsonl", "--redact", "--locations", "--explain", "--file"}
+	record := `{"source":"file[1]","start_byte":8,"rule":"spelling","severity":"high"}` + "\n"
+	for _, tc := range []struct {
+		args []string
+		want cliResult
+	}{
+		{append(args, path), cliResult{stdout: record}},
+		{append(args, path, "--fail-on=high"), cliResult{stdout: record, status: 2}},
+		{append(args, path+"missing"), cliResult{stderr: "error reading file[1]\n", status: 1}},
+	} {
+		if got := captureCLI(tc.args, ""); got != tc.want {
+			t.Errorf("%q: %+v, want %+v", tc.args, got, tc.want)
+		}
 	}
 }
 

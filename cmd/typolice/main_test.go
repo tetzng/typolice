@@ -9,13 +9,24 @@ import (
 	"testing"
 )
 
+type cliResult struct {
+	stdout, stderr string
+	status         int
+}
+
+func captureCLI(args []string, stdin string) cliResult {
+	var out, stderr strings.Builder
+	status := run(args, strings.NewReader(stdin), &out, &stderr)
+	return cliResult{stdout: out.String(), stderr: stderr.String(), status: status}
+}
+
 func executeCLI(t *testing.T, args []string, stdin string) (string, int) {
 	t.Helper()
-
-	var out bytes.Buffer
-	exitCode := run(args, strings.NewReader(stdin), &out, io.Discard)
-
-	return out.String(), exitCode
+	got := captureCLI(args, stdin)
+	if got.stderr != "" {
+		t.Logf("stderr: %q", got.stderr)
+	}
+	return got.stdout, got.status
 }
 
 func TestRunFailsWhenStdoutIsClosed(t *testing.T) {

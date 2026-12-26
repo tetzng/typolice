@@ -107,22 +107,15 @@ func TestSummaryRejectsIncompatibleFlags(t *testing.T) {
 func BenchmarkSummary(b *testing.B) {
 	text := strings.Repeat("Github ", 10000)
 	args := []string{"--summary", "--stdin"}
-	out, code := executeSummary(args, text)
-	if code != 0 || strings.Count(out, `"Github" -> "GitHub"`) != 1 || !strings.Contains(out, "10000x stdin:1:1:") {
-		b.Fatalf("exit %d, output %q", code, out)
+	want := captureCLI(args, text)
+	if want.status != 0 || want.stderr != "" || strings.Count(want.stdout, `"Github" -> "GitHub"`) != 1 || !strings.Contains(want.stdout, "10000x stdin:1:1:") {
+		b.Fatalf("unexpected summary: %+v", want)
 	}
 	b.ReportAllocs()
 	b.SetBytes(int64(len(text)))
 	for b.Loop() {
-		got, status := executeSummary(args, text)
-		if status != 0 || got != out {
+		if got := captureCLI(args, text); got != want {
 			b.Fatal("summary changed")
 		}
 	}
-}
-
-func executeSummary(args []string, text string) (string, int) {
-	var out strings.Builder
-	code := run(args, strings.NewReader(text), &out, io.Discard)
-	return out.String(), code
 }

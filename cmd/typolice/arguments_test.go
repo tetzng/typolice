@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,11 +22,18 @@ func TestRunRejectsBadFlagsBeforeScanning(t *testing.T) {
 		{[]string{"--stdin-filename"}, "--help"},
 		{[]string{"--stdin-filename="}, "--help"},
 	} {
-		var stdout, stderr bytes.Buffer
-		code := run(tc.args, strings.NewReader("Chat GPT"), &stdout, &stderr)
-		if code != 1 || stdout.Len() != 0 || !strings.Contains(stderr.String(), tc.hint) || strings.Contains(stderr.String(), "private") {
-			t.Errorf("%q: exit %d, stdout %q, stderr %q", tc.args, code, stdout.String(), stderr.String())
+		got := captureCLI(tc.args, "Chat GPT")
+		if got.status != 1 || got.stdout != "" || !strings.Contains(got.stderr, tc.hint) || strings.Contains(got.stderr, "private") {
+			t.Errorf("%q: %+v", tc.args, got)
 		}
+	}
+}
+
+func TestRunHelpAfterPrivateValues(t *testing.T) {
+	got := captureCLI([]string{"--dict", "private", "--abbreviations=false", "--help"}, "")
+	if got.status != 1 || got.stdout != "" || !strings.HasPrefix(got.stderr, "Usage: typolice ") ||
+		!strings.Contains(got.stderr, "  -abbreviations\n") || !strings.Contains(got.stderr, "(default true)") || strings.Contains(got.stderr, "private") {
+		t.Errorf("unexpected help: %+v", got)
 	}
 }
 
@@ -40,8 +46,8 @@ func TestRunLiteralArguments(t *testing.T) {
 		{"--prose", "Chat GPT", "--", "--text"},
 		{"--", "Chat GPT", "--"},
 	} {
-		if got, code := executeCLI(t, args, ""); code != 0 || got != want {
-			t.Errorf("%q: exit %d, got %q", args, code, got)
+		if got := captureCLI(args, ""); got != (cliResult{stdout: want}) {
+			t.Errorf("%q: %+v", args, got)
 		}
 	}
 }
