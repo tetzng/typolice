@@ -1,0 +1,40 @@
+name: Accuracy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  accuracy:
+    name: Accuracy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GOTOOLCHAIN: local
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Test the loader and accuracy checks offline
+        shell: bash
+        run: |
+          python3 scripts/test-corpus.py
+          python3 scripts/test-accuracy.py
+      - name: Compare historical corrections and generated examples with the baseline
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 -u scripts/accuracy.py 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"

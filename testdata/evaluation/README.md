@@ -73,3 +73,86 @@ These examples reflect project-specific choices. A control can still
 contain unrelated errors. A single line can also lose context such as
 a surrounding code fence. Report results separately from generated tests
 and avoid extrapolating them to whole documents.
+
+## Compare the results
+
+The Accuracy job runs on pull requests and pushes to main. Use Python 3.10 or later.
+Run these commands from the repository root to reproduce the checks. The first two
+tests work offline. The last command needs the Go toolchain, the module
+dependencies and access to the pinned public sources.
+
+```sh
+python3 -B scripts/test-corpus.py
+python3 -B scripts/test-accuracy.py
+python3 -B scripts/accuracy.py
+```
+
+Each line is an independent input. The scorer requires the exact UTF-8
+byte range, observed spelling and replacement. A wrong replacement counts
+as both a miss and a false positive. An extra finding counts as a false
+positive even if a second, unlabeled issue might be worth a review.
+An accepted line is a control for the edit. It does not certify the
+entire source as error-free.
+
+| Profile | Checks and input |
+| --- | --- |
+| `prose` | Default prose rules, Markdown input |
+| `near` | Add the optional near-spelling check |
+| `policy` | Also select the developer glossary and use the long form of the server term only for the MDN translation repository |
+| `configured` | Same policy, with `line-comments` for the code fragments |
+
+The MDN setting models one publication's choice in a recorded edit.
+It makes no claim about that project's current style guide. Code samples
+are single lines with complete tokens. This does not measure full-file
+parsing in the source languages.
+
+The job summary and log show counts and rates by split, document category
+and edit kind. Precision is TP divided by predictions. Recall is TP divided
+by labels. A zero denominator gives `n/a`. Documents may contribute to
+multiple kinds. Generated [prose fixtures](../prose/README.md) appear
+separately. They have no repository-specific policy or fragment inputs.
+
+### Reading the first comparison
+
+The pre-change scorer at `d18e742` used Markdown for all lines. Its
+per-example counts matched the published v0.1.0 CLI with the same options.
+Compare `policy` across builds to keep the same options, then compare
+`configured` to measure the separate effect of selecting a fragment format.
+
+| Evaluation subset | TP | FP | FN | Recall |
+| --- | ---: | ---: | ---: | ---: |
+| Default prose, either build | 10 | 0 | 25 | 28.57% |
+| Near spelling, either build | 12 | 0 | 23 | 34.29% |
+| Earlier policy | 12 | 0 | 23 | 34.29% |
+| Updated policy | 15 | 0 | 20 | 42.86% |
+| Updated policy and fragments | 16 | 0 | 19 | 45.71% |
+
+All 35 corrections have a paired control. Of the 19 remaining misses,
+seven fall outside the spelling heuristics, five involve context-sensitive
+names, three involve editorial conventions, three need additional names
+and one requires spacing at a language boundary. Only one of ten Japanese
+article corrections was found. Most examples involve capitalization or
+developer tools. Zero observed false positives on this sample cannot
+establish a general false-positive rate.
+
+The separate development set went from 22 to 30 of 56 corrections with
+the same policy and to 32 with fragment handling. The generated fixtures
+had 23 matches, no false positives and no misses across 32 examples per
+profile in both builds.
+
+### Reviewing a baseline change
+
+[baseline.jsonl](baseline.jsonl) stores a key and the TP, FP and FN counts
+for each example and profile. The job fails on a missing or new key, a lost
+match, a new false positive or a new miss, even when the totals improve.
+An unavailable source fails verification. A partial run cannot pass.
+
+Use `--report-only` to inspect scores or `--write-baseline /tmp/candidate.jsonl`
+to write a separate candidate. Compare the per-example diff and review
+the reasons for changes before updating the baseline. Keep evaluation
+examples out of rule selection. Once a result guides a change, use fresh
+held-out documents to estimate its effect.
+
+To check an earlier scorer, pass `--scorer PATH --markdown-code --report-only`.
+That scorer must support per-example counts, the developer glossary and
+Japanese usage policies. The Markdown override omits the fragment format.
