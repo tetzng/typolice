@@ -298,10 +298,11 @@ The longest alias takes 43 bytes. The built-in dictionaries use 38,448 bytes of 
 These limits apply only to CLI overrides. They exclude built-in dictionaries and maps passed to `RunWithOverlays`.
 
 The literal matcher scans bytes from the end of the input with a reverse
-Aho-Corasick trie. It allocates one node per distinct nonempty alias suffix,
-plus the root. Each node holds a table of 256 pointers and two more pointers.
-On 64-bit Go, the 24 KiB alias budget adds at most 48.375 MiB of node data.
-This excludes allocator overhead, temporary construction data, and results.
+Aho-Corasick trie. The transition table has one row per distinct nonempty
+alias suffix plus the root. Each distinct byte adds a column, and one
+column is reserved for unknown bytes. The built-in aliases use 61 columns.
+Custom dictionaries can add both rows and columns. See the
+[index comparison](docs/performance.md#literal-index-size) for measurements.
 
 ## Development
 

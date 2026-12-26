@@ -5,7 +5,7 @@ occurrences in one pass, even when many aliases share a prefix. Scanning
 backward yields descending start offsets and the longest match first at
 each offset. Reversing the results gives the required start and spelling
 order because shorter matches at the same start are prefixes of longer ones.
-The dense table costs 256 pointers per state and the scan needs the whole input.
+The first version used a dense table with 256 pointers per state.
 
 ## Scan cost
 
@@ -67,4 +67,52 @@ go test ./internal/matchbench
 for round in 1 2 3 4 5; do
   go test ./internal/matchbench -run '^$' -bench BenchmarkLiteral -benchmem -benchtime=100ms
 done
+```
+
+## Literal index size
+
+Build the trie with sparse edges, then copy each failure state's transition
+row and replace its explicit edges. This keeps the search to one table
+lookup per known byte. The built-ins need 11,626 rows and 61 columns.
+The original table used 256 pointers per row. A separate CPU profile
+showed transition construction and garbage collection among its largest
+costs. The new table stores integers and contains no pointers.
+
+These are medians from six alternating rounds after warmup on the same
+Go 1.27.5 and Apple M2 Max setup. Build bytes include temporary storage.
+CLI columns show elapsed milliseconds for `--text 'AWS S3'` with and
+without a dictionary that maps `AWS S3` to `Storage`.
+
+| Index | Build ms | Build bytes | Short CLI ms | With override ms | Binary bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Dense | 10.29 (9.23 to 12.24) | 27,721,640 | 15.74 (13.22 to 17.21) | 14.87 (13.66 to 15.45) | 4,169,138 |
+| Sparse edges | 0.70 (0.67 to 0.72) | 1,227,739 | 5.81 (4.95 to 7.06) | 5.31 (4.73 to 5.71) | 4,169,106 |
+| Compact table | 1.06 (0.99 to 1.26) | 8,238,608 | 6.93 (5.76 to 8.11) | 5.91 (5.78 to 6.71) | 4,169,362 |
+| Prebuilt | Static | Static | 5.39 (4.13 to 6.75) | 6.16 (5.78 to 6.77) | 5,887,346 |
+
+Sparse edges required a search through siblings. They took 4.89 ms
+(4.79 to 4.98) on a clean 1 MiB scan, versus 1.82 (1.77 to 2.04)
+for compact and 1.49 (1.48 to 1.60) for dense. The compact table also
+slowed the warm README scan from 31 µs (30 to 36) to 49 µs (48 to 49)
+and improved the all-alias scan from 12.24 ms (11.14 to 12.67) to 7.51 ms (7.28 to 9.27).
+
+The prebuilt prototype sorted aliases before generating 16-bit transitions
+and Go result tables. Six shuffled input orders produced identical files.
+It added 1.72 MB to the binary. Its short CLI range overlapped the compact
+table's, and overrides still required a runtime build. Only the compact
+implementation ships. Its state numbers use Go integers so large custom
+dictionaries can exceed 65,535 states.
+
+For a local comparison, run the following on each revision, alternating
+the binaries. The earlier prototypes are historical measurements. Compare
+stdout and exit status after each run.
+
+```sh
+go test . -run '^$' -bench '^BenchmarkMatcher$/^Build' -benchmem
+dir=$(mktemp -d)
+go build -o "$dir/typolice" ./cmd/typolice
+wc -c "$dir/typolice"
+printf '%s\n' '{"Storage":["AWS S3"]}' > "$dir/override.json"
+time "$dir/typolice" --text 'AWS S3'
+time "$dir/typolice" --dictionary "$dir/override.json" --text 'AWS S3'
 ```

@@ -55,7 +55,7 @@ type Finding struct {
 // Checker checks text against a fixed set of dictionaries. Its zero value uses
 // the built-in dictionaries. Multiple goroutines may use a Checker concurrently.
 type Checker struct {
-	matcher           *literalNode
+	matcher           *literalIndex
 	prose             *prose.Matcher
 	custom            map[string]bool
 	skipAbbreviations bool
