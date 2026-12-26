@@ -19,6 +19,7 @@ MANIFEST = Path(__file__).resolve().parents[1] / "testdata/evaluation/sources.js
 HOST = "raw.githubusercontent.com"
 MAX_BYTES = 256 * 1024
 MAX_RETRY_SECONDS = 120
+MAX_TOTAL_WAIT_SECONDS = 240
 # Pairs, documents, and pull requests per split.
 EXPECTED = {"development": (56, 49, 47), "evaluation": (35, 30, 28)}
 
@@ -102,7 +103,8 @@ def retry_delay(value, backoff):
 
 
 def fetch(url):
-    for attempt, delay in enumerate((1, 2, None), start=1):
+    remaining = MAX_TOTAL_WAIT_SECONDS
+    for attempt, delay in enumerate((1, 2, 60, None), start=1):
         try:
             with closing(HTTPSConnection(HOST, timeout=15)) as connection:
                 connection.request("GET", urlsplit(url).path)
@@ -131,6 +133,10 @@ def fetch(url):
             reason = "transport error"
             break
         if delay is not None:
+            if delay > remaining:
+                reason += ", retry wait limit"
+                break
+            remaining -= delay
             time.sleep(delay)
     raise CorpusError(f"Corpus transfer failed ({reason}, attempt {attempt})")
 

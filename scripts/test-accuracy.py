@@ -37,7 +37,7 @@ class AccuracyTest(unittest.TestCase):
         with patch.object(accuracy.corpus, "sources", return_value=[source]):
             with (patch.object(accuracy.corpus, "HTTPSConnection", side_effect=TimeoutError("private")),
                   patch("time.sleep")):
-                self.assert_failure("Corpus transfer failed (timeout, attempt 3) at manifest line 1 (before)",
+                self.assert_failure("Corpus transfer failed (timeout, attempt 4) at manifest line 1 (before)",
                                     *scorer)
             with patch.object(accuracy.corpus, "fetch", return_value=b"private"):
                 self.assert_failure("Corpus row verification failed", *scorer)
