@@ -19,13 +19,14 @@ const (
 	RuleAmbiguous         RuleID = "ambiguous"
 	RuleCustom            RuleID = "custom"
 	RuleGlyph             RuleID = "glyph"
+	RuleNearSpelling      RuleID = "near-spelling"
 	RuleAcronym           RuleID = "acronym"
 	RuleAcronymRedundancy RuleID = "acronym-redundancy"
 )
 
 func (id RuleID) valid() bool {
 	switch id {
-	case RuleSpelling, RuleAWSPrefix, RuleAbbreviation, RuleRename, RuleAmbiguous, RuleCustom, RuleGlyph, RuleAcronym, RuleAcronymRedundancy:
+	case RuleSpelling, RuleAWSPrefix, RuleAbbreviation, RuleRename, RuleAmbiguous, RuleCustom, RuleGlyph, RuleNearSpelling, RuleAcronym, RuleAcronymRedundancy:
 		return true
 	}
 	return false

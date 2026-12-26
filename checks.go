@@ -22,13 +22,17 @@ func (c *Checker) WithChecks(ids ...RuleID) (*Checker, error) {
 		}
 		if !slices.Contains(out.checks, id) {
 			out.checks = append(out.checks, id)
+			if id == RuleNearSpelling {
+				out.near = c.prose.NearSpellings()
+			}
 		}
 	}
 	return &out, nil
 }
 
 var spanChecks = map[RuleID]func(*documentChecks, string, int){
-	RuleAcronym: checkAcronyms,
+	RuleAcronym:      checkAcronyms,
+	RuleNearSpelling: checkNearSpelling,
 }
 
 type document struct {
