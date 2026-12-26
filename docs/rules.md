@@ -98,7 +98,8 @@ For the same range, the last matching dictionary overrides the built-in suggesti
 ## Unicode comparisons
 
 Two optional flags change how prose mode compares text and aliases.
-Use either flag or both.
+Use either flag or both. To limit comparisons to selected custom names,
+use [project settings](configuration.md#normalize-selected-custom-aliases) instead.
 
 - `--fold-width` compares fullwidth ASCII letters and digits with their ASCII forms.
   It leaves halfwidth kana, punctuation, and keycap emoji alone.

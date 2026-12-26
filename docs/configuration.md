@@ -35,6 +35,7 @@ Typolice rejects unknown and duplicate keys.
 | --- | --- |
 | `builtins` | List `"general"`, `"aws"`, both, or `[]` for neither built-in dictionary. |
 | `dictionaries` | List project dictionaries in order, such as `["team.json", "docs/style.json"]`. |
+| `normalize` | [Compare Unicode variants](#normalize-selected-custom-aliases) for selected custom names with `--prose`. |
 | `requiredSpaces` | [Require specific spaces](#control-spacing-in-prose) in selected built-in names with `--prose`. |
 | `allowTabs` | Set to `true` to [review tabs inside names](#control-spacing-in-prose) with `--prose`. |
 | `jaUsage` | Map preferred forms to exact Japanese examples for [`--check ja-usage`](rules.md#review-japanese-usage). |
@@ -62,6 +63,38 @@ For example, if you allow a project alias `Github Team`, typolice can still sugg
 Allowing an override of `Github` itself keeps the built-in suggestion disabled.
 Setting `"abbreviation": "off"` lets a custom `GC` alias match inside `GCP`.
 Using `--abbreviations=false` or `checker.WithoutAbbreviations()` keeps `GCP` intact unless a custom alias matches it exactly.
+
+## Normalize selected custom aliases
+
+In the development checkout, use `normalize` with `--prose` to compare Unicode variants
+for specific entries in project and command-line dictionaries.
+For example, save `{"Team":["Café"],"Product":["V2"],"Other":["V3"]}` as `team.json`.
+Use this project file.
+
+```json
+{
+  "dictionaries": ["team.json"],
+  "normalize": {"Team": ["nfc"], "Product": ["fold-width"]}
+}
+```
+
+`Team` matches `Café` and `Cafe` followed by U+0301.
+`Product` matches both `V2` and `Ｖ２`. The alias `V3` still matches only those exact bytes.
+Built-in names keep their usual matching rules.
+
+Use the exact preferred name as each key. List `nfc`, `fold-width`, or both once each.
+Width folding runs before NFC. Omit the global [Unicode comparison flags](rules.md#unicode-comparisons)
+when using this setting. The checker rejects combinations with `--nfc` or `--fold-width`.
+
+Within one dictionary, each comparison key must be unique.
+Across dictionaries, the last alias with the same settings and key wins.
+If two custom aliases use different settings, typolice rejects keys that coincide
+under the combined settings. This includes conflicts with literal aliases.
+
+Use `allow` for the exact input you want to keep. Reports preserve the original text
+and byte offsets. Custom matches never qualify for automatic fixes.
+
+In Go, set `Project.Normalize` to a `map[string][]string` and call `project.NewChecker(true, overlays...)`.
 
 ## Control spacing in prose
 

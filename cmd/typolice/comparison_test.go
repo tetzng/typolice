@@ -49,3 +49,37 @@ func TestGlyphCLI(t *testing.T) {
 		t.Fatalf("exit %d, got %q", code, got)
 	}
 }
+
+func TestNormalizeConfig(t *testing.T) {
+	dir := t.TempDir()
+	projectFile(t, dir, "team.json", `{"Team":["Café"],"Other":["V2"]}`)
+	cfg := projectFile(t, dir, "config.json", `{"dictionaries":["team.json"],"normalize":{"Team":["nfc"]},"allow":{"Team":["Café"]}}`)
+	flags := []string{"--config", cfg, "--prose", "--inspect"}
+	for alias, want := range map[string]string{
+		"Cafe\u0301": "prose: project 1\n[review custom] \"Cafe\u0301\" -> \"Team\" (Unicode spelling)\n",
+		"Café":       "prose: project 1\n[suppressed custom] \"Café\" (project allow)\n",
+		"Ｖ２":         "prose: no whole-alias match\n",
+	} {
+		if got, code := executeCLI(t, append(flags, alias), ""); code != 0 || got != want {
+			t.Errorf("inspect %q: %d %q", alias, code, got)
+		}
+	}
+	override := projectFile(t, dir, "override.json", `{"Team":["Cafe\u0301"]}`)
+	got, code := executeCLI(t, []string{"--prose", "--config", cfg, "--dict", override, "--redact", "--inspect", "Café"}, "")
+	if code != 0 || got != "prose (last wins): project 1 < --dictionary 1\n[review custom] byte 1\n" {
+		t.Errorf("redacted override: %d %q", code, got)
+	}
+	for _, flag := range []string{"--prose=false", "--nfc", "--fold-width"} {
+		var out, stderr bytes.Buffer
+		if code := run([]string{"--config", cfg, "--prose", flag, "private"}, nil, &out, &stderr); code != 1 || out.Len() != 0 || !strings.Contains(stderr.String(), "normalize") || strings.Contains(stderr.String(), "private") {
+			t.Errorf("flag %s: %d %q %q", flag, code, out.String(), stderr.String())
+		}
+	}
+	for _, raw := range []string{`null`, `{"Team":[]}`, `{"Team":["private"]}`, `{"private":["nfc"]}`, `{"Team":["nfc","nfc"]}`, `{"Team":["nfc"],"Team":["fold-width"]}`, `{"Team":"nfc"}`} {
+		path := projectFile(t, dir, "invalid.json", `{"dictionaries":["team.json"],"normalize":`+raw+`}`)
+		var out, stderr bytes.Buffer
+		if code := run([]string{"--config", path, "--prose", "private"}, nil, &out, &stderr); code != 1 || out.Len() != 0 || stderr.Len() == 0 || strings.Contains(stderr.String(), "private") {
+			t.Errorf("normalize %s: %d %q %q", raw, code, out.String(), stderr.String())
+		}
+	}
+}

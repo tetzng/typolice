@@ -1,6 +1,7 @@
 package prose
 
 import (
+	"errors"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -11,6 +12,25 @@ import (
 // Comparison selects opt-in transformations for prose and dictionary aliases.
 type Comparison struct {
 	FoldWidth, NFC, CheckGlyphs, AllowTabs bool
+}
+
+// ParseNormalization reads a preferred name's comparison settings.
+func ParseNormalization(options []string) (Comparison, error) {
+	var c Comparison
+	for _, option := range options {
+		switch {
+		case option == "nfc" && !c.NFC:
+			c.NFC = true
+		case option == "fold-width" && !c.FoldWidth:
+			c.FoldWidth = true
+		default:
+			return Comparison{}, errors.New("normalize expects nfc or fold-width without duplicates")
+		}
+	}
+	if len(options) == 0 {
+		return Comparison{}, errors.New("normalize expects at least one comparison")
+	}
+	return c, nil
 }
 
 // WithComparison shares the index. Supply overlay aliases in comparison form.
@@ -103,8 +123,39 @@ func (d *document) original(start, end int) string {
 	return d.source[start:end]
 }
 
+// Each comparison gets one view of the visible span. Advance in source
+// order so a change in one view cannot hide a literal match in another.
+type aliasView struct {
+	document
+	text  string
+	next  int
+	delta int
+}
+
+func (v *aliasView) longestAt(start int) Match {
+	for v.next < len(v.edits) && v.edits[v.next].originalEnd <= start {
+		edit := v.edits[v.next]
+		v.delta = edit.end - edit.originalEnd
+		v.next++
+	}
+	pos := start + v.delta
+	if v.next < len(v.edits) && v.edits[v.next].start < pos {
+		return Match{}
+	}
+	h := v.longestLiteral(v.text, pos)
+	if h.End > 0 {
+		h.Start, h.End = start, v.edits.original(h.End)
+	}
+	return h
+}
+
 // WouldMatchAlias reports whether a literal alias would overlap a proposed replacement.
 func (m *Matcher) WouldMatchAlias(before, replacement, after string) bool {
+	for _, group := range m.normalized {
+		if group.WouldMatchAlias(before, replacement, after) {
+			return true
+		}
+	}
 	if m.maxLiteral == 0 {
 		return false
 	}

@@ -81,10 +81,8 @@ func (c *Checker) WithoutAbbreviations() *Checker {
 }
 
 func (c *Checker) aliasKey(alias string) string {
-	if c.rules == nil {
-		return alias
-	}
-	return c.rules.comparison.Key(alias)
+	key, _ := c.rules.comparisonKey(alias)
+	return key
 }
 
 func (c *Checker) acceptsAbbreviation(alias string) bool {
@@ -110,6 +108,9 @@ func (doc *document) proseMatches(text string) ([]prose.Match, []SuppressionIssu
 	m := c.prose
 	if c.rules != nil {
 		m = m.WithFilter(func(alias, key, preferred string, literal bool) bool {
+			if !literal && len(c.rules.normalized) > 0 {
+				key = c.aliasKey(alias)
+			}
 			if c.acceptsAbbreviation(key) {
 				return false
 			}

@@ -140,6 +140,16 @@ func (cfg *projectConfig) apply(key string, value json.RawMessage, budget *dicti
 			return errors.New("allowTabs expects a boolean")
 		}
 		cfg.project.AllowTabs = string(value) == "true"
+	case "normalize":
+		cfg.project.Normalize = make(map[string][]string)
+		return readObject(value, func(name string, raw json.RawMessage) error {
+			options, err := configList(raw)
+			if err != nil {
+				return err
+			}
+			cfg.project.Normalize[name] = options
+			return nil
+		})
 	case "requiredSpaces":
 		cfg.project.RequiredSpaces = make(map[string][]int)
 		return readObject(value, func(name string, raw json.RawMessage) error {

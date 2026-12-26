@@ -41,16 +41,17 @@ func validateDictionaries(dictionaries []map[string][]string, rules *projectRule
 	if matcher != nil {
 		addProseRules(resolved, matcher)
 	}
-	comparing := rules != nil && (rules.comparison.FoldWidth || rules.comparison.NFC)
+	comparing := rules != nil && (rules.comparison.FoldWidth || rules.comparison.NFC || len(rules.normalized) > 0)
 	if rules != nil {
 		// An allowance exempts one source spelling, not every spelling that
 		// shares its key. Check it on the incoming edge below.
-		active := *rules
-		if comparing {
-			active.allow = nil
-		}
 		for alias, r := range resolved {
-			if active.suppression(alias, active.comparison.Key(alias), r.preferred, r.file >= 2) != "" {
+			key, normalized := rules.comparisonKey(alias)
+			active := *rules
+			if normalized {
+				active.allow = nil
+			}
+			if active.suppression(alias, key, r.preferred, r.file >= 2) != "" {
 				delete(resolved, alias)
 			}
 		}
@@ -59,7 +60,7 @@ func validateDictionaries(dictionaries []map[string][]string, rules *projectRule
 	for _, r := range resolved {
 		r.next = resolved[r.preferred]
 		if comparing {
-			key := rules.comparison.Key(r.preferred)
+			key, _ := rules.comparisonKey(r.preferred)
 			if target := resolved[key]; target != nil {
 				r.next = target
 			}
