@@ -129,7 +129,7 @@ func (c *Checker) CheckDocument(text string) ([]Diagnostic, []SuppressionIssue) 
 	var lineEnd int
 	var review string
 	for i, f := range findings {
-		if c.prose != nil && f.Start >= lineEnd {
+		if c.prose != nil && c.scanSource == nil && f.Start >= lineEnd {
 			start := lineEnd + strings.LastIndexByte(text[lineEnd:f.Start], '\n') + 1
 			line, _, _ := strings.Cut(text[start:], "\n")
 			lineEnd = start + len(line) + 1

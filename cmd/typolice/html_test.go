@@ -16,6 +16,15 @@ func TestHTMLRedaction(t *testing.T) {
 	}
 }
 
+func TestHTMLSeverityIgnoresTagLayout(t *testing.T) {
+	for _, text := range []string{"<p>Github</p>", "<p\n>Github</p>", "<p\r\n  >Github</p>", "<img alt=\"\n>Github\">"} {
+		out, code := executeCLI(t, []string{"--prose", "--format", "html", "--jsonl", "--fail-on", "high", "--text", text}, "")
+		if code != 2 || !strings.Contains(out, `"severity":"high"`) {
+			t.Errorf("%q: exit %d, got %q", text, code, out)
+		}
+	}
+}
+
 func TestInvalidFormat(t *testing.T) {
 	for _, args := range [][]string{
 		{"--format", "html"},
