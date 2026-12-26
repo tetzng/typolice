@@ -1,6 +1,7 @@
 """Run the corpus loader against synthetic sources without network access."""
 
 from contextlib import redirect_stdout
+from datetime import datetime, timezone
 from hashlib import sha256
 from http.client import IncompleteRead
 from io import BytesIO, StringIO
@@ -16,6 +17,7 @@ def hashes(*lines):
     return [sha256(line).hexdigest() for line in lines]
 
 
+NOW = datetime(2024, 1, 1, microsecond=250000, tzinfo=timezone.utc).timestamp()
 BEFORE = "例 teh!".encode()
 AFTER = "例 the!".encode()
 ROW = {
@@ -146,6 +148,35 @@ class CorpusTest(unittest.TestCase):
                 self.failures = [error] * 3
                 self.assert_transfer_failure(detail, 3)
 
+    @patch("time.time", return_value=NOW)
+    def test_retry_after_respects_server_and_local_backoff(self, _clock):
+        for value, waits in (("2", [2, 2]), ("0", [1, 2]), (" 000120\t", [120, 120]),
+                             ("Mon, 01 Jan 2024 00:00:05 GMT", [5, 5]),
+                             ("Sun, 31 Dec 2023 23:59:59 GMT", [1, 2])):
+            with self.subTest(value=value):
+                self.sleep.reset_mock()
+                self.requests.clear()
+                self.retry_after = value
+                self.failures = [503, 429]
+                self.assertEqual(corpus.load(), [(ROW, BEFORE.decode(), AFTER.decode())])
+                self.assertEqual(self.sleep.call_args_list, [call(wait) for wait in waits])
+                self.assertEqual(self.requests.count(self.after), 3)
+                self.assertEqual(len(self.requests), 4)
+        self.retry_after = "1"
+        self.failures = [503] * 3
+        self.assert_transfer_failure("HTTP 503", 3)
+
+    @patch("time.time", return_value=NOW)
+    def test_unusable_retry_after_is_private_and_terminal(self, _clock):
+        for value in ("", "-1", "+1", "1.5", "２", "121", "3600", "9" * 5000, "::error::private",
+                      "2, 3", "Mon, 01 Jan 2024 00:00:05 GMT, 2", "Mon, 01 Jan 2024 00:02:01 GMT",
+                      "Fri, 31 Dec 9999 23:59:59 GMT", "Wed, 31 Feb 2024 00:00:00 GMT",
+                      "Tue, 01 Jan 2024 00:00:05 GMT", "Mon, 01 Jan 2024 00:00:05 UTC"):
+            with self.subTest(value=value[:40]):
+                self.retry_after = value
+                self.failures = [429]
+                self.assert_transfer_failure("HTTP 429, unusable Retry-After", 1)
+
     def test_terminal_failures_are_private_and_never_retried(self):
         for error, detail in ((302, "HTTP 302"), (404, "HTTP 404"), (501, "HTTP 501"),
                               ("::error::private", "transport error"),
@@ -156,9 +187,9 @@ class CorpusTest(unittest.TestCase):
                 self.assert_transfer_failure(detail, 1)
         self.failures = [503, 404]
         self.assert_transfer_failure("HTTP 404", 2)
-        self.retry_after = "3600"
-        self.failures = [429]
-        self.assert_transfer_failure("HTTP 429", 1)
+        self.retry_after = "2"
+        self.failures = [404]
+        self.assert_transfer_failure("HTTP 404", 1)
         self.responses[self.after] = AFTER + b"\n" + b"x" * corpus.MAX_BYTES
         self.assert_transfer_failure("invalid size or incomplete response", 1)
 
