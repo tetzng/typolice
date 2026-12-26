@@ -12,23 +12,29 @@ Typo: Chat GPT, Preferred: ChatGPT
 Total typos found:  2
 ```
 
-## Install the development version
+## Install typolice
 
-These examples use the current source tree. The last published version
-checked, **v0.0.2**, treats its first argument as text, even if you pass
-`--version`. Installing with `@latest` can still give you that version.
+With Go 1.26.0 or newer and the Go binary directory on your `PATH`,
+install the version used in these examples.
 
-From a [source checkout](https://github.com/tetzng/typolice) with Go 1.26.0
-or newer, put your Go binary directory on your `PATH` and run
+```sh
+go install github.com/tetzng/typolice/cmd/typolice@v0.1.0
+typolice --version
+```
+
+Expect `typolice v0.1.0`. You can also download a
+[release archive](https://github.com/tetzng/typolice/releases/tag/v0.1.0).
+See [Installation](docs/installation.md) for verification, `@latest` and PATH setup.
+
+To try development changes instead, run these commands from a source checkout.
 
 ```sh
 go install ./cmd/typolice
 typolice --version
 ```
 
-An unstamped build without module version information prints `typolice dev`.
-See [Installation](docs/installation.md) for a build without installation,
-how to check your path, and how to identify an older release.
+Both methods install the same command. See the [migration guide](docs/migration.md)
+if you used v0.0.2 or earlier.
 
 ## Check a sentence
 

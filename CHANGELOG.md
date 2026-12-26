@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.0 (unreleased)
+## v0.1.0 (2026-12-26)
 
 See the [release notes](docs/v0.1.0.md) and [migration guide](docs/migration.md).
 

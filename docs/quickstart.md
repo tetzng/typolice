@@ -1,6 +1,6 @@
 # Check a project in five minutes
 
-Use the [development CLI](installation.md). Work in an empty directory.
+Use [typolice v0.1.0](installation.md) or a current build. Work in an empty directory.
 None of these commands writes changes to the file being checked.
 
 ## Try a note

@@ -1,9 +1,9 @@
 # Go API
 
-Import `github.com/tetzng/typolice` from the development checkout for
-these examples. The v0.0.2 release predates the checker API.
+In a Go module, run `go get github.com/tetzng/typolice@v0.1.0`.
+The v0.0.2 release predates the checker API.
 To try a complete example, save it as `example.go` outside the checkout.
-Run `go run /path/to/example.go` from the typolice module root.
+Run `go run /path/to/example.go` from your module or a typolice checkout.
 
 ## Check several documents in Go
 
