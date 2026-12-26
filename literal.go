@@ -2,66 +2,109 @@ package typolice
 
 import "slices"
 
-// Each state represents an alias suffix read backward, byte by byte.
-// The shorter link points to the next alias with the same start offset.
-type literalNode struct {
-	next    [256]*literalNode
+// State zero is the root. Each row represents a suffix of an alias,
+// read backward. Column zero is reserved for bytes outside the dictionary.
+type literalIndex struct {
+	column [256]int
+	width  int
+	next   []int
+	states []literalState
+}
+
+type literalState struct {
 	result  *CheckResult
-	shorter *literalNode
+	shorter int
+}
+
+// Keep only real edges until the number of distinct suffixes is known.
+type trieNode struct {
+	edges  []trieEdge
+	result *CheckResult
+}
+
+type trieEdge struct {
+	label byte
+	child int
 }
 
 func compileChecker(aws, general map[string][]string, overlays []map[string][]string) *Checker {
-	root := new(literalNode)
+	trie := []trieNode{{}}
 	for _, dict := range append([]map[string][]string{aws, general}, overlays...) {
 		for preferred, aliases := range dict {
 			for _, alias := range aliases {
-				root.insert(alias, preferred)
+				trie = insertAlias(trie, alias, preferred)
 			}
 		}
 	}
-	root.completeTransitions()
-	return &Checker{matcher: root, custom: customAliases(overlays)}
+	return &Checker{matcher: compileIndex(trie), custom: customAliases(overlays)}
 }
 
-func (root *literalNode) insert(alias, preferred string) {
+func insertAlias(trie []trieNode, alias, preferred string) []trieNode {
 	if alias == "" {
-		return
+		return trie
 	}
-	n := root
+	n := 0
 	for i := len(alias) - 1; i >= 0; i-- {
-		c := alias[i]
-		if n.next[c] == nil {
-			n.next[c] = new(literalNode)
+		child := 0
+		for _, e := range trie[n].edges {
+			if e.label == alias[i] {
+				child = e.child
+				break
+			}
 		}
-		n = n.next[c]
+		if child == 0 {
+			child = len(trie)
+			trie[n].edges = append(trie[n].edges, trieEdge{alias[i], child})
+			trie = append(trie, trieNode{})
+		}
+		n = child
 	}
-	n.result = &CheckResult{Typo: alias, Preferred: preferred}
+	trie[n].result = &CheckResult{Typo: alias, Preferred: preferred}
+	return trie
 }
 
-// Complete Aho-Corasick transitions breadth first so the fallback state's
-// transitions are ready before a child needs them.
-func (root *literalNode) completeTransitions() {
-	type state struct{ node, fail *literalNode }
-	queue := []state{{node: root}}
+func compileIndex(trie []trieNode) *literalIndex {
+	idx := &literalIndex{width: 1, states: make([]literalState, len(trie))}
+	for i, n := range trie {
+		idx.states[i].result = n.result
+		for _, e := range n.edges {
+			if idx.column[e.label] == 0 {
+				idx.column[e.label] = idx.width
+				idx.width++
+			}
+		}
+	}
+	idx.next = make([]int, len(trie)*idx.width)
+
+	// Build breadth first. Each row inherits the transitions of its
+	// Aho-Corasick failure state, then replaces the edges present in the trie.
+	type state struct{ node, fail int }
+	queue := make([]state, 1, len(trie))
 	for i := 0; i < len(queue); i++ {
 		node, fail := queue[i].node, queue[i].fail
-		for c, child := range &node.next {
-			fallback := root
-			if fail != nil {
-				fallback = fail.next[c]
-			}
-			if child == nil {
-				node.next[c] = fallback
-				continue
-			}
-			if fallback.result != nil {
-				child.shorter = fallback
+		row := idx.next[node*idx.width : (node+1)*idx.width]
+		copy(row, idx.next[fail*idx.width:])
+		for _, e := range trie[node].edges {
+			col := idx.column[e.label]
+			fallback := row[col]
+			row[col] = e.child
+			if trie[fallback].result != nil {
+				idx.states[e.child].shorter = fallback
 			} else {
-				child.shorter = fallback.shorter
+				idx.states[e.child].shorter = idx.states[fallback].shorter
 			}
-			queue = append(queue, state{child, fallback})
+			queue = append(queue, state{e.child, fallback})
 		}
 	}
+	return idx
+}
+
+func (idx *literalIndex) advance(n int, b byte) int {
+	col := idx.column[b]
+	if col == 0 {
+		return 0
+	}
+	return idx.next[n*idx.width+col]
 }
 
 type occurrence struct {
@@ -74,11 +117,12 @@ func (c *Checker) occurrences(text string) []occurrence {
 		c = builtInChecker()
 	}
 	var hits []occurrence
-	n := c.matcher
+	idx := c.matcher
+	n := 0
 	for i := len(text) - 1; i >= 0; i-- {
-		n = n.next[text[i]]
-		for match := n; match != nil; match = match.shorter {
-			r := match.result
+		n = idx.advance(n, text[i])
+		for match := n; match != 0; match = idx.states[match].shorter {
+			r := idx.states[match].result
 			if r != nil && !c.skip(r.Typo, r.Preferred) {
 				hits = append(hits, occurrence{i, r})
 			}

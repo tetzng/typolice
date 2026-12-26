@@ -22,6 +22,18 @@ func BenchmarkMatcher(b *testing.B) {
 		}
 	})
 
+	b.Run("BuildOverlay", func(b *testing.B) {
+		overlay := map[string][]string{"Storage": {"AWS S3"}}
+		var checker *Checker
+		b.ReportAllocs()
+		for b.Loop() {
+			checker = NewChecker(overlay)
+		}
+		if got := checker.Check("AWS S3"); len(got) != 1 || got[0].Preferred != "Storage" {
+			b.Fatalf("expected overlay to override AWS S3, got %v", got)
+		}
+	})
+
 	b.Run("Search", func(b *testing.B) {
 		checker := compileChecker(baseAWSVariants, baseFormatVariants, nil)
 		text := strings.Repeat(mixedLine, 1024)
