@@ -180,6 +180,13 @@ func TestFixRejectsConcurrentChanges(t *testing.T) {
 	}
 }
 
+type editBeforeEOF func()
+
+func (edit editBeforeEOF) Read([]byte) (int, error) {
+	edit()
+	return 0, io.EOF
+}
+
 func TestFixFailureLeavesOriginal(t *testing.T) {
 	t.Chdir(t.TempDir())
 	path := projectFile(t, ".", "note.md", "Chat GPT")
@@ -202,6 +209,18 @@ func TestFixFailureLeavesOriginal(t *testing.T) {
 	partial := io.MultiReader(strings.NewReader("Chat"), iotest.ErrReader(io.ErrUnexpectedEOF))
 	if err := target.replace(partial, dir.Rename); err == nil {
 		t.Fatal("accepted partial write")
+	}
+	tampered := io.MultiReader(strings.NewReader("ChatGPT"), editBeforeEOF(func() {
+		files, err := os.ReadDir(".")
+		if err != nil || len(files) != 2 || !strings.HasPrefix(files[0].Name(), ".typolice-") {
+			t.Fatal("expected a staged file")
+		}
+		if err := dir.WriteFile(files[0].Name(), []byte("damaged"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}))
+	if err := target.replace(tampered, dir.Rename); err == nil {
+		t.Fatal("accepted a same-size change to the staged correction")
 	}
 	tried := false
 	if err := target.replace(strings.NewReader("ChatGPT"), func(string, string) error {

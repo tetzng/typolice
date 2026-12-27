@@ -373,12 +373,16 @@ from the current user. Use `--diff` when metadata must be retained, or on
 platforms without `--fix`.
 
 Typolice takes an advisory lock and writes a temporary file in the same
-directory. It syncs and closes that file, then rechecks the directory,
-input identity, permissions, modification and status change times, and bytes before one atomic
-rename. Avoid concurrent edits. A writer that ignores the lock can still
-change the file between the final checks and the rename. A crash can leave
-a `.typolice-*` temporary file. Typolice does not sync the directory after
-the rename.
+directory. It syncs the temporary file, reads it back, and checks the
+SHA-256 digest against the corrections before closing it. It rechecks
+the directory and input bytes before one atomic rename. It also rechecks
+both files for changes in identity, permissions, modification time, and
+status change time.
+
+Avoid concurrent edits. A writer that ignores the lock can still change
+a file between the final checks and the rename. A crash or a failed
+identity check can leave a `.typolice-*` temporary file. Typolice does not
+sync the directory after the rename.
 
 ## Check HTML
 

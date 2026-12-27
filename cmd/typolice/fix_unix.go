@@ -143,14 +143,14 @@ func (t *fixTarget) replace(src io.Reader, rename func(string, string) error) er
 		return errMetadata
 	}
 	name := ".typolice-" + rand.Text()
-	f, err := t.dir.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	f, err := t.dir.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600)
 	if err != nil {
 		return errors.New("cannot create temporary file")
 	}
 	initial, err := f.Stat()
 	if err != nil {
 		_ = f.Close()
-		_ = t.dir.Remove(name)
+		// Without an identity, cleanup could remove another writer's file.
 		return errors.New("cannot inspect temporary file")
 	}
 	defer func() {
@@ -166,7 +166,8 @@ func (t *fixTarget) replace(src io.Reader, rename func(string, string) error) er
 		_ = f.Close()
 		return errMetadata
 	}
-	n, err := io.Copy(f, src)
+	expected := sha256.New()
+	n, err := io.Copy(f, io.TeeReader(src, expected))
 	if err == nil {
 		err = f.Chmod(t.info.Mode().Perm())
 	}
@@ -178,8 +179,12 @@ func (t *fixTarget) replace(src io.Reader, rename func(string, string) error) er
 		_ = f.Close()
 		return errMetadata
 	}
+	actual := sha256.New()
+	if err == nil {
+		_, err = io.Copy(actual, io.NewSectionReader(f, 0, correctionLimit+1))
+	}
 	if errors.Join(err, statErr, f.Close()) != nil || !sameOwnership(t.info, staged) ||
-		staged.Size() != n || staged.Mode() != t.info.Mode() {
+		staged.Size() != n || staged.Mode() != t.info.Mode() || !bytes.Equal(expected.Sum(nil), actual.Sum(nil)) {
 		return errors.New("cannot write temporary file")
 	}
 	if got, ok := fixMetadata(t.file.Fd()); !ok || got != metadata {
