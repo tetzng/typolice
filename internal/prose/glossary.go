@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 type glossaryEntry struct {
@@ -12,9 +14,11 @@ type glossaryEntry struct {
 	from, until           string // Coverage includes from and excludes until. Empty until means open-ended.
 }
 
-const developerSnapshot = "2026-12-26"
-
-const toolsChecked = "2026-12-26"
+const (
+	toolsChecked      = "2026-12-26"
+	webToolsChecked   = "2026-12-27"
+	developerSnapshot = webToolsChecked
+)
 
 // These sources establish current usage only. Coverage starts on the check date.
 var developerTools = []glossaryEntry{
@@ -24,6 +28,12 @@ var developerTools = []glossaryEntry{
 	{"MongoDB", "https://www.mongodb.com/docs/", toolsChecked, toolsChecked, ""},
 	{"npm", "https://docs.npmjs.com/about-npm/", toolsChecked, toolsChecked, ""},
 	{"WebPageTest", "https://github.com/catchpoint/WebPageTest", toolsChecked, toolsChecked, ""},
+	{"Babel", "https://babeljs.io/docs/", webToolsChecked, webToolsChecked, ""},
+	{"Prettier", "https://prettier.io/docs/", webToolsChecked, webToolsChecked, ""},
+	{"Python", "https://www.python.org/", webToolsChecked, webToolsChecked, ""},
+	{"React", "https://react.dev/", webToolsChecked, webToolsChecked, ""},
+	{"Vite", "https://vite.dev/guide/", webToolsChecked, webToolsChecked, ""},
+	{"webpack", "https://webpack.js.org/concepts/", webToolsChecked, webToolsChecked, ""},
 }
 
 // ReviewToolName identifies tool names that may also be commands or package names.
@@ -36,13 +46,51 @@ func ReviewToolName(name string) bool {
 	return false
 }
 
+// Names that also occur in everyday English require context.
+var toolCues = map[string][]string{
+	"Babel":    {" compiler", " plugin"},
+	"Prettier": {" plugin"},
+	"Python":   {" interpreter", " script", " runtime"},
+	"React":    {" component", " components", " hooks"},
+	"Vite":     nil,
+	"webpack":  nil,
+}
+
+// ToolContext applies the same compound and language boundaries to spelling and near-spelling.
+func ToolContext(name, before, after string) bool {
+	cues, ok := toolCues[name]
+	if !ok {
+		return true
+	}
+	if len(before) > 0 && strings.IndexByte(".-@/", before[len(before)-1]) >= 0 ||
+		len(after) > 0 && strings.IndexByte("-@/", after[0]) >= 0 ||
+		len(after) > 1 && after[0] == '.' && word(after[1]) {
+		return false
+	}
+	if cues == nil {
+		return true
+	}
+	left, _ := utf8.DecodeLastRuneInString(strings.TrimSuffix(before, " "))
+	right, _ := utf8.DecodeRuneInString(strings.TrimPrefix(after, " "))
+	if unicode.In(left, unicode.Han, unicode.Hiragana, unicode.Katakana) ||
+		unicode.In(right, unicode.Han, unicode.Hiragana, unicode.Katakana) {
+		return true
+	}
+	for _, cue := range cues {
+		if strings.HasPrefix(after, cue) && WordEnd(after, len(cue)) {
+			return true
+		}
+	}
+	return false
+}
+
 // Coverage is a project policy. Leave the 1996 transition year unclassified.
 var developer = append([]glossaryEntry{
-	{"Postgres95", "https://www.postgresql.org/docs/current/history.html", developerSnapshot, "1995-01-01", "1996-01-01"},
-	{"PostgreSQL", "https://www.postgresql.org/docs/current/history.html", developerSnapshot, "1997-01-01", ""},
-	{"MySQL", "https://www.mysql.com/", developerSnapshot, "2020-01-01", ""},
-	{"SQLite", "https://sqlite.org/about.html", developerSnapshot, "2020-01-01", ""},
-	{"Docker Compose", "https://docs.docker.com/compose/", developerSnapshot, "2020-01-01", ""},
+	{"Postgres95", "https://www.postgresql.org/docs/current/history.html", toolsChecked, "1995-01-01", "1996-01-01"},
+	{"PostgreSQL", "https://www.postgresql.org/docs/current/history.html", toolsChecked, "1997-01-01", ""},
+	{"MySQL", "https://www.mysql.com/", toolsChecked, "2020-01-01", ""},
+	{"SQLite", "https://sqlite.org/about.html", toolsChecked, "2020-01-01", ""},
+	{"Docker Compose", "https://docs.docker.com/compose/", toolsChecked, "2020-01-01", ""},
 }, developerTools...)
 
 func validDate(s string) bool {

@@ -24,6 +24,7 @@ type Matcher struct {
 	root        node
 	literal     node
 	maxLiteral  int
+	localTools  map[string]bool
 	normalized  map[Comparison]*Matcher
 	skip        func(alias, key, preferred string, literal bool) bool
 }
@@ -251,6 +252,9 @@ func (m *Matcher) WithNormalizedOverlays(policies map[string]Comparison, overlay
 				group = out.normalized[c]
 			}
 			for _, variant := range variants {
+				if _, ok := toolCues[variant]; ok {
+					out.reserveTool(variant)
+				}
 				group.maxLiteral = max(group.maxLiteral, len(variant))
 				n := &group.literal
 				for i := 0; i < len(variant); i++ {
@@ -260,7 +264,22 @@ func (m *Matcher) WithNormalizedOverlays(policies map[string]Comparison, overlay
 			}
 		}
 	}
+	// Only active aliases can reserve a different capitalization of a tool.
+	for name := range out.CustomNames() {
+		for tool := range toolCues {
+			if name != tool && strings.EqualFold(name, tool) {
+				out.reserveTool(tool)
+			}
+		}
+	}
 	return out
+}
+
+func (m *Matcher) reserveTool(name string) {
+	if m.localTools == nil {
+		m.localTools = make(map[string]bool)
+	}
+	m.localTools[name] = true
 }
 
 func (m *Matcher) insert(form, name string, required []int) error {

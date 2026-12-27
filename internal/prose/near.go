@@ -18,6 +18,21 @@ func (m *Matcher) NearSpellings() map[string]string {
 		index[raw] = name
 	}
 	for name := range m.root.names() {
+		if m.localTools[name] {
+			continue
+		}
+		if toolCues[name] != nil {
+			// Keep the first and last letters. Vowel omissions can form words such as Rect.
+			for i := 1; i < len(name)-1; i++ {
+				if strings.IndexByte("aeiou", name[i]) < 0 {
+					add(name[:i]+name[i+1:], name)
+				}
+				if i > 1 && name[i-1] != name[i] {
+					add(name[:i-1]+name[i:i+1]+name[i-1:i]+name[i+1:], name)
+				}
+			}
+			continue
+		}
 		if len(name) < 6 || len(name) > 32 || !lettersOnly(name) {
 			continue
 		}
@@ -33,7 +48,10 @@ func (m *Matcher) NearSpellings() map[string]string {
 			}
 		}
 	}
-	for raw := range index {
+	for raw, name := range index {
+		if toolCues[name] != nil {
+			continue
+		}
 		// Keep a distinctive capital inside the word to avoid ordinary prose.
 		if !strings.ContainsFunc(raw[1:], unicode.IsUpper) || !strings.ContainsFunc(raw, unicode.IsLower) {
 			delete(index, raw)

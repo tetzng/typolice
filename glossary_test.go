@@ -115,3 +115,78 @@ func TestDeveloperTools(t *testing.T) {
 		}
 	}
 }
+
+func TestDeveloperToolContext(t *testing.T) {
+	const text = "Webpack と vite。pythonでbabelを使い prettier を設定。react components. RaectとBaelの違い。"
+	for _, p := range []typolice.Project{{}, {Glossary: "developer", AsOf: "2026-12-26"}} {
+		if got := nearChecker(t, p).Check(text); len(got) != 0 {
+			t.Errorf("unexpected suggestions for %+v: %+v", p, got)
+		}
+	}
+	p := typolice.Project{Glossary: "developer", AsOf: "2026-12-27",
+		Rules: map[typolice.RuleID]string{typolice.RuleSpelling: "high", typolice.RuleNearSpelling: "high"}}
+	base, err := p.NewChecker(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := base.Check("RaectとBaelの違い。"); len(got) != 0 {
+		t.Errorf("near-spelling disabled: %+v", got)
+	}
+	c := nearChecker(t, p)
+	want := []typolice.CheckResult{
+		{Typo: "Webpack", Preferred: "webpack"}, {Typo: "vite", Preferred: "Vite"},
+		{Typo: "python", Preferred: "Python"}, {Typo: "babel", Preferred: "Babel"},
+		{Typo: "prettier", Preferred: "Prettier"}, {Typo: "react", Preferred: "React"},
+		{Typo: "Raect", Preferred: "React"}, {Typo: "Bael", Preferred: "Babel"},
+	}
+	if got := c.Check(text); !slices.Equal(got, want) {
+		t.Errorf("suggestions: %+v", got)
+	}
+	for _, d := range c.Diagnostics(text) {
+		if d.SafeToFix || d.Confidence != typolice.NeedsReview || text[d.Start:d.End] != d.Typo {
+			t.Errorf("unsafe review: %+v", d)
+		}
+	}
+	if got, err := c.Preview(text); err != nil || got != text {
+		t.Errorf("preview: %q, %v", got, err)
+	}
+}
+
+func TestDeveloperToolBoundaries(t *testing.T) {
+	c := nearChecker(t, typolice.Project{Glossary: "developer"})
+	for _, text := range []string{
+		"A python can react to a tower of babel. I want prettier components. Bael fruit. Rectを描く。",
+		"webpack Vite PythonとBabelとReactとPrettier。React Native",
+		"react-nativeとvite.config.tsやbabel-loader。myRaect BaelList vite_2 Python3",
+		"`Webpack` [docs](https://example.org/vite)\n~~~\npythonでRaectとBaelを試す。\n~~~",
+	} {
+		if got := c.Check(text); len(got) != 0 {
+			t.Errorf("%q: unexpected suggestions: %+v", text, got)
+		}
+	}
+	for _, p := range []typolice.Project{
+		{Allow: map[string]string{"python": "Python", "Raect": "React"}},
+		{Rules: map[typolice.RuleID]string{typolice.RuleNearSpelling: "off", typolice.RuleSpelling: "off"}},
+		{Dictionaries: []map[string][]string{{"python": {"LocalTool"}, "Raect": {"LocalLib"}}}},
+		{Dictionaries: []map[string][]string{{"Local": {"Python", "React"}}}},
+	} {
+		p.Glossary = "developer"
+		if got := nearChecker(t, p).Check("pythonとRaectを使う。"); len(got) != 0 {
+			t.Errorf("project %+v: %+v", p, got)
+		}
+	}
+}
+
+func TestDeveloperToolProjectNames(t *testing.T) {
+	p := typolice.Project{
+		Glossary: "developer",
+		Dictionaries: []map[string][]string{{
+			"Raect": {"Raeect"}, "python": {"Pyython"},
+		}},
+	}
+	want := []typolice.CheckResult{{Typo: "Pyython", Preferred: "python"}, {Typo: "Raeect", Preferred: "Raect"}}
+	text := "pythonとPYTHONとPyhtonを使う。RaectとPyythonとRaeectを使う。"
+	if got := nearChecker(t, p).Check(text); !slices.Equal(got, want) {
+		t.Errorf("project names: %+v", got)
+	}
+}
