@@ -6,7 +6,7 @@
 | --- | --- |
 | [v0.2.0](v0.2.0.md) | The CLI and Go API used in the [quickstart](quickstart.md) and [Go examples](go-api.md). |
 | `@latest` | The version Go selects from published modules. It resolved to v0.2.0 on 2026-12-26 and can change. |
-| A source checkout | The selected revision. Changes on `main` can differ from a published version. |
+| A source checkout | The selected revision. See [changes planned for v0.3.0](v0.3.0.md). |
 | [v0.1.0](v0.1.0.md) | The previous release. See [upgrading to v0.2.0](v0.2.0.md#upgrading-from-v010) before using new settings. |
 | v0.0.2 and earlier | A single text argument and the original dictionary API. See [migration](migration.md). |
 

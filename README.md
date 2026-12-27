@@ -33,8 +33,9 @@ go install ./cmd/typolice
 typolice --version
 ```
 
-Both methods install the same command. See the [v0.2.0 upgrade notes](docs/v0.2.0.md#upgrading-from-v010)
-or the [migration guide](docs/migration.md) for v0.0.2 and earlier.
+Both methods install the same command. Find upgrade notes for each version
+in the [changelog](CHANGELOG.md). For v0.0.2 and earlier, see the
+[migration guide](docs/migration.md).
 
 ## Check a sentence
 

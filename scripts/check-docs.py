@@ -19,16 +19,12 @@ def check_links(pages):
         prose = re.sub(r"`[^`\n]*`", "", FENCE.sub("", text))
         for href in re.findall(r"\]\(([^)\n]+)\)", prose):
             source = "https://github.com/tetzng/typolice/blob/main/"
-            if href.startswith(source):
-                path = (ROOT / unquote(href[len(source):])).resolve()
-                if not path.is_relative_to(ROOT) or not path.is_file():
-                    raise SystemExit(f"{page.name}: missing repository file {href}")
-                links += 1
+            repository = href.startswith(source)
+            url = urlsplit(href.removeprefix(source))
+            if not repository and url.scheme == "https" and url.hostname:
                 continue
-            url = urlsplit(href)
-            if url.scheme == "https" and url.hostname:
-                continue
-            target = (page.parent / unquote(url.path)).resolve() if url.path else page
+            base = ROOT if repository else page.parent
+            target = (base / unquote(url.path)).resolve() if repository or url.path else page
             if (url.scheme or url.netloc or not target.is_relative_to(ROOT)
                     or not target.is_file() or target.suffix == ".md" and target not in pages):
                 raise SystemExit(f"{page.name}: invalid local link {href}")

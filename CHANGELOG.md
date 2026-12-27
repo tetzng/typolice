@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.3.0 (unreleased)
+
+See the [release notes and upgrade guide](docs/v0.3.0.md).
+
+- Set an optional byte limit on unfinished prose blocks in the CLI and Go API.
+- Refuse automatic fixes that could discard detected file metadata.
+  Verify the staged output before replacing a file.
+- Distinguish the GameLift family and its products. Correct the spelling of
+  Amazon WorkSpaces Secure Browser in prose mode.
+- Review six more names in the developer glossary. Check Japanese spacing
+  around technical names with digits or periods.
+- Expand the historical sample to 135 corrections and their controls.
+  Compare an optional Japanese usage policy separately.
+- Match the installation example in each packaged README to the archive version.
+
 ## v0.2.0 (2026-12-26)
 
 See the [release notes and upgrade guide](docs/v0.2.0.md).
