@@ -2,11 +2,11 @@
 
 Already using v0.1.0? See [the v0.2.0 upgrade notes](v0.2.0.md#upgrading-from-v010)
 for the new options and changes to existing checks.
-For a checkout newer than v0.2.0, review the
+If you use v0.2.0, see the
 [v0.3.0 upgrade guide](v0.3.0.md#upgrading-from-v020).
 
 Keep the old executable in a separate directory while testing the
-[development build](installation.md). Compare results on a copy of
+[new version](installation.md). Compare results on a copy of
 representative files before changing CI or enabling corrections.
 
 ## Command line

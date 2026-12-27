@@ -90,7 +90,7 @@ Ordinary, nonbreaking, and full-width spaces count. Tabs and newlines separate n
 You can [require spaces or review tabs](configuration.md#control-spacing-in-prose).
 Only registered names accept punctuation variants or alternate AWS and Amazon prefixes.
 
-On the development branch, prose mode recognizes [Amazon GameLift](https://aws.amazon.com/gamelift/)
+Since v0.3.0, prose mode recognizes [Amazon GameLift](https://aws.amazon.com/gamelift/)
 as a family and checks the full names `Amazon GameLift Servers` and `Amazon GameLift Streams`.
 It never adds a product suffix to the family name. It also recognizes
 [Amazon WorkSpaces Secure Browser](https://docs.aws.amazon.com/service-authorization/latest/reference/list_workspaces-web.html).
@@ -185,7 +185,7 @@ It also skips package references such as `@scope/typescript`, `typescript@5`,
 ## Check developer names for a document date
 
 Use `--prose --glossary developer` to check product names. Add `--as-of YYYY-MM-DD`
-for older documents. The default date is the bundled snapshot, 2026-12-27 on the development branch and 2026-12-26 in v0.2.0.
+for older documents. The default date is the bundled snapshot, 2026-12-27 in v0.3.0 and 2026-12-26 in v0.2.0.
 
 ```console
 $ typolice --prose --glossary developer "Postgre SQL and dockercompose"
@@ -205,7 +205,7 @@ These dates define when typolice checks a spelling. They do not specify product 
 - From 1997, check `PostgreSQL`. Typolice never suggests replacing `Postgres95` with `PostgreSQL`.
 - From 2020, also check `MySQL`, `SQLite`, and `Docker Compose`.
 - From 2026-12-26, also check `Bitbucket`, `ESLint`, `Jupyter`, `MongoDB`, `npm`, and `WebPageTest`.
-- From 2026-12-27, the development branch also checks `Babel`, `Prettier`, `Python`, `React`, `Vite`, and `webpack`.
+- From 2026-12-27, v0.3.0 also checks `Babel`, `Prettier`, `Python`, `React`, `Vite`, and `webpack`.
 
 The tool names added in December 2026 stay at `review` even when you set `spelling` to `high`.
 Typolice never fixes them automatically. A command or package can use a different spelling.
@@ -248,7 +248,7 @@ letter, as in `JavasScript`. A suggestion still requires a lowercase letter
 and a capital after the first character.
 This reduces false alarms in ordinary prose but misses some typos, such as `Gitub`.
 
-On the development branch, the developer glossary also checks the four context-sensitive names above.
+Since v0.3.0, the developer glossary also checks the four context-sensitive names above.
 In the same contexts, it checks for swapped adjacent letters or a missing consonant inside the name.
 The first and last letters must match. For example, it suggests `React` for `Raect` in
 `Raectを使う` and `Babel` for `Bael` in `Bael plugin`. It leaves `Rect` alone.

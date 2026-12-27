@@ -98,7 +98,7 @@ In Go, set `Project.Normalize` to a `map[string][]string` and call `project.NewC
 
 ## Control spacing in prose
 
-In v0.2.0, `--prose` supports two optional spacing settings.
+Since v0.2.0, `--prose` supports two optional spacing settings.
 
 ```json
 {

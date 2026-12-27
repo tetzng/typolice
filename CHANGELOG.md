@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.3.0 (unreleased)
+## v0.3.0 (2026-12-27)
 
 See the [release notes and upgrade guide](docs/v0.3.0.md).
 
