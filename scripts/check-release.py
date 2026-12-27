@@ -82,14 +82,24 @@ def packaged_documents(version, revision):
     pin("integrations", rf"^These examples use {value}\.")
     pin("integrations", rf"^ +repository: tetzng/typolice\r?\n +ref: (?P<sha>[0-9a-f]{{40}}) # {value}\r?$")
 
-    changes = docs["CHANGELOG.md"].decode()
-    headings = re.findall(r"^## [^\r\n]+", changes, re.M)
-    pending = [h for h in headings if h.endswith(" (unreleased)")]
-    if not snapshot and pending:
-        heading = f"## {tag.split('-')[0]} (unreleased)"
-        require(pending == [heading] and headings[0] == heading, "Wrong pending version in CHANGELOG.md")
-        docs["CHANGELOG.md"] = re.sub(r"^" + re.escape(heading), f"## {tag}", changes, flags=re.M).encode()
+    if not snapshot:
+        docs["CHANGELOG.md"] = packaged_changelog(docs["CHANGELOG.md"], tag)
     return docs
+
+
+def packaged_changelog(data, tag):
+    text = data.decode()
+    headings = list(re.finditer(r"^## [^\r\n]+", text, re.M))
+    error = f"Expected a single leading entry for {tag} in CHANGELOG.md"
+    require(headings, error)
+    first = headings[0]
+    base = tag.split("-")[0]
+    for older in headings[1:]:
+        require(not older[0].endswith(" (unreleased)") and not older[0].startswith(f"## {base} "), error)
+    if re.fullmatch(rf"## {re.escape(tag)} \([0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}\)", first[0]):
+        return data
+    require(first[0] == f"## {base} (unreleased)", error)
+    return (text[:first.start()] + f"## {tag}" + text[first.end():]).encode()
 
 
 def stage_documents(version, revision):

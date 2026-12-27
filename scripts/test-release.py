@@ -157,6 +157,20 @@ Try `typolice v0.1.0`.
         self.stage("0.2.0", valid=False)
         self.assertIn(b"@v0.1.0", (self.root / "docs/go-api.md").read_bytes())
 
+    def test_require_matching_changelog(self):
+        path = self.root / "CHANGELOG.md"
+        old = b"## v0.1.0 (2026-12-26)\n"
+        draft = b"## v0.2.0 (unreleased)\n"
+        for invalid in (old, old + draft, draft + draft, b"", b"## Unreleased\n"):
+            with self.subTest(content=invalid):
+                path.write_bytes(invalid)
+                self.stage("0.2.0", valid=False)
+                self.assertFalse(self.output.exists())
+        path.write_bytes(old)
+        self.stage("0.1.0")
+        self.assertEqual((self.output.parent / path.name).read_bytes(), old)
+        self.stage("0.2.0-rc.1", valid=False)
+
     def test_reject_stale_guide(self):
         self.stage("0.2.0")
         extra = self.output.parent / "docs/extra.md"

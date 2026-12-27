@@ -31,8 +31,9 @@ out the full commit ID. Historical examples and dated observations of
 `@latest` stay unchanged.
 
 Prepare the next changelog entry as `## vX.Y.Z (unreleased)`. The bundled
-heading uses the exact release or RC tag. Date the repository entry only
-after publication. Snapshots keep the original documents. The checker
+heading uses the exact release or RC tag. A missing or mismatched entry
+stops packaging. Date the repository entry only after publication.
+Snapshots keep the original documents. The checker
 reconstructs the expected files from the checkout and compares every byte
 with the contents of each archive before signing.
 
