@@ -361,13 +361,20 @@ even if the file needs no corrections.
 Use a trusted local directory and a file you own with owner read and write
 permission. The restrictions for `--diff` also apply. Typolice refuses hard
 links and special mode bits. It preserves the owner, group, and Unix permission
-bits or stops before replacement. The replacement gets a new inode and timestamps.
-Use `--diff` if you need to retain ACLs or extended attributes, or if your
-platform lacks support for `--fix`.
+bits or stops before replacement. A replacement gets a new inode and
+timestamps. A no-op keeps the original inode and modification time.
+Reading can update the access time in either case.
+
+Before writing corrections, Typolice checks both files for access control
+lists and extended attributes. It refuses replacement if it detects either
+or cannot inspect them. On macOS, it allows `com.apple.provenance` only
+when the value matches on both files. The operating system can hide metadata
+from the current user. Use `--diff` when metadata must be retained, or on
+platforms without `--fix`.
 
 Typolice takes an advisory lock and writes a temporary file in the same
 directory. It syncs and closes that file, then rechecks the directory,
-input identity, permissions, modification time, and bytes before one atomic
+input identity, permissions, modification and status change times, and bytes before one atomic
 rename. Avoid concurrent edits. A writer that ignores the lock can still
 change the file between the final checks and the rename. A crash can leave
 a `.typolice-*` temporary file. Typolice does not sync the directory after

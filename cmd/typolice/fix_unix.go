@@ -14,7 +14,10 @@ import (
 	"syscall"
 )
 
-var errChanged = errors.New("input changed during correction")
+var (
+	errChanged  = errors.New("input changed during correction")
+	errMetadata = errors.New("cannot verify or preserve file metadata. Use --diff to preview corrections")
+)
 
 type fixTarget struct {
 	dir    *os.Root
@@ -79,7 +82,8 @@ func sameOwnership(a, b os.FileInfo) bool {
 
 func sameVersion(a, b os.FileInfo) bool {
 	return sameOwnership(a, b) && os.SameFile(a, b) && a.Mode() == b.Mode() &&
-		a.Size() == b.Size() && a.ModTime().Equal(b.ModTime())
+		a.Size() == b.Size() && a.ModTime().Equal(b.ModTime()) &&
+		sameChangeTime(a.Sys().(*syscall.Stat_t), b.Sys().(*syscall.Stat_t))
 }
 
 func (t *fixTarget) open() error {
@@ -134,6 +138,10 @@ func (t *fixTarget) verifyPath() error {
 }
 
 func (t *fixTarget) replace(src io.Reader, rename func(string, string) error) error {
+	metadata, ok := fixMetadata(t.file.Fd())
+	if !ok {
+		return errMetadata
+	}
 	name := ".typolice-" + rand.Text()
 	f, err := t.dir.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
@@ -154,6 +162,10 @@ func (t *fixTarget) replace(src io.Reader, rename func(string, string) error) er
 		_ = f.Close()
 		return errors.New("cannot preserve file ownership")
 	}
+	if got, ok := fixMetadata(f.Fd()); !ok || got != metadata {
+		_ = f.Close()
+		return errMetadata
+	}
 	n, err := io.Copy(f, src)
 	if err == nil {
 		err = f.Chmod(t.info.Mode().Perm())
@@ -162,9 +174,16 @@ func (t *fixTarget) replace(src io.Reader, rename func(string, string) error) er
 		err = f.Sync()
 	}
 	staged, statErr := f.Stat()
+	if got, ok := fixMetadata(f.Fd()); !ok || got != metadata {
+		_ = f.Close()
+		return errMetadata
+	}
 	if errors.Join(err, statErr, f.Close()) != nil || !sameOwnership(t.info, staged) ||
 		staged.Size() != n || staged.Mode() != t.info.Mode() {
 		return errors.New("cannot write temporary file")
+	}
+	if got, ok := fixMetadata(t.file.Fd()); !ok || got != metadata {
+		return errMetadata
 	}
 	if err := t.verify(); err != nil {
 		return err
