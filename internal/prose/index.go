@@ -244,12 +244,6 @@ func (m *Matcher) WithNormalizedOverlays(policies map[string]Comparison, overlay
 	}
 	for _, dict := range overlays {
 		for name, variants := range dict {
-			// A project name can be valid in isolation yet match a tool in a sentence.
-			for tool := range toolCues {
-				if name != tool && strings.EqualFold(name, tool) {
-					out.reserveTool(name)
-				}
-			}
 			group := out
 			if c, ok := policies[name]; ok {
 				if out.normalized[c] == nil {
@@ -267,6 +261,14 @@ func (m *Matcher) WithNormalizedOverlays(policies map[string]Comparison, overlay
 					n = n.ensure(variant[i])
 				}
 				n.term = &term{preferred: name}
+			}
+		}
+	}
+	// Only active aliases can reserve a different capitalization of a tool.
+	for name := range out.CustomNames() {
+		for tool := range toolCues {
+			if name != tool && strings.EqualFold(name, tool) {
+				out.reserveTool(tool)
 			}
 		}
 	}

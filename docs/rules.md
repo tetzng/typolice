@@ -209,6 +209,8 @@ For `Babel`, `Prettier`, `Python`, and `React`, typolice looks for adjacent Japa
 or a technical term specific to the tool. For example, it suggests `Python` in
 `pythonを使う` and `React` in `react components`. It skips `a python can react`.
 It also skips package and file names such as `babel-loader` and `vite.config.ts`.
+If your dictionary prefers a different capitalization of one of the six new names,
+both the spelling and near-spelling checks defer to that choice.
 
 The date affects only the glossary. Lowercase `mysql` and `docker compose` can be commands.
 Their suggestions require review and never qualify for automatic fixes.

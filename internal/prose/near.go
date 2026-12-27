@@ -18,6 +18,9 @@ func (m *Matcher) NearSpellings() map[string]string {
 		index[raw] = name
 	}
 	for name := range m.root.names() {
+		if m.localTools[name] {
+			continue
+		}
 		if toolCues[name] != nil {
 			// Keep the first and last letters. Vowel omissions can form words such as Rect.
 			for i := 1; i < len(name)-1; i++ {

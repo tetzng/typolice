@@ -176,3 +176,17 @@ func TestDeveloperToolBoundaries(t *testing.T) {
 		}
 	}
 }
+
+func TestDeveloperToolProjectNames(t *testing.T) {
+	p := typolice.Project{
+		Glossary: "developer",
+		Dictionaries: []map[string][]string{{
+			"Raect": {"Raeect"}, "python": {"Pyython"},
+		}},
+	}
+	want := []typolice.CheckResult{{Typo: "Pyython", Preferred: "python"}, {Typo: "Raeect", Preferred: "Raect"}}
+	text := "pythonとPYTHONとPyhtonを使う。RaectとPyythonとRaeectを使う。"
+	if got := nearChecker(t, p).Check(text); !slices.Equal(got, want) {
+		t.Errorf("project names: %+v", got)
+	}
+}
