@@ -117,3 +117,90 @@ func TestScanStreamMatchesScanLocated(t *testing.T) {
 		})
 	}
 }
+
+func TestScanStreamPendingBytes(t *testing.T) {
+	checker := typolice.NewProseChecker()
+	for _, tc := range []struct {
+		block          string
+		visits, issues int
+	}{
+		{"Github", 1, 0},
+		{"\ufeffGithub\r\n\r\n", 1, 0},
+		{"\xff🍎\nGithub\n\n", 1, 0},
+		{"Github\n~~~\n", 1, 0},
+		{"    Github\n", 0, 0},
+		{begin + "\n\nGithub\n\n" + end + "\n\n", 0, 0},
+		{begin + "\n\nGithub\n\n", 1, 1},
+	} {
+		block := tc.block
+		var visits int
+		visit := func(typolice.Diagnostic, typolice.Position) error { visits++; return nil }
+		_, issues, err := checker.ScanStreamWithLimit(strings.NewReader(block), len(block), visit)
+		if err != nil || visits != tc.visits || len(issues) != tc.issues {
+			t.Errorf("%q at limit: %v, %d visits, %v", block, err, visits, issues)
+		}
+		visits = 0
+		_, issues, err = checker.ScanStreamWithLimit(iotest.OneByteReader(strings.NewReader(block)), len(block)-1, visit)
+		if !errors.Is(err, typolice.ErrStreamLimit) || visits != 0 || len(issues) != 0 {
+			t.Errorf("%q over limit: %v, %d visits, %v", block, err, visits, issues)
+		}
+	}
+}
+
+func TestScanStreamLimitResetsOnlyAfterCompletedBlocks(t *testing.T) {
+	const block = "Github\n\n"
+	const limit = 5000
+	prefix := strings.Repeat(block, 2000)
+	for _, pending := range []string{
+		strings.Repeat("x", 2*limit),
+		strings.Repeat("x\n", limit),
+		begin + "\n\n" + prefix,
+	} {
+		r := strings.NewReader(prefix + pending)
+		count := 0
+		_, _, err := typolice.NewProseChecker().ScanStreamWithLimit(r, limit, func(d typolice.Diagnostic, p typolice.Position) error {
+			if d.Start != count*len(block) || p.Line != 2*count+1 {
+				t.Fatalf("unexpected diagnostic %v at %v", d, p)
+			}
+			count++
+			return nil
+		})
+		if !errors.Is(err, typolice.ErrStreamLimit) || count != 2000 || r.Len() != len(pending)-limit-1 {
+			t.Errorf("got %v, %d visits, %d bytes left", err, count, r.Len())
+		}
+	}
+}
+
+func TestScanStreamLimitBeforeEOF(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		r, w := io.Pipe()
+		defer func() {
+			if err := errors.Join(w.Close(), r.Close()); err != nil {
+				t.Error(err)
+			}
+		}()
+		var scanErr error
+		go func() {
+			_, _, scanErr = typolice.NewProseChecker().ScanStreamWithLimit(r, 8, nil)
+		}()
+		if _, err := io.WriteString(w, "123456789"); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		if !errors.Is(scanErr, typolice.ErrStreamLimit) {
+			t.Fatalf("expected limit error before EOF, got %v", scanErr)
+		}
+	})
+}
+
+func TestScanStreamRejectsInvalidLimitBeforeRead(t *testing.T) {
+	for checker, limit := range map[*typolice.Checker]int{
+		typolice.NewChecker():      1,
+		typolice.NewProseChecker(): -1,
+	} {
+		r := strings.NewReader("x")
+		if _, _, err := checker.ScanStreamWithLimit(r, limit, nil); err == nil || r.Len() != 1 {
+			t.Errorf("limit %d: got %v, %d bytes left", limit, err, r.Len())
+		}
+	}
+}

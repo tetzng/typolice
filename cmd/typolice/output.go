@@ -130,7 +130,7 @@ func (in *inputs) makeReport(checker *typolice.Checker, mode outputMode, label, 
 	var err error
 	switch {
 	case stream != nil:
-		nonBlank, out.issues, err = checker.ScanStream(r, visit)
+		nonBlank, out.issues, err = checker.ScanStreamWithLimit(r, in.maxPendingBytes, visit)
 	case in.baseline != nil:
 		nonBlank, out.issues, err = in.baseline.scan(checker, path, r, visit)
 	case mode.locations() || lines != nil:

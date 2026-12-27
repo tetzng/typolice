@@ -18,6 +18,7 @@ type inputs struct {
 	changes            map[string]diff.Lines
 	stdin              io.Reader
 	stream             io.Writer
+	maxPendingBytes    int
 	stdinFilename      string
 	limits             resultLimits
 	summary            *scanSummary
@@ -100,6 +101,9 @@ func (in inputs) check(checker *typolice.Checker, mode outputMode) ([]report, er
 			label = mode.pathLabel(label, in.stdinFilename)
 		}
 		if err := check(label, "", in.stdin, len(reports) != 0); err != nil {
+			if errors.Is(err, typolice.ErrStreamLimit) {
+				return reports, errors.New("unfinished prose block exceeds --max-pending-bytes")
+			}
 			if errors.Is(err, errStreamWrite) {
 				return reports, err
 			}
