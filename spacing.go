@@ -71,8 +71,15 @@ func (d *documentChecks) technicalSpacingName(name string, start int) bool {
 	before, after := d.field.Around(d.source, &d.html, start, start+len(name))
 	prev, _ := utf8.DecodeLastRuneInString(before)
 	next, _ := utf8.DecodeRuneInString(after)
-	return (before == "" || japanese(prev) || unicode.IsSpace(prev) || strings.ContainsRune("「『（【〈《、。！？：([", prev)) &&
-		(after == "" || japanese(next) || unicode.IsSpace(next) || strings.ContainsRune("」』）】〉》、。！？：)],", next))
+	const punctuation = "「『（【〈《」』）】〉》、。！？：()[],!?;"
+	if before != "" && !japanese(prev) && !unicode.IsSpace(prev) && !strings.ContainsRune(punctuation, prev) {
+		return false
+	}
+	if next == '.' {
+		r, _ := utf8.DecodeRuneInString(after[1:])
+		return len(after) == 1 || unicode.IsSpace(r) || strings.ContainsRune(punctuation, r)
+	}
+	return after == "" || japanese(next) || unicode.IsSpace(next) || strings.ContainsRune(punctuation, next)
 }
 
 func startsJapanese(s string) bool {

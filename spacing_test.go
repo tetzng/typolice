@@ -111,6 +111,32 @@ func TestJapaneseSpacingTechnicalNames(t *testing.T) {
 	}
 }
 
+func TestJapaneseSpacingBesidePunctuation(t *testing.T) {
+	for _, id := range []typolice.RuleID{typolice.RuleJASpace, typolice.RuleJACompact} {
+		c, err := typolice.NewProseChecker().WithChecks(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, pair := range [][2]string{
+			{"例Node.js. 次", "例 Node.js. 次"},
+			{"例HTML5.", "例 HTML5."},
+			{"例Node.js「設定」", "例 Node.js「設定」"},
+			{"「設定」IPv6を", "「設定」IPv6 を"},
+			{"設定はIPv4?", "設定は IPv4?"},
+		} {
+			text, want := pair[0], pair[1]
+			if id == typolice.RuleJACompact {
+				text, want = want, text
+			}
+			got := c.Diagnostics(text)
+			if len(got) != 1 || got[0].RuleID != id || got[0].SafeToFix ||
+				text[:got[0].Start]+got[0].Preferred+text[got[0].End:] != want {
+				t.Errorf("%s %q: %+v, want %q", id, text, got, want)
+			}
+		}
+	}
+}
+
 func TestJapaneseSpacingBoundaries(t *testing.T) {
 	base := typolice.NewProseChecker()
 	for _, ids := range [][]typolice.RuleID{
