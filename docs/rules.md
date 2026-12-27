@@ -178,7 +178,7 @@ It also skips package references such as `@scope/typescript`, `typescript@5`,
 ## Check developer names for a document date
 
 Use `--prose --glossary developer` to check product names. Add `--as-of YYYY-MM-DD`
-for older documents. The default date is the bundled snapshot, 2026-12-26.
+for older documents. The default date is the bundled snapshot, 2026-12-27 on the development branch and 2026-12-26 in v0.2.0.
 
 ```console
 $ typolice --prose --glossary developer "Postgre SQL and dockercompose"
@@ -198,11 +198,17 @@ These dates define when typolice checks a spelling. They do not specify product 
 - From 1997, check `PostgreSQL`. Typolice never suggests replacing `Postgres95` with `PostgreSQL`.
 - From 2020, also check `MySQL`, `SQLite`, and `Docker Compose`.
 - From 2026-12-26, also check `Bitbucket`, `ESLint`, `Jupyter`, `MongoDB`, `npm`, and `WebPageTest`.
+- From 2026-12-27, the development branch also checks `Babel`, `Prettier`, `Python`, `React`, `Vite`, and `webpack`.
 
-These six names stay at `review` even when you set `spelling` to `high`.
+The tool names added in December 2026 stay at `review` even when you set `spelling` to `high`.
 Typolice never fixes them automatically. A command or package can use a different spelling.
 Typolice checks `WebPageTest` as one word to avoid flagging phrases such as "a web page test".
 With `--check near-spelling`, typolice also suggests `MongoDB` for `MonoDB`.
+
+For `Babel`, `Prettier`, `Python`, and `React`, typolice looks for adjacent Japanese text
+or a technical term specific to the tool. For example, it suggests `Python` in
+`pythonを使う` and `React` in `react components`. It skips `a python can react`.
+It also skips package and file names such as `babel-loader` and `vite.config.ts`.
 
 The date affects only the glossary. Lowercase `mysql` and `docker compose` can be commands.
 Their suggestions require review and never qualify for automatic fixes.
@@ -226,12 +232,18 @@ $ typolice --prose --check near-spelling --explain "GtiHub, TypeScipt, and GitHu
 Total suggestions: 3
 ```
 
-The check uses active built-in names of 6 to 32 ASCII letters, including names from the selected glossary.
+The general rule uses active built-in names of 6 to 32 ASCII letters, including names from the selected glossary.
 The name must keep its case. Since v0.2.0, a doubled letter can
 include a lowercase copy immediately before a capital that follows a lowercase
 letter, as in `JavasScript`. A suggestion still requires a lowercase letter
 and a capital after the first character.
 This reduces false alarms in ordinary prose but misses some typos, such as `Gitub`.
+
+On the development branch, the developer glossary also checks the four context-sensitive names above.
+In the same contexts, it checks for swapped adjacent letters or a missing consonant inside the name.
+The first and last letters must match. For example, it suggests `React` for `Raect` in
+`Raectを使う` and `Babel` for `Bael` in `Bael plugin`. It leaves `Rect` alone.
+
 Dictionary matches take precedence. If more than one name fits, the check stays silent.
 Every suggestion requires review and never qualifies for an automatic fix.
 

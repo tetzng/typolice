@@ -157,7 +157,8 @@ func (m *document) longest(text string, start int) (best Match, correct bool) {
 			if width > 0 && len(raw) == len(n.term.preferred)+2*width {
 				raw = strings.ReplaceAll(raw, "*", "")
 			}
-			if raw == n.term.preferred || m.active(alias, text[start:pos], n.term.preferred, false) {
+			if raw == n.term.preferred || !m.localTools[raw] && !m.localTools[n.term.preferred] &&
+				ToolContext(n.term.preferred, text[:start], text[pos:]) && m.active(alias, text[start:pos], n.term.preferred, false) {
 				best = Match{Start: start, End: pos, Preferred: n.term.preferred}
 				correct = raw == n.term.preferred
 			}
