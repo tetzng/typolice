@@ -368,6 +368,8 @@ Total suggestions: 4
 
 - Choose `ja-space` for `GitHub を使う` or `ja-compact` for `GitHubを使う`.
   These checks look for ASCII words next to kanji, hiragana, or katakana.
+  They also recognize `HTML5`, `CSS3`, `IPv4`, `IPv6`, `S3`, `EC2`, `Node.js`, `Next.js`, and `Vue.js` as written.
+  For example, `ja-space` suggests `Node.js を使う` for `Node.jsを使う` and skips `app.jsを開く`.
   The dictionary handles spaces inside names such as `Git Hub`.
 - Choose `counter-space` for `3 件` or `counter-compact` for `3件`.
   The checks recognize unsigned ASCII integers before `件`, `個`, `人`, `本`, `枚`, `台`, and `回`.
