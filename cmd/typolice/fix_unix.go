@@ -14,7 +14,10 @@ import (
 	"syscall"
 )
 
-var errChanged = errors.New("input changed during correction")
+var (
+	errChanged  = errors.New("input changed during correction")
+	errMetadata = errors.New("cannot verify or preserve file metadata. Use --diff to preview corrections")
+)
 
 type fixTarget struct {
 	dir    *os.Root
@@ -79,7 +82,8 @@ func sameOwnership(a, b os.FileInfo) bool {
 
 func sameVersion(a, b os.FileInfo) bool {
 	return sameOwnership(a, b) && os.SameFile(a, b) && a.Mode() == b.Mode() &&
-		a.Size() == b.Size() && a.ModTime().Equal(b.ModTime())
+		a.Size() == b.Size() && a.ModTime().Equal(b.ModTime()) &&
+		sameChangeTime(a.Sys().(*syscall.Stat_t), b.Sys().(*syscall.Stat_t))
 }
 
 func (t *fixTarget) open() error {
@@ -134,15 +138,19 @@ func (t *fixTarget) verifyPath() error {
 }
 
 func (t *fixTarget) replace(src io.Reader, rename func(string, string) error) error {
+	metadata, ok := fixMetadata(t.file.Fd())
+	if !ok {
+		return errMetadata
+	}
 	name := ".typolice-" + rand.Text()
-	f, err := t.dir.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	f, err := t.dir.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600)
 	if err != nil {
 		return errors.New("cannot create temporary file")
 	}
 	initial, err := f.Stat()
 	if err != nil {
 		_ = f.Close()
-		_ = t.dir.Remove(name)
+		// Without an identity, cleanup could remove another writer's file.
 		return errors.New("cannot inspect temporary file")
 	}
 	defer func() {
@@ -154,7 +162,12 @@ func (t *fixTarget) replace(src io.Reader, rename func(string, string) error) er
 		_ = f.Close()
 		return errors.New("cannot preserve file ownership")
 	}
-	n, err := io.Copy(f, src)
+	if got, ok := fixMetadata(f.Fd()); !ok || got != metadata {
+		_ = f.Close()
+		return errMetadata
+	}
+	expected := sha256.New()
+	n, err := io.Copy(f, io.TeeReader(src, expected))
 	if err == nil {
 		err = f.Chmod(t.info.Mode().Perm())
 	}
@@ -162,9 +175,20 @@ func (t *fixTarget) replace(src io.Reader, rename func(string, string) error) er
 		err = f.Sync()
 	}
 	staged, statErr := f.Stat()
+	if got, ok := fixMetadata(f.Fd()); !ok || got != metadata {
+		_ = f.Close()
+		return errMetadata
+	}
+	actual := sha256.New()
+	if err == nil {
+		_, err = io.Copy(actual, io.NewSectionReader(f, 0, correctionLimit+1))
+	}
 	if errors.Join(err, statErr, f.Close()) != nil || !sameOwnership(t.info, staged) ||
-		staged.Size() != n || staged.Mode() != t.info.Mode() {
+		staged.Size() != n || staged.Mode() != t.info.Mode() || !bytes.Equal(expected.Sum(nil), actual.Sum(nil)) {
 		return errors.New("cannot write temporary file")
+	}
+	if got, ok := fixMetadata(t.file.Fd()); !ok || got != metadata {
+		return errMetadata
 	}
 	if err := t.verify(); err != nil {
 		return err

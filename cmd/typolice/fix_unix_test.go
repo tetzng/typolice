@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"testing"
 	"testing/iotest"
+	"time"
 
 	"github.com/tetzng/typolice"
 )
@@ -37,12 +38,19 @@ func TestFix(t *testing.T) {
 	const before = "\ufeffChat GPT\r\n`Chat GPT` GCP\r\nGithub"
 	const after = "\ufeffChatGPT\r\n`Chat GPT` GCP\r\nGitHub"
 	path := projectFile(t, ".", "sample.md", before)
+	stamp := time.Unix(1_000_000_000, 0)
+	if err := os.Chtimes(path, stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
 	args := []string{"--prose", "--fix", "--file", path}
 	guarded := append(slices.Clone(args), "--expect-sha256", fmt.Sprintf("%X", sha256.Sum256([]byte(before))))
 	if got, code := executeCLI(t, guarded, ""); got != "" || code != 0 {
 		t.Fatalf("fix: status %d: %s", code, got)
 	}
 	fixed := checkFile(t, path, after)
+	if !fixed.ModTime().After(stamp) {
+		t.Fatal("the replacement kept a stale modification time")
+	}
 	if fixed.Mode() != 0o600 {
 		t.Fatalf("wrong permissions: %v", fixed.Mode())
 	}
@@ -52,8 +60,9 @@ func TestFix(t *testing.T) {
 	if got, code := executeCLI(t, args, ""); got != "" || code != 0 {
 		t.Fatalf("repeat: status %d: %s", code, got)
 	}
-	if !os.SameFile(fixed, checkFile(t, path, after)) {
-		t.Fatal("replaced file despite no changes")
+	rechecked := checkFile(t, path, after)
+	if !os.SameFile(fixed, rechecked) || !fixed.ModTime().Equal(rechecked.ModTime()) {
+		t.Fatal("replaced or touched file despite no changes")
 	}
 	projectFile(t, ".", path, "Chat GPT\n")
 	if _, code := executeCLI(t, args, ""); code != 0 {
@@ -171,6 +180,13 @@ func TestFixRejectsConcurrentChanges(t *testing.T) {
 	}
 }
 
+type editBeforeEOF func()
+
+func (edit editBeforeEOF) Read([]byte) (int, error) {
+	edit()
+	return 0, io.EOF
+}
+
 func TestFixFailureLeavesOriginal(t *testing.T) {
 	t.Chdir(t.TempDir())
 	path := projectFile(t, ".", "note.md", "Chat GPT")
@@ -194,6 +210,18 @@ func TestFixFailureLeavesOriginal(t *testing.T) {
 	if err := target.replace(partial, dir.Rename); err == nil {
 		t.Fatal("accepted partial write")
 	}
+	tampered := io.MultiReader(strings.NewReader("ChatGPT"), editBeforeEOF(func() {
+		files, err := os.ReadDir(".")
+		if err != nil || len(files) != 2 || !strings.HasPrefix(files[0].Name(), ".typolice-") {
+			t.Fatal("expected a staged file")
+		}
+		if err := dir.WriteFile(files[0].Name(), []byte("damaged"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}))
+	if err := target.replace(tampered, dir.Rename); err == nil {
+		t.Fatal("accepted a same-size change to the staged correction")
+	}
 	tried := false
 	if err := target.replace(strings.NewReader("ChatGPT"), func(string, string) error {
 		tried = true
@@ -212,5 +240,34 @@ func TestFixFailureLeavesOriginal(t *testing.T) {
 	}
 	if mode := checkFile(t, path, "ChatGPT").Mode(); mode != 0o740 {
 		t.Fatalf("permissions changed on retry: %v", mode)
+	}
+}
+
+const metadataFixture = "private.md"
+
+func TestFixRejectsMetadataLoss(t *testing.T) {
+	for name, add := range map[string]func(*testing.T){
+		"inherited": addFixDefaultACL,
+		"acl":       addFixACL,
+		"attribute": addFixAttribute,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			const original = "private Chat GPT"
+			path := projectFile(t, ".", metadataFixture, original)
+			add(t)
+			before := checkFile(t, path, original)
+			got := captureCLI([]string{"--prose", "--fix", "--file", path}, "")
+			if got.status != 1 || got.stdout != "" || !strings.Contains(got.stderr, "--diff") || strings.Contains(got.stderr, "private") {
+				t.Fatalf("expected a private refusal with preview guidance, got %+v", got)
+			}
+			after := checkFile(t, path, original)
+			if !os.SameFile(before, after) || before.Mode() != after.Mode() || !before.ModTime().Equal(after.ModTime()) {
+				t.Fatal("replaced or touched the original")
+			}
+			if files, err := os.ReadDir("."); err != nil || len(files) != 1 {
+				t.Fatal("left temporary files")
+			}
+		})
 	}
 }
