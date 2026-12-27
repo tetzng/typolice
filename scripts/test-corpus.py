@@ -103,6 +103,9 @@ class CorpusTest(unittest.TestCase):
             self.rows(ROW, {**other, field: ROW[field]})
             with self.assertRaises(ValueError):
                 corpus.load()
+        self.rows(ROW, {**other, "path": ROW["path"].upper()})
+        with self.assertRaisesRegex(corpus.CorpusError, "^Corpus manifest failed$"):
+            corpus.load()
         self.rows(ROW, {**other, "hashes": hashes(AFTER, b"three")})
         with self.assertRaises(ValueError):
             corpus.load()
