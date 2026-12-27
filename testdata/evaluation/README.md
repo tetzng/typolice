@@ -83,6 +83,15 @@ lists a zero-based byte offset, the original byte length, and the new
 byte length. Both spans must start and end on UTF-8 boundaries. The
 prefix and suffix outside the replacement must match exactly.
 
+The loader also verifies the primary edit kind from the two spans.
+It checks for a case-only change first. After case folding, it checks
+for whitespace differences, then compares letters and numbers to identify
+punctuation changes. With case and whitespace ignored, it checks for one
+missing or extra character or one swapped adjacent pair. Other edits use
+`other`. A row contributes to one kind even when several features change.
+For example, `nodejs` to `Node.js` counts as punctuation. An omission can
+reflect a project preference such as a long vowel in Japanese.
+
 These examples reflect project-specific choices. A control can still
 contain unrelated errors. A single line can also lose context such as
 a surrounding code fence. Report results separately from generated tests

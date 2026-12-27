@@ -141,6 +141,25 @@ def fetch(url):
     raise CorpusError(f"Corpus transfer failed ({reason}, attempt {attempt})")
 
 
+def edit_kind(original, replacement):
+    a, b = original.casefold(), replacement.casefold()
+    if a == b:
+        return "case"
+    a, b = "".join(a.split()), "".join(b.split())
+    if a == b:
+        return "spacing"
+    if "".join(filter(str.isalnum, a)) == "".join(filter(str.isalnum, b)):
+        return "punctuation"
+    i = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+    if len(a) + 1 == len(b) and a[i:] == b[i+1:]:
+        return "omission"
+    if len(a) == len(b) + 1 and a[i+1:] == b[i:]:
+        return "insertion"
+    if len(a) == len(b) and a[i:i+2][::-1] == b[i:i+2] and a[i+2:] == b[i+2:]:
+        return "transposition"
+    return "other"
+
+
 def correction(row, before, after):
     start, old, new = row["span"]
     if (start + old > len(before) or start + new > len(after)
@@ -148,8 +167,10 @@ def correction(row, before, after):
             or before == after):
         raise ValueError("unexpected change")
     before[:start].decode("utf-8")
-    before[start:start + old].decode("utf-8")
-    after[start:start + new].decode("utf-8")
+    original = before[start:start + old].decode("utf-8")
+    replacement = after[start:start + new].decode("utf-8")
+    if edit_kind(original, replacement) != row["kind"]:
+        raise ValueError("incorrect edit kind")
     return row, before.decode("utf-8"), after.decode("utf-8")
 
 
