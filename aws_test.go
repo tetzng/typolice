@@ -37,7 +37,10 @@ func TestAWSFormerSpelling(t *testing.T) {
 		t.Fatal(err)
 	}
 	const old = "Amazon WorkSpaces Secure Browse"
-	for _, raw := range []string{old, "AWS WorkSpaces Secure Browse", "amazonWorkSpacesSecureBrowse"} {
+	for _, raw := range []string{
+		old, "AWS WorkSpaces Secure Browse", "amazonWorkSpacesSecureBrowse",
+		"AWS WorkSpaces Secure **Browse**", "Amazon WorkSpaces Secure *BROWSE*",
+	} {
 		got := c.Diagnostics(raw)
 		if len(got) != 1 || got[0].Typo != raw || got[0].Preferred != old+"r" || got[0].SafeToFix || got[0].Confidence != typolice.NeedsReview {
 			t.Errorf("former name %q: %+v", raw, got)
