@@ -21,6 +21,14 @@ func japaneseSpacing(id RuleID) func(*documentChecks, string, int) {
 			for end < len(span) && isEnglishLetter(span[end]) {
 				end++
 			}
+			lettersEnd := end
+			for end < len(span) && (isEnglishLetter(span[end]) || span[end] >= '0' && span[end] <= '9' ||
+				span[end] == '.' && !prose.WordEnd(span, end+1)) {
+				end++
+			}
+			if end != lettersEnd && !d.technicalSpacingName(span[start:end], offset+start) {
+				continue
+			}
 			if !prose.WordStart(span, start) || !prose.WordEnd(span, end) {
 				continue
 			}
@@ -51,6 +59,20 @@ func japaneseSpacing(id RuleID) func(*documentChecks, string, int) {
 			}
 		}
 	}
+}
+
+// Accept only known names here. Arbitrary digits and dots can be versions or filenames.
+func (d *documentChecks) technicalSpacingName(name string, start int) bool {
+	switch name {
+	case "HTML5", "CSS3", "IPv4", "IPv6", "S3", "EC2", "Node.js", "Next.js", "Vue.js":
+	default:
+		return false
+	}
+	before, after := d.field.Around(d.source, &d.html, start, start+len(name))
+	prev, _ := utf8.DecodeLastRuneInString(before)
+	next, _ := utf8.DecodeRuneInString(after)
+	return (before == "" || japanese(prev) || unicode.IsSpace(prev) || strings.ContainsRune("「『（【〈《、。！？：([", prev)) &&
+		(after == "" || japanese(next) || unicode.IsSpace(next) || strings.ContainsRune("」』）】〉》、。！？：)],", next))
 }
 
 func startsJapanese(s string) bool {
