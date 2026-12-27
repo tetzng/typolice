@@ -177,9 +177,25 @@ printf 'Github\n\nGitlab\n' | typolice --prose --jsonl --stream --stdin
 The CLI writes each available suggestion without retaining earlier ones.
 Literal matching reads ahead in chunks. Prose matching waits for a safe
 break, such as a blank line outside a code fence or suppression range.
-Each physical line must fit in memory, even inside a code block. A long
-paragraph or open range can still take substantial memory.
 Omit `--format` and `--check` with this option.
+
+In a development build, add `--max-pending-bytes N` to limit how much
+prose input can wait for a safe break. Use a positive byte count.
+For example, both blocks fit an eight-byte limit.
+
+```sh
+printf 'Github\n\nGitlab\n\n' | typolice --prose --stream --jsonl --stdin --max-pending-bytes 8
+```
+
+The count includes the initial byte order mark, line endings, and the
+blank or code line that ends a paragraph. An open suppression range
+keeps earlier paragraphs in the count. Each line inside a code block
+must also fit. The first excess byte causes status 1, even if the pipe
+stays open. Discard any partial output.
+
+By default, pending input can grow to the entire stream. This option
+leaves total input size unrestricted. The matcher needs additional
+memory, and suppression warnings accumulate until the scan ends.
 
 Check how the process ended before using the results. Discard partial
 output if typolice reports a read or write error (status 1) or exits

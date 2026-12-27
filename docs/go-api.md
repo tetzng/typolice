@@ -154,6 +154,15 @@ range and the number of suppression issues. A single paragraph or an
 unclosed range can span the entire input. If a read or callback fails,
 the scan stops. You may already have received some diagnostics.
 
+In a development build, use
+`checker.ScanStreamWithLimit(r, maxPendingBytes, visit)` to cap
+[unfinished prose blocks](cli.md#stream-standard-input). The first byte
+over the limit returns `typolice.ErrStreamLimit` before the checker
+reports anything from that block. Earlier diagnostics and suppression
+issues still apply. The limit counts source bytes. It does not bound
+heap usage or the number of issues. Zero preserves `ScanStream` behavior.
+Negative limits and positive limits in literal mode fail before reading.
+
 Literal mode uses the same bounded windows as `ScanLocated`.
 For structured formats or optional checks, use `ScanLocated`.
 `ScanStream` rejects those modes before it reads the input.

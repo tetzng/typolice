@@ -65,3 +65,31 @@ func TestStreamRejectsInvalidInputsAndWriteErrors(t *testing.T) {
 		t.Errorf("exit %d, stderr %q", code, stderr.String())
 	}
 }
+
+func TestStreamPendingBytes(t *testing.T) {
+	const block = "Github\n\n"
+	args := []string{"--prose=auto", "--stream", "--jsonl", "--stdin-filename=private.md", "--redact"}
+	want := captureCLI(args, block)
+	args = append(args, "--max-pending-bytes=8")
+	if got := captureCLI(args, block); got != want || got.stdout == "" {
+		t.Fatalf("at limit: %+v, want %+v", got, want)
+	}
+	got := captureCLI(args, block+"private text")
+	if got.status != 1 || got.stdout != want.stdout || got.stderr != "unfinished prose block exceeds --max-pending-bytes\n" {
+		t.Errorf("over limit: %+v", got)
+	}
+}
+
+func TestStreamRejectsInvalidPendingBytes(t *testing.T) {
+	for _, extra := range [][]string{
+		{"--prose", "--max-pending-bytes=5"},
+		{"--stream", "--max-pending-bytes=5"},
+		{"--prose", "--stream", "--max-pending-bytes=0"},
+		{"--prose", "--stream", "--max-pending-bytes=-1"},
+	} {
+		got := captureCLI(append([]string{"--stdin", "--jsonl"}, extra...), "Github")
+		if got.status != 1 || got.stdout != "" || got.stderr == "" {
+			t.Errorf("%q: %+v", extra, got)
+		}
+	}
+}

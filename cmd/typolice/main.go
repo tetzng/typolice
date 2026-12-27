@@ -130,6 +130,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		in.stdin = stdin
 		if a.stream {
 			in.stream = stdout
+			in.maxPendingBytes = a.maxPendingBytes
 		}
 	}
 	if a.summary {

@@ -11,6 +11,9 @@ func (a *arguments) validate() error {
 	hasLimits := a.limits.maxResults != 0 || a.limits.stopAfter != 0
 	hasReport := a.summary || a.jsonl || a.explain || a.locations || a.failOn != "" || hasLimits
 
+	if a.maxPendingBytes > 0 && (!a.stream || !a.prose) {
+		return errors.New("use --max-pending-bytes with --stream and --prose")
+	}
 	if a.stream {
 		if !a.jsonl || !hasStdin || hasText || len(a.fileValues)+len(a.globs) > 0 {
 			return errors.New("use --stream with --jsonl and standard input only")

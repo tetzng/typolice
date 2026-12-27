@@ -14,7 +14,7 @@ import (
 	"github.com/tetzng/typolice"
 )
 
-const usage = "Usage: typolice [--config PATH] [--prose [--check NAME] [--glossary developer [--as-of YYYY-MM-DD]] [--format html|go|go-strings|line-comments|json] [--fold-width] [--nfc] [--check-glyphs]] [--diff | --fix [--expect-sha256 HEX]] [--explain] [--locations] [--summary] [--redact] [--jsonl [--stream]] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS | --inspect-overlaps TEXT] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--emit-baseline | --baseline PATH] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]\n       typolice --import-glossary PATH"
+const usage = "Usage: typolice [--config PATH] [--prose [--check NAME] [--glossary developer [--as-of YYYY-MM-DD]] [--format html|go|go-strings|line-comments|json] [--fold-width] [--nfc] [--check-glyphs]] [--diff | --fix [--expect-sha256 HEX]] [--explain] [--locations] [--summary] [--redact] [--jsonl [--stream [--max-pending-bytes N]]] [--fail-on high|review] [--max-results N] [--stop-after N] [--inspect ALIAS | --inspect-overlaps TEXT] [--abbreviations=false] [--text VALUE] [--file PATH] [--glob PATTERN] [--changed-lines] [--emit-baseline | --baseline PATH] [--exclude PATTERN] [--stdin] [--stdin-filename PATH] [--dictionary PATH] [--] [TEXT ...]\n       typolice --import-glossary PATH"
 
 var checkUsage = func() string {
 	ids := typolice.ProseChecks()
@@ -30,6 +30,7 @@ type arguments struct {
 	remainingArgs                          []string
 	readStdin                              bool
 	stream                                 bool
+	maxPendingBytes                        int
 	autoProse                              bool
 	stdinFilename                          string
 	changed                                bool
@@ -141,6 +142,7 @@ func (a *arguments) registerFlags(fs *flag.FlagSet) {
 	fs.BoolVar(&a.redact, "redact", false, "Hide input text, replacements, and paths in output and errors")
 	fs.BoolVar(&a.abbreviations, "abbreviations", true, "Suggest expansions for built-in abbreviations such as GCP")
 	fs.BoolVar(&a.readStdin, "stdin", false, "Read input from standard input")
+	fs.Func("max-pending-bytes", "Limit unfinished prose blocks to `N` bytes with --stream", positiveLimit(&a.maxPendingBytes))
 	fs.BoolVar(&a.stream, "stream", false, "Emit JSON Lines from standard input as results become available")
 
 	fs.Func("stdin-filename", "Read standard input with this virtual `path`", func(value string) error {
