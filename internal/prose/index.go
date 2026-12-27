@@ -63,14 +63,15 @@ var extraBreaks = map[string]string{
 }
 
 var aliases = map[string][]string{
-	"Google Cloud":              {"Google Cloud Platform", "GCP"},
-	"NestJS":                    {"Nest.js"},
-	"Next.js":                   {"Next JS"},
-	"Node.js":                   {"Node JS"},
-	"Nuxt":                      {"Nuxt.js", "Nuxt JS"},
-	"Vue.js":                    {"Vue JS"},
-	"AWS X-Ray":                 {"AWS X Ray"},
-	"AWS Well-Architected Tool": {"AWS WellArchitected Tool"},
+	"Amazon WorkSpaces Secure Browser": {"Amazon WorkSpaces Secure Browse"},
+	"Google Cloud":                     {"Google Cloud Platform", "GCP"},
+	"NestJS":                           {"Nest.js"},
+	"Next.js":                          {"Next JS"},
+	"Node.js":                          {"Node JS"},
+	"Nuxt":                             {"Nuxt.js", "Nuxt JS"},
+	"Vue.js":                           {"Vue JS"},
+	"AWS X-Ray":                        {"AWS X Ray"},
+	"AWS Well-Architected Tool":        {"AWS WellArchitected Tool"},
 }
 
 // Names separates ordinary spellings from services that accept both prefixes.

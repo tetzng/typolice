@@ -132,8 +132,7 @@ func TestCommandOverlays(t *testing.T) {
 
 func TestLowercaseServiceNames(t *testing.T) {
 	m := matcher(t)
-	_, services := dictionaries(t)
-	for name := range services {
+	for _, name := range preferred(t).Services {
 		_, suffix, _ := strings.Cut(name, " ")
 		checkFull(t, m, "aws "+strings.ToLower(suffix), name)
 	}

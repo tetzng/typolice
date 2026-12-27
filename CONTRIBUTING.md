@@ -113,7 +113,9 @@ The last command runs offline and writes only to standard output.
 For rows with a key, it compares the link label at that destination.
 It strips the trailing IAM service prefix in parentheses from the
 Service Authorization Reference. For rows without a key, it checks
-whether the recorded spelling still occurs in the text.
+whether the recorded spelling still occurs in the text. For the GameLift
+family it checks the page heading so that a longer product name alone
+cannot satisfy the check.
 
 Review `changed` labels and `known` differences against the source.
 Investigate `missing` text and `review` entries with missing or ambiguous
