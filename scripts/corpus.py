@@ -21,7 +21,7 @@ MAX_BYTES = 256 * 1024
 MAX_RETRY_SECONDS = 120
 MAX_TOTAL_WAIT_SECONDS = 240
 # Pairs, documents, and pull requests per split.
-EXPECTED = {"development": (56, 49, 47), "evaluation": (35, 30, 28)}
+EXPECTED = {"development": (56, 49, 47), "evaluation": (35, 30, 28), "validation": (44, 44, 44)}
 
 
 class CorpusError(ValueError):
@@ -73,7 +73,7 @@ def sources():
             if not re.fullmatch("[0-9a-f]{64}", digest) or digest in hashes:
                 raise ValueError("invalid or duplicate line hash")
             hashes.add(digest)
-        for key in (("path", repo.lower(), path), ("pr", repo.lower(), row["pr"]), row["commit"]):
+        for key in (("path", repo.lower(), path.casefold()), ("pr", repo.lower(), row["pr"]), row["commit"]):
             if splits.setdefault(key, split) != split:
                 raise ValueError("split overlap")
     for name, expected in EXPECTED.items():

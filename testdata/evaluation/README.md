@@ -8,13 +8,19 @@ and one control with the accepted replacement.
 | --- | ---: | ---: | ---: | ---: |
 | Development | 112 | 56 | 49 | 47 |
 | Evaluation | 70 | 35 | 30 | 28 |
-| Total | 182 | 91 | 79 | 75 |
+| Validation | 88 | 44 | 44 | 44 |
+| Total | 270 | 135 | 123 | 119 |
 
-Use only `development` to tune rules. Reserve `evaluation` for comparisons
-after you fix the rules and options. Each repository path, pull request,
-and correction commit belongs to one split. A correction commit can be the
+Use only `development` to tune rules. Preserve `evaluation` for comparison
+with the first study. The separate `validation` split adds 25 Japanese
+articles, 10 English guides and 9 READMEs. It has no code examples. Freeze
+the rules and options before using this split to assess generalization.
+Collect a fresh sample if you tune against these results.
+
+Each repository path, pull request and correction commit belongs to
+one split. Paths that differ only in case stay together. A correction commit can be the
 parent snapshot of an unrelated edit to a different document in the other
-split. The splits can share repositories and terms. All 182 line hashes
+split. The splits can share repositories and terms. All 270 line hashes
 are distinct. This check does not detect near duplicates.
 
 ## Reconstruct the pairs
@@ -29,7 +35,7 @@ python3 scripts/corpus.py
 ```
 
 ```text
-examples=182 pairs=91 documents=79 pull_requests=75
+examples=270 pairs=135 documents=123 pull_requests=119
 ```
 
 The loader sends anonymous HTTPS requests to `raw.githubusercontent.com`.
@@ -76,6 +82,13 @@ A non-null `approval` identifies an approving review. When `approval` is
 pull request URL to inspect that evidence. Neither signal proves that
 a reviewer checked each word. The loader checks the pinned lines and
 their change, without querying review history or licensing metadata.
+
+Across the 135 pairs, 103 have an approving review and 32 have a
+distinct merger. These signals describe the original edits. The labels
+have not had a separate human annotation round. For `readme-01`, the
+maintainer applied the approved change separately. For `en-extra-006`
+and `readme-extra-014`, the pinned correction is the merged PR's head.
+The raw files at the merge commits were unavailable during the audit.
 
 Line numbers start at one. `hashes` lists the SHA-256 digests of the
 original and accepted UTF-8 lines, excluding the line endings. `span`
