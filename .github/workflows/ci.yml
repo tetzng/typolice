@@ -83,3 +83,6 @@ jobs:
           test "$("$cli" --version)" = 'typolice ci'
           printf 'gIt HuB\r\n' | "$cli" --prose --stdin | grep -Fx 'Typo: gIt HuB, Preferred: GitHub'
           "$cli" --prose --fail-on=review --text 'GitHub'
+      - name: Verify file correction safeguards on the target host
+        shell: bash
+        run: go test -v -mod=readonly -count=1 -run '^TestFix' ./cmd/typolice

@@ -62,3 +62,9 @@ replacement. A writer that ignores the lock can still race that rename.
 Use a trusted directory and avoid concurrent writes. Review the
 [file correction limits](cli.md#apply-corrections-to-one-file) before
 using this path.
+
+On Windows, use `--diff` to review corrections. The CLI refuses `--fix`
+because [ReplaceFileW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-replacefilew)
+can fail with the original missing from its path. Error 1176 can remove
+the original without a backup, and error 1177 can leave it under a
+different name.
