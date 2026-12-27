@@ -198,6 +198,8 @@
     "Amazon Forecast",
     "Amazon Fraud Detector",
     "Amazon GameLift",
+    "Amazon GameLift Servers",
+    "Amazon GameLift Streams",
     "Amazon GuardDuty",
     "Amazon Inspector",
     "Amazon Interactive Video Service",
@@ -268,7 +270,7 @@
     "Amazon WorkMail",
     "Amazon WorkSpaces Core",
     "Amazon WorkSpaces Family",
-    "Amazon WorkSpaces Secure Browse",
+    "Amazon WorkSpaces Secure Browser",
     "Amazon WorkSpaces Thin Client"
   ]
 }

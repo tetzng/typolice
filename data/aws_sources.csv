@@ -173,7 +173,9 @@ Amazon File Cache,2026-12-26,storage-services.md,#amazon-file-cache,Amazon File 
 Amazon FinSpace,2026-12-26,shutdown.md,,Amazon FinSpace,historical
 Amazon Forecast,2026-12-26,iam.md,list_forecast.md,Amazon Forecast,match
 Amazon Fraud Detector,2026-12-26,iam.md,list_frauddetector.md,Amazon Fraud Detector,match
-Amazon GameLift,2026-12-26,iam.md,list_gamelift.md,Amazon GameLift Servers,different
+Amazon GameLift,2026-12-27,gamelift.html,,Amazon GameLift,match
+Amazon GameLift Servers,2026-12-27,iam.md,list_gamelift.md,Amazon GameLift Servers,match
+Amazon GameLift Streams,2026-12-27,iam.md,list_gameliftstreams.md,Amazon GameLift Streams,match
 Amazon GuardDuty,2026-12-26,iam.md,list_guardduty.md,Amazon GuardDuty,match
 Amazon Inspector,2026-12-26,iam.md,list_inspector.md,Amazon Inspector,match
 Amazon Interactive Video Service,2026-12-26,iam.md,list_interactive-video-service.md,Amazon Interactive Video Service,match
@@ -244,5 +246,5 @@ Amazon WorkDocs,2026-12-26,shutdown.md,,Amazon WorkDocs,historical
 Amazon WorkMail,2026-12-26,iam.md,list_workmail.md,Amazon WorkMail,match
 Amazon WorkSpaces Core,2026-12-26,index.md,/workspaces-core/?icmpid=docs_homepage_busapp,Amazon WorkSpaces Core,match
 Amazon WorkSpaces Family,2026-12-26,definitions.md,,Amazon WorkSpaces Family,match
-Amazon WorkSpaces Secure Browse,2026-12-26,iam.md,list_workspaces-web.md,Amazon WorkSpaces Secure Browser,different
+Amazon WorkSpaces Secure Browser,2026-12-27,iam.md,list_workspaces-web.md,Amazon WorkSpaces Secure Browser,match
 Amazon WorkSpaces Thin Client,2026-12-26,iam.md,list_workspaces-thin-client.md,Amazon WorkSpaces Thin Client,match

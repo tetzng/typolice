@@ -57,6 +57,9 @@ func TestDictionary(t *testing.T) {
 	var canonical, aliases int
 	for _, dict := range []map[string][]string{general, services} {
 		for name, legacy := range dict {
+			if name == "Amazon WorkSpaces Secure Browse" {
+				name = "Amazon WorkSpaces Secure Browser"
+			}
 			if got := m.Scan(name); len(got) != 0 {
 				t.Errorf("canonical %q reported %v", name, got)
 			}

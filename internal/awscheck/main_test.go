@@ -39,6 +39,18 @@ func TestSourceValidation(t *testing.T) {
 	}
 }
 
+func TestGameLiftFamily(t *testing.T) {
+	const name = "Amazon GameLift"
+	rows := []entry{{name, "gamelift.html", "", name}}
+	for _, title := range []string{name, name + " Servers", name + " Streams"} {
+		files := fstest.MapFS{"gamelift.html": {Data: []byte("<h1 class=\"hero\">" + title + "</h1>")}}
+		got, err := compare(rows, files)
+		if err != nil || (got == "") != (title == name) {
+			t.Errorf("title %q: %q, %v", title, got, err)
+		}
+	}
+}
+
 func TestCandidateDiff(t *testing.T) {
 	reviewed := []entry{
 		{"AWS A", "iam.md", "list_a.md", "AWS A"},

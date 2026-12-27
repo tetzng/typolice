@@ -24,6 +24,7 @@ const (
 )
 
 var sources = map[string]string{
+	"gamelift.html":                  "https://aws.amazon.com/gamelift/",
 	"iam.md":                         docs + "service-authorization/latest/reference/reference_policies_actions-resources-contextkeys.md",
 	"index.md":                       docs + "index.md",
 	"shutdown.md":                    docs + "general/latest/gr/full_shutdown_services.md",
@@ -185,6 +186,11 @@ func compare(entries []entry, snapshots fs.FS) (string, error) {
 		}
 		values := doc.labels[e.key]
 		switch {
+		case e.source == "gamelift.html":
+			if !strings.Contains(string(doc.data), ">"+e.observed+"</h1>") {
+				fmt.Fprintf(&out, "missing %q in %s\n", e.observed, e.source)
+				continue
+			}
 		case e.key == "":
 			if !regexp.MustCompile(`(^|\W)` + regexp.QuoteMeta(e.observed) + `(\W|$)`).Match(doc.data) {
 				fmt.Fprintf(&out, "missing %q in %s\n", e.observed, e.source)

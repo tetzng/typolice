@@ -90,6 +90,13 @@ Ordinary, nonbreaking, and full-width spaces count. Tabs and newlines separate n
 You can [require spaces or review tabs](configuration.md#control-spacing-in-prose).
 Only registered names accept punctuation variants or alternate AWS and Amazon prefixes.
 
+On the development branch, prose mode recognizes [Amazon GameLift](https://aws.amazon.com/gamelift/)
+as a family and checks the full names `Amazon GameLift Servers` and `Amazon GameLift Streams`.
+It never adds a product suffix to the family name. It also recognizes
+[Amazon WorkSpaces Secure Browser](https://docs.aws.amazon.com/service-authorization/latest/reference/list_workspaces-web.html).
+The former dictionary entry `Amazon WorkSpaces Secure Browse` now gives a review-only
+suggestion in prose mode. Literal mode keeps the old dictionary.
+
 The earliest match wins. At the same position, the longest name wins.
 A correct name protects its entire range without a warning.
 By default, custom aliases match exact substrings, even inside identifiers.

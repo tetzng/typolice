@@ -286,6 +286,12 @@ func (c *Checker) diagnose(f Finding, alias, review string) Diagnostic {
 	if id == RuleSpelling && prose.ReviewToolName(f.Preferred) {
 		return Diagnostic{Finding: f, RuleID: id, Confidence: NeedsReview, Reason: "check the tool name in context"}
 	}
+	if (id == RuleSpelling || id == RuleAWSPrefix) && f.Preferred == "Amazon WorkSpaces Secure Browser" {
+		plain := strings.TrimRight(key, "*")
+		if strings.HasSuffix(plain, "e") || strings.HasSuffix(plain, "E") {
+			return Diagnostic{Finding: f, RuleID: id, Confidence: NeedsReview, Reason: "previous dictionary spelling"}
+		}
+	}
 	confidence, reason := explain(id, key, f.Preferred)
 	if c.prose != nil {
 		switch {
