@@ -17,18 +17,24 @@ python3 scripts/check-release.py
 
 Expect six verified archives and one successful run on the host. The checker
 compares the SHA-256 manifest with the archives and their SPDX inventories.
-Each archive must contain one executable, a README and exact copies of
-`LICENSE`, `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`,
-`THIRD_PARTY_NOTICES.txt` and every `docs/*.md` file. Keep the `docs/`
+Each archive must contain one executable, the README, the changelog,
+`LICENSE`, `SECURITY.md`, `CONTRIBUTING.md`, `THIRD_PARTY_NOTICES.txt`
+and every `docs/*.md` file. Keep the `docs/`
 directory when extracting the archive so relative links work. The checker
 rejects missing, extra, duplicate and non-file entries.
 
-Keep the repository README pinned to the published release. Before building,
-GoReleaser stages a copy at `.release/README.md`. For a release or RC it
-sets the Go install command, expected version and download link to the
-packaged version. A snapshot keeps the published example. The checker reads
-the README from each archive and verifies those three values and the rest
-of the file against the source. A mismatch stops publication before signing.
+Keep the repository examples pinned to the published release. GoReleaser
+prepares the archive documents under `.release/` before building. For
+releases and RCs, the README, installation guide, quickstart, Go API and
+integration examples use the packaged tag. The example workflow checks
+out the full commit ID. Historical examples and dated observations of
+`@latest` stay unchanged.
+
+Prepare the next changelog entry as `## vX.Y.Z (unreleased)`. The bundled
+heading uses the exact release or RC tag. Date the repository entry only
+after publication. Snapshots keep the original documents. The checker
+reconstructs the expected files from the checkout and compares every byte
+with the contents of each archive before signing.
 
 The checker verifies each executable's package, OS, architecture, and Git
 revision. It compares dependency versions in each binary and SBOM with `go.mod`.

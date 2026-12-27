@@ -54,18 +54,59 @@ def install_tag(version, published):
     return tag
 
 
-def stage_readme(version):
-    source = Path("README.md")
-    target = Path(".release/README.md")
-    require(source.is_file() and not source.is_symlink(), "Expected a regular README.md")
-    published, parts = split_install_pins(source.read_bytes())
-    text = install_tag(version, published).join(parts)
-    target.parent.mkdir(exist_ok=True)
-    require(not target.parent.is_symlink() and not target.is_symlink(), f"Refusing symlink at {target}")
-    with tempfile.TemporaryDirectory(dir=target.parent) as scratch:
-        staged = Path(scratch) / "README.md"
-        staged.write_bytes(text.encode("utf-8"))
-        staged.replace(target)
+def packaged_documents(version, revision):
+    docs = release_documents()
+    published, parts = split_install_pins(docs["README.md"])
+    tag = install_tag(version, published)
+    snapshot = "-SNAPSHOT-" in version
+    require(re.fullmatch("[0-9a-f]{40}", revision), "Expected a full commit ID")
+    docs["README.md"] = tag.join(parts).encode()
+
+    def pin(name, pattern):
+        key = f"docs/{name}.md"
+        require(key in docs, f"Missing {key}")
+        text = docs[key].decode()
+        matches = list(re.finditer(pattern, text, re.M))
+        require(len(matches) == 1 and matches[0]["tag"] == published, f"Expected one matching pin in {key}")
+        match = matches[0]
+        text = text[:match.start("tag")] + tag + text[match.end("tag"):]
+        if "sha" in match.groupdict() and not snapshot:
+            text = text[:match.start("sha")] + revision + text[match.end("sha"):]
+        docs[key] = text.encode()
+
+    value = rf"(?P<tag>{TAG})"
+    pin("installation", rf"^go install {re.escape(MODULE)}/cmd/typolice@{value}\r?$")
+    pin("installation", rf"^check for `typolice {value}`\.")
+    pin("go-api", rf"`go get {re.escape(MODULE)}@{value}`")
+    pin("quickstart", rf"\[typolice {value}\]\(installation\.md\)")
+    pin("integrations", rf"^These examples use {value}\.")
+    pin("integrations", rf"^ +repository: tetzng/typolice\r?\n +ref: (?P<sha>[0-9a-f]{{40}}) # {value}\r?$")
+
+    changes = docs["CHANGELOG.md"].decode()
+    headings = re.findall(r"^## [^\r\n]+", changes, re.M)
+    pending = [h for h in headings if h.endswith(" (unreleased)")]
+    if not snapshot and pending:
+        heading = f"## {tag.split('-')[0]} (unreleased)"
+        require(pending == [heading] and headings[0] == heading, "Wrong pending version in CHANGELOG.md")
+        docs["CHANGELOG.md"] = re.sub(r"^" + re.escape(heading), f"## {tag}", changes, flags=re.M).encode()
+    return docs
+
+
+def stage_documents(version, revision):
+    docs = packaged_documents(version, revision)
+    root = Path(".release")
+    for path in (root, root / "docs"):
+        path.mkdir(exist_ok=True)
+        require(not path.is_symlink(), f"Refusing symlink at {path}")
+    targets = {root / name: data for name, data in docs.items()
+               if name in ("README.md", "CHANGELOG.md") or name.startswith("docs/")}
+    require(set((root / "docs").glob("*.md")) <= targets.keys(), "Unexpected file in .release/docs")
+    require(all(not p.is_symlink() for p in targets), "Refusing a symlink in staged documents")
+    with tempfile.TemporaryDirectory(dir=root) as scratch:
+        for target, data in targets.items():
+            staged = Path(scratch) / target.name
+            staged.write_bytes(data)
+            staged.replace(target)
 
 
 def sha256(path):
@@ -89,8 +130,8 @@ def check_sbom(archive, digest, info, dependencies):
 def release_documents():
     docs = Path("docs")
     require(docs.is_dir() and not docs.is_symlink(), "Expected a docs directory")
-    paths = [Path(name) for name in ("LICENSE", "README.md", "SECURITY.md", "THIRD_PARTY_NOTICES.txt")]
-    paths.extend(p for p in (Path("CONTRIBUTING.md"), Path("CHANGELOG.md")) if p.exists() or p.is_symlink())
+    paths = [Path(name) for name in ("LICENSE", "README.md", "SECURITY.md", "THIRD_PARTY_NOTICES.txt",
+                                     "CONTRIBUTING.md", "CHANGELOG.md")]
     paths.extend(docs.glob("*.md"))
     documents = {}
     for path in paths:
@@ -99,7 +140,7 @@ def release_documents():
     return documents
 
 
-def install(archive, directory, documents, version):
+def install(archive, directory, documents):
     windows = archive.suffix == ".zip"
     binary = directory / ("typolice.exe" if windows else "typolice")
     expected = sorted((*documents, binary.name))
@@ -118,12 +159,7 @@ def install(archive, directory, documents, version):
             require(files.getmember(binary.name).mode & 0o100, f"Bad executable in {archive}")
             contents = {name: files.extractfile(name).read() for name in expected}
     for name, data in documents.items():
-        if name == "README.md":
-            published, parts = split_install_pins(data)
-            tag, bundled = split_install_pins(contents[name])
-            require(tag == install_tag(version, published) and bundled == parts, f"Wrong README.md in {archive}")
-        else:
-            require(data and contents[name] == data, f"Wrong {name} in {archive}")
+        require(data and contents[name] == data, f"Wrong {name} in {archive}")
     with open(binary, "xb", opener=lambda path, flags: os.open(path, flags, 0o700)) as output:
         output.write(contents[binary.name])
     return binary
@@ -190,14 +226,14 @@ def check_release(args, tmp):
             "SHA-256 manifest differs from snapshot")
     require(tuple(host) in targets, f"No host archive for {host}")
 
-    documents = release_documents()
+    documents = packaged_documents(version, revision)
     toolchains = set()
     modified = set()
     for (system, arch), archive in targets.items():
         digest = hashes[archive.name]
         directory = tmp / f"{system}_{arch}"
         directory.mkdir()
-        binary = install(archive, directory, documents, version)
+        binary = install(archive, directory, documents)
         info = json.loads(subprocess.check_output(["go", "version", "-m", "-json", binary]))
         require(info["Path"] == MODULE + "/cmd/typolice" and info["Main"]["Path"] == MODULE,
                 f"Wrong module in {archive}")
@@ -249,14 +285,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", metavar="TAG", help="Require a clean build of this exact Git tag")
     action = parser.add_mutually_exclusive_group()
-    action.add_argument("--stage-readme", metavar="VERSION", help="Prepare the README for GoReleaser")
+    action.add_argument("--stage-docs", nargs=2, metavar=("VERSION", "COMMIT"),
+                        help="Prepare the archive documents for GoReleaser")
     action.add_argument("--sign-local", action="store_true", help="Sign once with a disposable key")
     action.add_argument("--verify-local", action="store_true", help="Check local evidence and signature")
     args = parser.parse_args()
-    if args.stage_readme is not None:
+    if args.stage_docs is not None:
         if args.version is not None:
-            parser.error("--stage-readme cannot be combined with --version")
-        stage_readme(args.stage_readme)
+            parser.error("--stage-docs cannot be combined with --version")
+        stage_documents(*args.stage_docs)
         return
     with tempfile.TemporaryDirectory() as tmp:
         check_release(args, Path(tmp))

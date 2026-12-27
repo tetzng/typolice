@@ -3,7 +3,7 @@ project_name: typolice
 
 before:
   hooks:
-    - python3 scripts/check-release.py --stage-readme "{{ .Version }}"
+    - python3 scripts/check-release.py --stage-docs "{{ .Version }}" "{{ .FullCommit }}"
 
 builds:
   - main: ./cmd/typolice
@@ -24,9 +24,12 @@ archives:
         strip_parent: true
       - SECURITY.md
       - CONTRIBUTING.md
-      - CHANGELOG.md
+      - src: .release/CHANGELOG.md
+        strip_parent: true
       - THIRD_PARTY_NOTICES.txt
-      - docs/*.md
+      - src: .release/docs/*.md
+        dst: docs
+        strip_parent: true
 
 sboms:
   - artifacts: archive
