@@ -4,7 +4,7 @@
 
 | Source | What to expect |
 | --- | --- |
-| [v0.3.0](v0.3.0.md) | The CLI and Go API used in the [quickstart](quickstart.md) and [Go examples](go-api.md). |
+| [v0.3.0](v0.3.0.md) | Adds a stream limit and protects file metadata during corrections. |
 | `@latest` | The version Go selects from published modules. It resolved to v0.3.0 on 2026-12-27 and can change. |
 | A source checkout | The selected revision. See the [changelog](../CHANGELOG.md). |
 | [v0.2.0](v0.2.0.md) | See [upgrading to v0.3.0](v0.3.0.md#upgrading-from-v020). |
@@ -13,9 +13,8 @@
 
 ## Install the release
 
-For archives built after v0.2.0, use the bundled README to install the
-exact version in the archive. The examples below describe the version
-published when this guide was written.
+Use the [README](../README.md#install-typolice) to check the version and
+download link. In a release archive, keep the guides beside the README.
 
 With [Go](https://go.dev/doc/install) 1.26.0 or newer, run
 
@@ -82,6 +81,8 @@ Use the [release guide](release.md) to verify a package before running it.
 Keep `docs/` beside the README when unpacking. The v0.2.0 archives contain
 pre-publication guides that still show v0.1.0 in install commands. To install
 v0.2.0 with Go, use `go install github.com/tetzng/typolice/cmd/typolice@v0.2.0`.
+For v0.3.0, follow the bundled README. Its installation and API guides
+still show v0.2.0, and its changelog still labels v0.3.0 as unreleased.
 
 The macOS build does not include Apple Developer ID signing or notarization.
 Even after you verify the archive signature, macOS may block the binary.

@@ -1,2 +1,4 @@
 /dist/
 /.release/README.md
+/.release/CHANGELOG.md
+/.release/docs/*.md
