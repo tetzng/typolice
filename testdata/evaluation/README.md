@@ -139,6 +139,11 @@ entire source as error-free.
 | `near` | Add the optional near-spelling check |
 | `policy` | Also select the developer glossary and use the long form of the server term only for the MDN translation repository |
 | `configured` | Same policy, with `line-comments` for the code fragments |
+| `technical` | Same as `configured`, plus [six Japanese usage examples](technical.json) for all repositories |
+
+To try just the Japanese examples from a checkout, run
+`typolice --prose --config testdata/evaluation/technical.json --check ja-usage "デバックを実行する。"`.
+They give review suggestions. They leave the choice between `サーバ` and `サーバー` to each publication.
 
 The MDN setting models one publication's choice in a recorded edit.
 It makes no claim about that project's current style guide. Code samples
@@ -178,6 +183,35 @@ The separate development set went from 22 to 30 of 56 corrections with
 the same policy and to 32 with fragment handling. The generated fixtures
 had 23 matches, no false positives and no misses across 32 examples per
 profile in both builds.
+
+### Checking a new sample
+
+The comparison below uses the same `configured` options before and after
+adding six contextual tool names. The starting point is commit `b6707f4`.
+Each cell reports TP / FP / FN. The last column also applies the optional
+Japanese usage examples. The validation documents were held back from
+tuning. The candidate rules were selected before scoring these documents.
+
+| Split | Before | With tool names | With usage examples too |
+| --- | --- | --- | --- |
+| Development | 32 / 0 / 24 | 36 / 0 / 20 | 37 / 0 / 19 |
+| Evaluation | 16 / 0 / 19 | 19 / 0 / 16 | 19 / 0 / 16 |
+| Validation | 13 / 2 / 31 | 15 / 2 / 29 | 15 / 2 / 29 |
+
+On validation, recall rose from 29.55% to 34.09%. The new matches were
+one capitalization change and one transposition. Both extra predictions
+were already present on one pair, once before and once after the edit.
+Only one of 25 Japanese article corrections matched. The Japanese usage
+examples added one development match and no held-back matches.
+
+The profiles leave `ja-space` and `ja-compact` off. Opposite spacing
+policies cannot be inferred from the language alone. In a separate
+`ja-space` check, applying one suggestion reproduced the accepted line
+for two development pairs and one evaluation pair, with no additional
+matches in validation. The byte ranges differed from the labels.
+These three suggestions do not count as exact matches. Support for
+technical names containing digits or periods made no difference on
+these articles. Its coverage comes from synthetic tests.
 
 ### Reviewing a baseline change
 

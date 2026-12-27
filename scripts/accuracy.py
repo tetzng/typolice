@@ -20,6 +20,7 @@ PROFILES = {
     "near": ["-near-spelling"],
     "policy": ["-near-spelling", "-developer"],
     "configured": ["-near-spelling", "-developer"],
+    "technical": ["-near-spelling", "-developer"],
 }
 
 
@@ -34,15 +35,26 @@ def checking(stage):
         sys.exit(f"Accuracy {stage} failed")
 
 
-def pair(row, before, after, configured, markdown_code):
+def technical_terms():
+    with (ROOT / "testdata/evaluation/technical.json").open(encoding="utf-8") as config:
+        terms = json.load(config)["jaUsage"]
+    if not isinstance(terms, dict) or not terms or "サーバー" in terms:
+        raise ValueError
+    return terms
+
+
+def pair(row, before, after, configured, markdown_code, terms=None):
     start, old, new = row["span"]
     label = {"start": start, "end": start + old,
              "typo": before.encode()[start:start + old].decode(),
              "preferred": after.encode()[start:start + new].decode()}
     policy = {"category": row["category"]}
     if configured:
+        usage = dict(terms or {})
         if row["repo"].lower() == "mdn/translated-content":
-            policy["jaUsage"] = {"サーバー": ["サーバ"]}
+            usage["サーバー"] = ["サーバ"]
+        if usage:
+            policy["jaUsage"] = usage
         if row["category"] == "code_comment_or_example" and not markdown_code:
             policy["format"] = "line-comments"
     return [
@@ -99,10 +111,11 @@ def summary(name, group, values, docs, pairs):
 
 def evaluate(scorer, markdown_code):
     splits = defaultdict(list)
+    terms = technical_terms()
     for item in corpus.load():
         splits[item[0]["split"]].append(item)
     if markdown_code:
-        print("Configured profile uses Markdown for code examples.\n")
+        print("Configured and technical profiles use Markdown for code examples.\n")
     print("| Dataset/split/profile | Group | Examples | Docs | Pairs | Labels | Predictions | "
           "TP | FP | FN | Precision | Recall |")
     print("|" + "---|" * 12)
@@ -113,8 +126,9 @@ def evaluate(scorer, markdown_code):
             examples = []
             groups = defaultdict(list)
             for row, before, after in items:
-                examples.extend(pair(row, before, after, profile in ("policy", "configured"),
-                                     markdown_code or profile == "policy"))
+                examples.extend(pair(row, before, after, profile in ("policy", "configured", "technical"),
+                                     markdown_code or profile == "policy",
+                                     terms if profile == "technical" else None))
                 for group in ("all", row["category"], row["kind"]):
                     groups[group].append(row)
             scores = score(scorer, profile, examples)

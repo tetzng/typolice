@@ -71,6 +71,16 @@ class AccuracyTest(unittest.TestCase):
                 self.assertNotIn("jaUsage", ex)
                 self.assertEqual(ex.get("format"), "line-comments" if configured and not markdown else None)
 
+    def test_technical_profile_augments_only_the_selected_policy(self):
+        terms = accuracy.technical_terms()
+        self.assertIn("デバック", terms["デバッグ"])
+        for repo in ("mdn/translated-content", "owner/book"):
+            row = {**ROW, "repo": repo}
+            for ex in accuracy.pair(row, *PAIR[1:], True, False, terms):
+                self.assertIn("デバッグ", ex["jaUsage"])
+                self.assertEqual("サーバー" in ex["jaUsage"], repo == ROW["repo"])
+        self.assertNotIn("サーバー", terms)
+
     def test_summary_keeps_sources_and_profiles_separate(self):
         def scorer(args, input, **kwargs):
             examples = [json.loads(line) for line in input.splitlines()]
@@ -90,7 +100,9 @@ class AccuracyTest(unittest.TestCase):
               patch.object(accuracy.Path, "read_text", return_value=json.dumps([FIXTURE])),
               patch.object(accuracy.subprocess, "run", side_effect=scorer), redirect_stdout(output)):
             results = accuracy.evaluate("scorer", False)
-        self.assertEqual(len(results), 22)
+        self.assertEqual(len(results), 26)
+        self.assertEqual(results["real/development/technical/demo-before"], (1, 0, 0))
+        self.assertFalse(any(k.startswith("generated/") and "/technical/" in k for k in results))
         self.assertEqual(results["generated/tuning/near/generated"], (0, 1, 0))
         self.assertEqual(results["real/development/near/demo-before"], (0, 0, 1))
         self.assertIn("| real/development/configured | all | 4 | 1 | 2 | 2 | 2 | 2 | 0 | 0 | 100.00% | 100.00% |",
