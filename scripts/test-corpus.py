@@ -36,6 +36,7 @@ class CorpusTest(unittest.TestCase):
         patch.dict(corpus.EXPECTED, {"development": (1, 1, 1)}, clear=True).start()
         self.responses = {f"/owner/project/{rev * 40}/docs/a%20b.md": body for rev, body in
                           (("a", b"intro\n" + BEFORE + b"\r\ntail"), ("b", AFTER + b"\n"))}
+        self.before = f"/owner/project/{ROW['parent']}/docs/a%20b.md"
         self.after = f"/owner/project/{ROW['commit']}/docs/a%20b.md"
         self.requests = []
         self.failures = []
@@ -77,7 +78,7 @@ class CorpusTest(unittest.TestCase):
 
     def test_shared_document_in_manifest_order(self):
         corpus.EXPECTED["development"] = (2, 1, 1)
-        other = {**ROW, "id": "demo-2", "before": 3, "after": 2, "span": [0, 4, 5],
+        other = {**ROW, "id": "demo-2", "kind": "omission", "before": 3, "after": 2, "span": [0, 4, 5],
                  "hashes": hashes(b"tail", b"trail")}
         self.responses[self.after] += b"trail"
         self.rows(other, ROW)
@@ -118,6 +119,24 @@ class CorpusTest(unittest.TestCase):
             self.rows({**ROW, "hashes": hashes(BEFORE, invalid)})
             with self.assertRaisesRegex(ValueError, "^Corpus row verification failed$"):
                 corpus.load()
+        self.sleep.assert_not_called()
+
+    def test_edit_label_must_describe_the_pinned_replacement(self):
+        for old, new, kind in (("Typo", "typo", "case"), ("A b", "AB", "spacing"),
+                               ("nodejs", "Node.js", "punctuation"), ("サバ", "サーバ", "omission"),
+                               ("fizz", "fiz", "insertion"), ("teh", "the", "transposition"),
+                               ("ab", "cd", "other")):
+            with self.subTest(kind=kind):
+                before, after = ("例 " + old).encode(), ("例 " + new).encode()
+                row = {**ROW, "span": [4, len(before) - 4, len(after) - 4], "kind": kind,
+                       "hashes": hashes(before, after)}
+                self.responses[self.after] = after
+                self.responses[self.before] = b"intro\n" + before
+                self.rows(row)
+                self.assertEqual(corpus.load(), [(row, before.decode(), after.decode())])
+                self.rows({**row, "kind": "spacing" if kind == "case" else "case"})
+                with self.assertRaisesRegex(corpus.CorpusError, "^Corpus row verification failed$"):
+                    corpus.load()
         self.sleep.assert_not_called()
 
     def test_retry_only_the_affected_document(self):
