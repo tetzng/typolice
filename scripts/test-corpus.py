@@ -1,6 +1,6 @@
 """Run the corpus loader against synthetic sources without network access."""
 
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
 from hashlib import sha256
 from http.client import IncompleteRead
@@ -38,20 +38,29 @@ class CorpusTest(unittest.TestCase):
                           (("a", b"intro\n" + BEFORE + b"\r\ntail"), ("b", AFTER + b"\n"))}
         self.before = f"/owner/project/{ROW['parent']}/docs/a%20b.md"
         self.after = f"/owner/project/{ROW['commit']}/docs/a%20b.md"
+        self.api = f"/repos/owner/project/contents/docs/a%20b.md?ref={ROW['commit']}"
+        self.responses[self.api] = self.responses[self.after]
+        self.api_status = 200
         self.requests = []
         self.failures = []
         self.retry_after = None
         self.sleep = patch("time.sleep").start()
 
         def connect(host, timeout):
-            self.assertEqual(host, "raw.githubusercontent.com")
+            self.assertIn(host, ("raw.githubusercontent.com", "api.github.com"))
             self.assertEqual(timeout, 15)
             connection = Mock()
 
-            def request(method, path):
+            def request(method, path, headers=None):
                 self.assertEqual(method, "GET")
                 self.requests.append(path)
                 status = self.failures.pop(0) if path == self.after and self.failures else 200
+                if host == "api.github.com":
+                    self.assertEqual(path, self.api)
+                    self.assertEqual(headers, {"User-Agent": "typolice-corpus", "Accept": "application/vnd.github.raw+json"})
+                    status = self.api_status
+                else:
+                    self.assertNotEqual(path, self.api)
                 if isinstance(status, Exception):
                     raise status
                 response = BytesIO(self.responses[path])
@@ -153,19 +162,73 @@ class CorpusTest(unittest.TestCase):
 
     def assert_transfer_failure(self, detail, waits=()):
         attempts = len(waits) + 1
+        previous = []
+        for error in self.failures[:len(waits)]:
+            if isinstance(error, int):
+                previous.append(f"HTTP {error}")
+            else:
+                previous.append("timeout" if isinstance(error, TimeoutError) else "connection reset")
+        history = " following " + ", ".join(previous) if previous else ""
         self.requests.clear()
         self.sleep.reset_mock()
         stdout = StringIO()
         with redirect_stdout(stdout), self.assertRaises(SystemExit) as failure:
             corpus.main()
         self.assertEqual(str(failure.exception),
-                         f"Corpus transfer failed ({detail}, attempt {attempts}) at manifest line 1 (after)")
+                         f"Corpus transfer failed ({detail}, attempt {attempts}){history} at manifest line 1 (after)")
         self.assertEqual(stdout.getvalue(), "")
         self.assertEqual(self.requests.count(self.after), attempts)
         self.assertEqual(self.sleep.call_args_list, [call(wait) for wait in waits])
 
+    def test_recover_one_pinned_file_after_repeated_server_errors(self):
+        self.failures = [500, 502, 504, 503]
+        err = StringIO()
+        with redirect_stderr(err):
+            self.assertEqual(corpus.load(), [(ROW, BEFORE.decode(), AFTER.decode())])
+        self.assertEqual(err.getvalue(), "Corpus transfer used the GitHub Contents API after four server errors\n")
+        self.assertEqual(self.requests.count(self.before), 1)
+        self.assertEqual(self.requests.count(self.after), 4)
+        self.assertEqual(self.requests.count(self.api), 1)
+        self.assertEqual(self.sleep.call_args_list, [call(1), call(2), call(60)])
+
+    def test_api_budget_limits_attempts_including_failures(self):
+        budget = corpus.Semaphore(4)
+        self.api_status = 503
+        self.failures = [503] * 20
+        for _ in range(5):
+            with self.assertRaises(corpus.CorpusError):
+                corpus.fetch("https://raw.githubusercontent.com" + self.after, budget)
+        self.assertEqual(self.requests.count(self.after), 20)
+        self.assertEqual(self.requests.count(self.api), 4)
+
+    def test_api_cannot_bypass_transfer_or_integrity_checks(self):
+        for status in (302, 403, 404, 429, 503, TimeoutError("private"), SSLCertVerificationError("private")):
+            with self.subTest(status=status):
+                self.failures = [503] * 4
+                self.api_status = status
+                self.assert_transfer_failure("HTTP 503, Contents API failed", (1, 2, 60))
+                self.assertEqual(self.requests.count(self.api), 1)
+        self.api_status = 200
+        self.failures = [503] * 4
+        self.responses[self.api] = b"x" * (corpus.MAX_BYTES + 1)
+        self.assert_transfer_failure("HTTP 503, Contents API failed", (1, 2, 60))
+        self.failures = [503] * 4
+        self.responses[self.api] = b"private\n"
+        with redirect_stderr(StringIO()), self.assertRaisesRegex(corpus.CorpusError, "^Corpus row verification failed$"):
+            corpus.load()
+
+    def test_no_fallback_after_rate_limits_or_retry_after(self):
+        for first in (429, 408, TimeoutError(), ConnectionResetError()):
+            self.failures = [first, 503, 503, 503]
+            self.assert_transfer_failure("HTTP 503", (1, 2, 60))
+            self.assertNotIn(self.api, self.requests)
+        self.retry_after = "1"
+        self.failures = [503] * 4
+        self.assert_transfer_failure("HTTP 503", (1, 2, 60))
+        self.assertNotIn(self.api, self.requests)
+
     def test_retry_exhaustion_is_private(self):
-        for error, detail in ((503, "HTTP 503"), (TimeoutError("private"), "timeout"),
+        for error, detail in ((429, "HTTP 429"), (TimeoutError("private"), "timeout"),
                               (ConnectionResetError("::error::private"), "connection reset")):
             with self.subTest(detail=detail):
                 self.failures = [error] * 4

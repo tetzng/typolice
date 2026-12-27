@@ -44,18 +44,30 @@ to four workers, a 15-second socket timeout, and a 256 KiB limit per file.
 After a timeout, a connection reset or HTTP 408, 429, 500, 502, 503 or 504,
 the loader retries just that document. It waits one second before the
 second attempt and two seconds before the third. If the interruption
-persists, it waits one minute before a fourth and final attempt.
+persists, it waits one minute before a fourth request to the raw host.
 
 For these HTTP statuses, `Retry-After` can extend any wait. The loader
 accepts seconds or an HTTP date such as `Mon, 01 Jan 2024 00:00:05 GMT`.
 It stops if the header is invalid or repeated, a single wait would exceed
 120 seconds or the total wait for that document would exceed four minutes.
-Redirects, invalid certificates, oversized files and failed content checks
-also stop the run. The loader never scores a partial set.
+If all four requests return HTTP 500, 502, 503 or 504 without a
+`Retry-After` header, the loader makes one anonymous request for the
+same path at the same commit through the
+[GitHub Contents API](https://docs.github.com/en/rest/repos/contents#get-repository-content).
+The loader allows four such requests in total per run, including
+failures, to limit the impact of an outage on shared API quotas.
+It reports use of this response on standard error. Rate limits,
+timeouts and server-directed waits never trigger this route.
+
+The same byte limit, line hashes and edit checks apply to both hosts.
+Redirects, invalid certificates, oversized files, failed content checks
+and unsuccessful API requests stop the run. The loader never scores
+a partial set.
 
 For a failed transfer, look up the reported line in `sources.jsonl`.
 The message identifies the first row that needs the document and whether
-it uses the parent revision (before) or the correction (after). It omits
+it uses the parent revision (before) or the correction (after). It lists
+the earlier failure types in order after the final failure. It omits
 URLs, source text and exception details.
 
 A Python script in `scripts/` can call `corpus.load()` after `import corpus`.
