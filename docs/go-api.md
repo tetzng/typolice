@@ -1,6 +1,6 @@
 # Go API
 
-In a Go module, run `go get github.com/tetzng/typolice@v0.2.0`.
+In a Go module, run `go get github.com/tetzng/typolice@v0.3.0`.
 The v0.0.2 release predates the checker API.
 To try a complete example, save it as `example.go` outside the checkout.
 Run `go run /path/to/example.go` from your module or a typolice checkout.
@@ -154,7 +154,7 @@ range and the number of suppression issues. A single paragraph or an
 unclosed range can span the entire input. If a read or callback fails,
 the scan stops. You may already have received some diagnostics.
 
-In a development build, use
+Since v0.3.0, use
 `checker.ScanStreamWithLimit(r, maxPendingBytes, visit)` to cap
 [unfinished prose blocks](cli.md#stream-standard-input). The first byte
 over the limit returns `typolice.ErrStreamLimit` before the checker

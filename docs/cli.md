@@ -179,7 +179,7 @@ Literal matching reads ahead in chunks. Prose matching waits for a safe
 break, such as a blank line outside a code fence or suppression range.
 Omit `--format` and `--check` with this option.
 
-In a development build, add `--max-pending-bytes N` to limit how much
+Since v0.3.0, add `--max-pending-bytes N` to limit how much
 prose input can wait for a safe break. Use a positive byte count.
 For example, both blocks fit an eight-byte limit.
 
