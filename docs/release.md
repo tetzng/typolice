@@ -113,8 +113,8 @@ packaging test. It skips release validation and changes the version.
 ## Publish after approval
 
 The [release workflow](https://github.com/tetzng/typolice/blob/main/.github/workflows/release.yml)
-and `scripts/verify-download.sh` pin [v0.2.0](v0.2.0.md). The confirmation
-string is `publish-v0.2.0`. For future releases update both pins, the
+and `scripts/verify-download.sh` target v0.3.0. The confirmation string
+is `publish-v0.3.0`. For future releases update both pins, the
 confirmation string and release notes in a reviewed pull request.
 Keep existing tags and published assets intact.
 The workflow only accepts a manual dispatch on the approved tag. It
@@ -149,8 +149,9 @@ to rehearse a candidate.
 
 Use a separate trusted checkout at the approved tag with Git history,
 Go, Bash, Python and GitHub CLI 2.108.0. Each release defines its own set
-of signed files. For [v0.1.0](v0.1.0.md), use the verifier from that tag
-to check all 15 original subjects. Set `tag` and `approved_commit` from the
+of signed files. For [v0.2.0](v0.2.0.md) and [v0.1.0](v0.1.0.md), use
+the verifier from the corresponding tag. The v0.1.0 verifier checks all
+15 original subjects. Set `tag` and `approved_commit` from the
 approved release record independently of the downloads. From the checkout
 root, run
 
@@ -219,7 +220,7 @@ Check the links on the published page.
 
 ## Patch and stability policy
 
-For v0.1.x and v0.2.x, prefer narrowly scoped fixes for crashes, incorrect
+For v0.1.x, v0.2.x and v0.3.x, prefer narrow fixes for crashes, incorrect
 results, security, packaging and documentation. Add a regression case and list
 changes to findings or exit behavior. Keep flag meanings, configuration
 fields and public Go signatures compatible. Put new behavior behind an
