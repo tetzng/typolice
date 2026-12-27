@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 from socket import timeout
 import sys
+from threading import Semaphore
 import time
 from urllib.parse import quote, urlsplit
 
@@ -102,26 +103,52 @@ def retry_delay(value, backoff):
     return max(delay, backoff) if delay <= MAX_RETRY_SECONDS else None
 
 
-def fetch(url):
+def bounded_body(response):
+    data = response.read(MAX_BYTES + 1)
+    return data if len(data) <= MAX_BYTES and not response.length else None
+
+
+def contents(path):
+    _, owner, repo, revision, filename = path.split("/", 4)
+    endpoint = f"/repos/{owner}/{repo}/contents/{filename}?ref={revision}"
+    headers = {"User-Agent": "typolice-corpus", "Accept": "application/vnd.github.raw+json"}
+    try:
+        with closing(HTTPSConnection("api.github.com", timeout=15)) as connection:
+            connection.request("GET", endpoint, headers=headers)
+            with connection.getresponse() as response:
+                if response.status == 200:
+                    return bounded_body(response)
+    except (OSError, HTTPException, ValueError):
+        return None
+    return None
+
+
+def fetch(url, api_budget):
     remaining = MAX_TOTAL_WAIT_SECONDS
+    server_errors = 0
+    history = []
+    path = urlsplit(url).path
     for attempt, delay in enumerate((1, 2, 60, None), start=1):
         try:
             with closing(HTTPSConnection(HOST, timeout=15)) as connection:
-                connection.request("GET", urlsplit(url).path)
+                connection.request("GET", path)
                 with connection.getresponse() as response:
                     status = response.status
                     if status == 200:
-                        data = response.read(MAX_BYTES + 1)
-                        if len(data) > MAX_BYTES or response.length:
+                        data = bounded_body(response)
+                        if data is None:
                             reason = "invalid size or incomplete response"
                             break
                         return data
                     if type(status) is not int or not 100 <= status <= 599:
                         raise ValueError
                     reason = f"HTTP {status}"
+                    retry_after = response.getheader("Retry-After")
+                    if status in (500, 502, 503, 504) and retry_after is None:
+                        server_errors += 1
                     if status not in (408, 429, 500, 502, 503, 504) or delay is None:
                         break
-                    delay = retry_delay(response.getheader("Retry-After"), delay)
+                    delay = retry_delay(retry_after, delay)
                     if delay is None:
                         reason += ", unusable Retry-After"
                         break
@@ -137,8 +164,16 @@ def fetch(url):
                 reason += ", retry wait limit"
                 break
             remaining -= delay
+            history.append(reason)
             time.sleep(delay)
-    raise CorpusError(f"Corpus transfer failed ({reason}, attempt {attempt})")
+    if server_errors == 4 and api_budget.acquire(blocking=False):
+        data = contents(path)
+        if data is not None:
+            print("Corpus transfer used the GitHub Contents API after four server errors", file=sys.stderr)
+            return data
+        reason += ", Contents API failed"
+    previous = " following " + ", ".join(history) if history else ""
+    raise CorpusError(f"Corpus transfer failed ({reason}, attempt {attempt}){previous}")
 
 
 def edit_kind(original, replacement):
@@ -185,9 +220,12 @@ def load():
                 url = f"https://{HOST}/{row['repo']}/{row[revision]}/{quote(row['path'])}"
                 requests.setdefault(url, []).append((i, side, row[number]))
 
+        # Spend at most four anonymous API requests across the entire run.
+        api_budget = Semaphore(4)
+
         def read_document(url):
             try:
-                data = fetch(url)
+                data = fetch(url, api_budget)
             except CorpusError as error:
                 first, side, _ = requests[url][0]
                 revision = "after" if side else "before"
