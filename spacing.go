@@ -75,7 +75,7 @@ func (d *documentChecks) technicalSpacingName(name string, start int) bool {
 	if before != "" && !japanese(prev) && !unicode.IsSpace(prev) && !strings.ContainsRune(punctuation, prev) {
 		return false
 	}
-	if next == '.' {
+	if next == '.' || next == '?' {
 		r, _ := utf8.DecodeRuneInString(after[1:])
 		return len(after) == 1 || unicode.IsSpace(r) || strings.ContainsRune(punctuation, r)
 	}

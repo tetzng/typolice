@@ -151,6 +151,7 @@ func TestJapaneseSpacingBoundaries(t *testing.T) {
 			"Go 1.25で v1.25件 1.25 件 1,234件 1 234件 1 234 件 02件 3.0 1.2.3 3  件 0x2件",
 			"HTTP2で foo_barを foo-barを A3件 3ms 3MB",
 			"例HTML5.1を 例IPv60を v2で 例S3_BUCKETと aS3を S3-APIで 10MBを",
+			"例S3?region=tokyo", "例S3./foo", "例 S3?region=tokyo", "例 S3./foo",
 			"例Node.js.mapで 例 Vue.jsx を 例foo.jsで foo.Node.jsを 例Node.js_fooを",
 			"--S3を、$S3を、env=IPv6で、./Node.jsを、path/S3で `HTML5を` [例](IPv6で) https://example.org/Node.jsを",
 			"$ echo S3を使う",
