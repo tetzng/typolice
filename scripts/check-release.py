@@ -89,13 +89,13 @@ def packaged_documents(version, revision):
 
 def packaged_changelog(data, tag):
     text = data.decode()
-    headings = list(re.finditer(r"^## [^\r\n]+", text, re.M))
+    headings = list(re.finditer(r"^##[ \t]+(\S+)[^\r\n]*", text, re.M))
     error = f"Expected a single leading entry for {tag} in CHANGELOG.md"
     require(headings, error)
     first = headings[0]
     base = tag.split("-")[0]
     for older in headings[1:]:
-        require(not older[0].endswith(" (unreleased)") and not older[0].startswith(f"## {base} "), error)
+        require(older[1] not in (base, tag) and not older[0].rstrip().endswith("(unreleased)"), error)
     if re.fullmatch(rf"## {re.escape(tag)} \([0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}\)", first[0]):
         return data
     require(first[0] == f"## {base} (unreleased)", error)
