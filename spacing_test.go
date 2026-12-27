@@ -123,6 +123,10 @@ func TestJapaneseSpacingBesidePunctuation(t *testing.T) {
 			{"例Node.js「設定」", "例 Node.js「設定」"},
 			{"「設定」IPv6を", "「設定」IPv6 を"},
 			{"設定はIPv4?", "設定は IPv4?"},
+			{"例Node.js…次", "例 Node.js…次"},
+			{"例Next.js［設定］", "例 Next.js［設定］"},
+			{"例Next.js・Vue.js", "例 Next.js・Vue.js"},
+			{"Next.js・Vue.jsを", "Next.js・Vue.js を"},
 		} {
 			text, want := pair[0], pair[1]
 			if id == typolice.RuleJACompact {
@@ -152,6 +156,7 @@ func TestJapaneseSpacingBoundaries(t *testing.T) {
 			"HTTP2で foo_barを foo-barを A3件 3ms 3MB",
 			"例HTML5.1を 例IPv60を v2で 例S3_BUCKETと aS3を S3-APIで 10MBを",
 			"例S3?region=tokyo", "例S3./foo", "例 S3?region=tokyo", "例 S3./foo",
+			"例S3;region=tokyo", "例 S3;region=tokyo", "例S3[0]", "例 S3[0]", "例S3(key)",
 			"例Node.js.mapで 例 Vue.jsx を 例foo.jsで foo.Node.jsを 例Node.js_fooを",
 			"--S3を、$S3を、env=IPv6で、./Node.jsを、path/S3で `HTML5を` [例](IPv6で) https://example.org/Node.jsを",
 			"$ echo S3を使う",
