@@ -5,9 +5,13 @@ import (
 	"unsafe"
 )
 
-// macOS stores ACLs separately from the extended attribute list. Request
-// ATTR_CMN_EXTENDED_SECURITY and accept only an empty attrreference_t.
 func fixMetadata(fd uintptr) (string, bool) {
+	var stat syscall.Stat_t
+	if err := syscall.Fstat(int(fd), &stat); err != nil || stat.Flags != 0 {
+		return "", false
+	}
+	// macOS stores ACLs separately from the extended attribute list. Request
+	// ATTR_CMN_EXTENDED_SECURITY and accept only an empty attrreference_t.
 	const extendedSecurity = 0x00400000
 	attrs := struct {
 		Count, Reserved                       uint16

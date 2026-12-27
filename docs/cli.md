@@ -367,10 +367,12 @@ Reading can update the access time in either case.
 
 Before writing corrections, Typolice checks both files for access control
 lists and extended attributes. It refuses replacement if it detects either
-or cannot inspect them. On macOS, it allows `com.apple.provenance` only
-when the value matches on both files. The operating system can hide metadata
-from the current user. Use `--diff` when metadata must be retained, or on
-platforms without `--fix`.
+or cannot inspect them. On macOS, it also refuses files with BSD flags
+such as `hidden`. It allows `com.apple.provenance` only when the value
+matches on both files. The operating system can hide metadata from the
+current user. The check does not cover Linux filesystem-specific inode
+flags. Use `--diff` when metadata must be retained, or on platforms
+without `--fix`.
 
 Typolice takes an advisory lock and writes a temporary file in the same
 directory. It syncs the temporary file, reads it back, and checks the
